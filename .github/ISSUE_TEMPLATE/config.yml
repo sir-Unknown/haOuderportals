@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Problem with the Home Assistant integration
+    url: https://github.com/sir-Unknown/haSocialSchoolsConnect/issues
+    about: Report issues with sensors, setup or reauthentication in Home Assistant there.
