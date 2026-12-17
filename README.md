@@ -1,6 +1,6 @@
 # pyWeScore
 
-Async Python client for the unofficial API of the WeScore parent app (`<school>.we-score.nl`), the pupil tracking system of Dutch swim schools. It signs in like the parent web app and exposes read-only calls for a Home Assistant integration: the children with their swimming level and progress, the planned lessons, course scores and the messages of the swim school.
+Async Python client for the unofficial API of the WeScore parent app (`<school>.we-score.nl`), the pupil tracking system of Dutch swim schools. It signs in like the parent web app and exposes read-only calls for a Home Assistant integration: the children with their swimming level and progress, the planned lessons, course scores, and the credits and available lessons to reschedule ("inhalen") a missed lesson.
 
 ## Usage
 
@@ -57,14 +57,28 @@ Codes stay plain values, so an unknown code still reads. `PlannedLessonState` gi
 | Method | Returns |
 | --- | --- |
 | `async_get_me()` | `User`, with `permissions` and `has_customer_access` |
-| `async_get_pupils()` | `list[Pupil]`: the children, with `pupil_courses`, `planning_status` (lesson counts and progress) and `active_course` |
+| `async_get_pupils()` | `list[Pupil]`: the children, with `pupil_courses`, `planning_status` (lesson counts and progress), `active_course`, and the reschedule credits: `subscriptions`, `lesson_credits` and `reschedule_providers` |
 | `async_get_planned_lessons(*, page, per_page, pupil_ids, weeks, confirmed, include_staff)` | `PlannedLessons`: a page of upcoming lessons with the registrations of the children; `include_staff` adds the instructors |
 | `async_get_next_lesson(*, weeks)` | `PlannedLesson` or `None`: the first lesson with a confirmed registration |
 | `async_get_pupil_course_scores(pupil_id, course_id)` | `PupilCourseScores`: competencies, the latest score (0–3) per competency and the progress |
-| `async_get_unread_counts()` | `UnreadCounts`: unread notifications and unread notes about the children |
-| `async_get_notifications(*, page, per_page, pupil_ids)` | `Notifications`: a page of messages of the swim school, newest first |
+| `async_get_available_lesson_slots(pupil_uuid, provider_selector, *, include_staff)` | `list[LessonSlot]`: the lessons a child can be rescheduled to with a provider of credits; `include_staff` adds the instructors |
 
-Paginated results have `data`, `current_page`, `last_page` and `total`. The web app shows notifications and the unread counts only to users with the `access-customer` permission (`User.has_customer_access`); a guardian added by the customer may lack it.
+Paginated results have `data`, `current_page`, `last_page` and `total`.
+
+### Rescheduling
+
+A missed lesson is rescheduled with credit of a subscription (`PupilSubscription.reschedule_credit`, which can be a fraction) or with lesson credits like a swim card (`LessonCredits.available_credits`). `Pupil.reschedule_providers` lists them as the web app offers them: the subscriptions that allow rescheduling or have credit, then the lesson credits. One with `can_reschedule` has at least one credit left. Its `provider_selector`, like `pupil_subscription:151` or `lesson_credit_type:171`, selects the lessons it can book:
+
+```python
+for pupil in await client.async_get_pupils():
+    for provider in pupil.reschedule_providers:
+        if provider.can_reschedule and pupil.uuid and provider.provider_selector:
+            slots = await client.async_get_available_lesson_slots(
+                pupil.uuid, provider.provider_selector
+            )
+```
+
+The library only reads; it does not book lessons. The web app offers rescheduling only to users with the `access-customer` permission (`User.has_customer_access`); a guardian added by the customer may lack it.
 
 ### Errors
 

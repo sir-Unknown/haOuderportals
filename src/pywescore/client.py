@@ -6,20 +6,18 @@ from typing import Any
 
 from .auth import WeScoreAuth, _as_object
 from .const import (
-    DATABASE_NOTIFICATIONS,
+    AVAILABLE_LESSON_SLOTS,
     ME,
     ME_PUPILS,
     PLANNED_LESSONS,
     PUPIL_COURSE_SCORES,
-    UNREAD_COUNTS,
 )
 from .models import (
-    Notifications,
+    LessonSlot,
     PlannedLesson,
     PlannedLessons,
     Pupil,
     PupilCourseScores,
-    UnreadCounts,
     User,
 )
 
@@ -37,7 +35,8 @@ def _page(page: int, per_page: int) -> dict[str, Any]:
 class WeScoreClient:
     """Talk to the WeScore parent app API of a swim school.
 
-    Child IDs for `pupil_ids` and course scores are `Pupil.id`.
+    Child IDs for `pupil_ids` and course scores are `Pupil.id`; the
+    available lesson slots take `Pupil.uuid`.
     """
 
     def __init__(self, auth: WeScoreAuth) -> None:
@@ -50,7 +49,10 @@ class WeScoreClient:
         return User(_field(data, "me"))
 
     async def async_get_pupils(self) -> list[Pupil]:
-        """Return the children of the user, with their courses and progress."""
+        """Return the children of the user.
+
+        With their courses, progress, subscriptions and lesson credits.
+        """
         data = await self.auth.request(ME_PUPILS)
         pupils = data.get("pupils")
         if not isinstance(pupils, list):
@@ -110,20 +112,28 @@ class WeScoreClient:
         )
         return PupilCourseScores(_field(data, "scores"))
 
-    async def async_get_unread_counts(self) -> UnreadCounts:
-        """Return the numbers of unread notifications and pupil notes."""
-        return UnreadCounts(await self.auth.request(UNREAD_COUNTS))
-
-    async def async_get_notifications(
+    async def async_get_available_lesson_slots(
         self,
+        pupil_uuid: str,
+        provider_selector: str,
         *,
-        page: int = 1,
-        per_page: int = 10,
-        pupil_ids: list[str] | None = None,
-    ) -> Notifications:
-        """Return a page of the messages of the swim school, newest first."""
-        variables = _page(page, per_page)
-        if pupil_ids is not None:
-            variables["pupil_ids"] = pupil_ids
-        data = await self.auth.request(DATABASE_NOTIFICATIONS, variables)
-        return Notifications(_field(data, "databaseNotifications"))
+        include_staff: bool = False,
+    ) -> list[LessonSlot]:
+        """Return the lessons a child can be rescheduled to.
+
+        `pupil_uuid` is `Pupil.uuid`; `provider_selector` is the one of an
+        item of `Pupil.reschedule_providers`, the credit to reschedule with.
+        `include_staff` adds the instructors.
+        """
+        data = await self.auth.request(
+            AVAILABLE_LESSON_SLOTS,
+            {
+                "pupil_uuid": pupil_uuid,
+                "provider_selector": provider_selector,
+                "showStaff": include_staff,
+            },
+        )
+        slots = data.get("availableLessonSlots")
+        if not isinstance(slots, list):
+            return []
+        return [LessonSlot(item) for item in slots if isinstance(item, dict)]

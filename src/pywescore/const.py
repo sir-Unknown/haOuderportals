@@ -86,6 +86,33 @@ query MePupils {
       nr_lessons_rescheduled
       nr_lessons_no_show
     }
+    validSubscriptions(future: true) {
+      id
+      reschedule_credit
+      valid_from
+      valid_till
+      subscription {
+        id
+        name
+        allows_rescheduling
+      }
+    }
+    lessonCreditsInfo {
+      lessonCreditsForType {
+        lessonCreditType {
+          id
+          description
+          credits_name
+          deleted_at
+        }
+        available_credits
+        firstExpireDate
+        expiring_per_date {
+          date
+          nr_expiring
+        }
+      }
+    }
   }
 }
 """
@@ -178,37 +205,52 @@ query PupilCourseScores($pupil_id: ID!, $course_id: ID!) {
 }
 """
 
-UNREAD_COUNTS = """
-query UnreadCounts {
-  unreadDatabaseNotificationsCount
-  unreadPupilNotesCount: guardianUnreadPupilNotesCount
-}
-"""
-
-DATABASE_NOTIFICATIONS = """
-query DatabaseNotifications($first: Int!, $page: Int, $pupil_ids: [ID]) {
-  databaseNotifications(first: $first, page: $page, pupil_ids: $pupil_ids) {
-    data {
+AVAILABLE_LESSON_SLOTS = """
+query AvailableLessonSlots(
+  $pupil_uuid: String!
+  $provider_selector: String!
+  $showStaff: Boolean!
+) {
+  availableLessonSlots(
+    pupil_uuid: $pupil_uuid
+    provider_selector: $provider_selector
+  ) {
+    id
+    starts_at
+    ends_at
+    availablePlaces
+    lessonTemplate {
       id
-      read_at
-      created_at
-      data {
-        subject
-        message
-        sender {
+      section {
+        id
+        name
+        location {
+          id
           name
         }
-        params {
-          pupil {
-            full_name
-          }
+      }
+      staffMembers @include(if: $showStaff) {
+        staffMember {
+          id
+          public_display_name
         }
       }
     }
-    paginatorInfo {
-      currentPage
-      lastPage
-      total
+    plannedLesson {
+      id
+      staffMembers @include(if: $showStaff) {
+        staffMember {
+          id
+          public_display_name
+        }
+      }
+    }
+    tagsForParents {
+      id
+      tagDefinition {
+        id
+        name
+      }
     }
   }
 }

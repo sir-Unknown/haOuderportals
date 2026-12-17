@@ -49,6 +49,52 @@ PUPIL: dict[str, Any] = {
         "nr_lessons_rescheduled": 1,
         "nr_lessons_no_show": 0,
     },
+    "validSubscriptions": [
+        {
+            "id": "151",
+            "reschedule_credit": 1.5,
+            "valid_from": "2026-09-01",
+            "valid_till": None,
+            "subscription": {
+                "id": "161",
+                "name": "Abonnement",
+                "allows_rescheduling": True,
+            },
+        },
+        {
+            "id": "152",
+            "reschedule_credit": 0,
+            "subscription": {"id": "162", "name": "Zomer", "allows_rescheduling": True},
+        },
+        {
+            "id": "153",
+            "reschedule_credit": 0,
+            "subscription": {"id": "163", "name": "Los", "allows_rescheduling": False},
+        },
+    ],
+    "lessonCreditsInfo": {
+        "lessonCreditsForType": [
+            {
+                "lessonCreditType": {
+                    "id": "171",
+                    "description": "Tien lessen",
+                    "credits_name": "Zwemkaartjes",
+                    "deleted_at": None,
+                },
+                "available_credits": 3,
+                "firstExpireDate": "2027-03-01",
+                "expiring_per_date": [{"date": "2027-03-01", "nr_expiring": 2}],
+            },
+            {
+                "lessonCreditType": {
+                    "id": "172",
+                    "credits_name": "Oud",
+                    "deleted_at": "2026-01-01 00:00:00",
+                },
+                "available_credits": 5,
+            },
+        ]
+    },
 }
 LESSON: dict[str, Any] = {
     "id": "61",
@@ -84,16 +130,33 @@ SCORES: dict[str, Any] = {
     "current": [{"competency_uuid": "c-1", "score": 2, "previous": 1}],
     "stats": {"progress": 40, "lesson_dates": ["2026-12-12 09:00:00", 5]},
 }
-NOTIFICATION: dict[str, Any] = {
-    "id": "n-1",
-    "read_at": None,
-    "created_at": "2026-12-17 12:00:00",
-    "data": {
-        "subject": "Nieuws",
-        "message": "<p>Tekst</p>",
-        "sender": {"name": "Zwemschool"},
-        "params": {"pupil": {"full_name": "Kind Een"}},
+SLOT: dict[str, Any] = {
+    "id": "181:2026-52",
+    "starts_at": "2026-12-23 10:00:00",
+    "ends_at": "2026-12-23 10:45:00",
+    "availablePlaces": 2,
+    "lessonTemplate": {
+        "id": "181",
+        "section": {
+            "id": "81",
+            "name": "Bad 1",
+            "location": {"id": "91", "name": "Zwembad"},
+        },
+        "staffMembers": [
+            {"staffMember": {"id": "122", "public_display_name": "Meester"}}
+        ],
     },
+    "plannedLesson": {
+        "id": "191",
+        "staffMembers": [
+            {"staffMember": {"id": "121", "public_display_name": "Juf"}},
+            {"staffMember": None},
+        ],
+    },
+    "tagsForParents": [
+        {"id": "201", "tagDefinition": {"id": "211", "name": "Diploma"}},
+        {"id": "202", "tagDefinition": None},
+    ],
 }
 
 
@@ -145,6 +208,47 @@ async def test_get_pupils(client: WeScoreClient, graphql: GraphQL) -> None:
     assert status.nr_lessons_cancelled == 2
     assert status.nr_lessons_rescheduled == 1
     assert status.nr_lessons_no_show == 0
+
+
+async def test_get_pupils_reschedule_credits(
+    client: WeScoreClient, graphql: GraphQL
+) -> None:
+    """Subscriptions and lesson credits tell what to reschedule with."""
+    graphql.add(data({"pupils": [PUPIL]}))
+
+    (pupil,) = await client.async_get_pupils()
+
+    with_credit, without_credit, not_allowed = pupil.subscriptions
+    assert with_credit.id == "151"
+    assert with_credit.reschedule_credit == 1.5
+    assert (with_credit.valid_from, with_credit.valid_till) == ("2026-09-01", None)
+    assert with_credit.subscription is not None
+    assert with_credit.subscription.id == "161"
+    assert with_credit.subscription.name == "Abonnement"
+    assert with_credit.subscription.allows_rescheduling
+    assert with_credit.provider_selector == "pupil_subscription:151"
+    assert with_credit.can_reschedule
+    assert without_credit.reschedule_credit == 0.0
+    assert not without_credit.can_reschedule
+    (credits,) = pupil.lesson_credits
+    assert credits.available_credits == 3
+    assert credits.first_expire_date == "2027-03-01"
+    (expiring,) = credits.expiring_per_date
+    assert (expiring.date, expiring.nr_expiring) == ("2027-03-01", 2)
+    credit_type = credits.lesson_credit_type
+    assert credit_type is not None
+    assert credit_type.id == "171"
+    assert credit_type.credits_name == "Zwemkaartjes"
+    assert credit_type.description == "Tien lessen"
+    assert credits.provider_selector == "lesson_credit_type:171"
+    assert credits.can_reschedule
+    assert pupil.reschedule_providers == [with_credit, without_credit, credits]
+    assert not_allowed not in pupil.reschedule_providers
+    assert [
+        provider.provider_selector
+        for provider in pupil.reschedule_providers
+        if provider.can_reschedule
+    ] == ["pupil_subscription:151", "lesson_credit_type:171"]
 
 
 async def test_get_pupils_unexpected(client: WeScoreClient, graphql: GraphQL) -> None:
@@ -255,60 +359,67 @@ async def test_get_pupil_course_scores(client: WeScoreClient, graphql: GraphQL) 
     assert scores.lesson_dates == ["2026-12-12 09:00:00"]
 
 
-async def test_get_unread_counts(client: WeScoreClient, graphql: GraphQL) -> None:
-    """Both unread counters are returned."""
-    graphql.add(
-        data({"unreadDatabaseNotificationsCount": 3, "unreadPupilNotesCount": True})
-    )
-
-    counts = await client.async_get_unread_counts()
-
-    assert counts.unread_database_notifications_count == 3
-    assert counts.unread_pupil_notes_count is None
-
-
-async def test_get_notifications(client: WeScoreClient, graphql: GraphQL) -> None:
-    """Notifications are requested per page, optionally for some children."""
-    graphql.add(
-        data(
-            {
-                "databaseNotifications": {
-                    "data": [NOTIFICATION, {"id": 5, "data": {}}],
-                    "paginatorInfo": PAGE_INFO,
-                }
-            }
-        )
-    )
-
-    notifications = await client.async_get_notifications(pupil_ids=["21"])
-
-    assert graphql.calls[0]["variables"] == {
-        "page": 1,
-        "first": 10,
-        "pupil_ids": ["21"],
+async def test_get_available_lesson_slots(
+    client: WeScoreClient, graphql: GraphQL
+) -> None:
+    """Slots are requested for a child and a provider of credits."""
+    template_only = {
+        "id": "181:2027-01",
+        "availablePlaces": None,
+        "lessonTemplate": SLOT["lessonTemplate"],
+        "plannedLesson": None,
     }
-    assert notifications.total == 25
-    first, second = notifications.data
-    assert first.id == "n-1"
-    assert first.read_at is None
-    assert first.created_at == "2026-12-17 12:00:00"
-    assert first.subject == "Nieuws"
-    assert first.message == "<p>Tekst</p>"
-    assert first.sender_name == "Zwemschool"
-    assert first.pupil_full_name == "Kind Een"
-    assert second.id == "5"
-    assert second.sender_name is None
-    assert second.pupil_full_name is None
+    graphql.add(data({"availableLessonSlots": [SLOT, template_only, "junk"]}))
+
+    slot, unplanned = await client.async_get_available_lesson_slots(
+        PUPIL["uuid"], "pupil_subscription:151", include_staff=True
+    )
+
+    assert graphql.operations() == ["AvailableLessonSlots"]
+    assert graphql.calls[0]["variables"] == {
+        "pupil_uuid": PUPIL["uuid"],
+        "provider_selector": "pupil_subscription:151",
+        "showStaff": True,
+    }
+    assert slot.id == "181:2026-52"
+    assert slot.starts_at == "2026-12-23 10:00:00"
+    assert slot.ends_at == "2026-12-23 10:45:00"
+    assert slot.available_places == 2
+    assert slot.lesson_template_id == "181"
+    assert slot.planned_lesson_id == "191"
+    assert slot.section is not None
+    assert slot.section.location is not None
+    assert slot.section.location.name == "Zwembad"
+    (staff,) = slot.staff_members
+    assert (staff.id, staff.public_display_name) == ("121", "Juf")
+    assert slot.tag_names == ["Diploma"]
+    assert unplanned.planned_lesson_id is None
+    assert unplanned.available_places is None
+    assert [staff.public_display_name for staff in unplanned.staff_members] == [
+        "Meester"
+    ]
+
+
+async def test_get_available_lesson_slots_unexpected(
+    client: WeScoreClient, graphql: GraphQL
+) -> None:
+    """A missing list of slots reads as no slots."""
+    graphql.add(data({"availableLessonSlots": None}))
+
+    assert await client.async_get_available_lesson_slots("u", "s") == []
+    assert graphql.calls[0]["variables"]["showStaff"] is False
 
 
 def test_models_with_missing_fields() -> None:
     """Missing or mistyped fields read as None or empty lists."""
     from pywescore import (  # noqa: PLC0415
-        Notification,
+        LessonCredits,
+        LessonSlot,
         PlannedLesson,
         PlannedLessons,
         Pupil,
         PupilCourseScores,
+        PupilSubscription,
         User,
     )
 
@@ -326,8 +437,29 @@ def test_models_with_missing_fields() -> None:
     assert PlannedLessons({}).current_page is None
     assert PlannedLessons({}).last_page is None
     assert PlannedLessons({}).total is None
-    assert Notification({}).subject is None
-    assert Notification({}).message is None
+    assert pupil.subscriptions == []
+    assert pupil.lesson_credits == []
+    assert pupil.reschedule_providers == []
+    subscription = PupilSubscription({"id": None, "reschedule_credit": True})
+    assert subscription.reschedule_credit is None
+    assert subscription.subscription is None
+    assert subscription.provider_selector is None
+    assert not subscription.can_reschedule
+    credits = LessonCredits({"available_credits": "3"})
+    assert credits.lesson_credit_type is None
+    assert credits.provider_selector is None
+    assert not credits.can_reschedule
+    assert credits.expiring_per_date == []
+    assert LessonCredits({"lessonCreditType": {}}).provider_selector is None
+    slot = LessonSlot({"lessonTemplate": {"id": 181}})
+    assert slot.lesson_template_id == "181"
+    assert slot.id is None
+    assert slot.planned_lesson_id is None
+    assert slot.section is None
+    assert slot.staff_members == []
+    assert slot.tag_names == []
+    assert LessonSlot({}).section is None
+    assert LessonSlot({}).staff_members == []
     scores = PupilCourseScores({})
     assert scores.progress is None
     assert scores.lesson_dates == []

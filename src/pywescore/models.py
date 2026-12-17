@@ -14,8 +14,11 @@ from typing import Any
 
 from .enums import PlannedLessonState
 
-# The permission the web app requires for the notifications and unread counts.
+# The permission the web app requires to reschedule lessons.
 _CUSTOMER_PERMISSION = "access-customer"
+
+# A provider of credits needs at least this many to reschedule a lesson.
+_MIN_RESCHEDULE_CREDITS = 1
 
 
 def _str(data: dict[str, Any], key: str) -> str | None:
@@ -45,6 +48,13 @@ def _int(data: dict[str, Any], key: str) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int):
         return None
     return value
+
+
+def _float(data: dict[str, Any], key: str) -> float | None:
+    value = data.get(key)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
 
 
 def _bool(data: dict[str, Any], key: str) -> bool | None:
@@ -156,9 +166,8 @@ class User:
     def has_customer_access(self) -> bool:
         """Return whether the user may see the data of the paying customer.
 
-        The web app requires the `access-customer` permission for the
-        notifications and unread counts; a guardian added by the customer
-        may lack it.
+        The web app requires the `access-customer` permission to reschedule
+        lessons; a guardian added by the customer may lack it.
         """
         return _CUSTOMER_PERMISSION in self.permissions
 
@@ -238,6 +247,167 @@ class PlanningStatus:
 
 
 @dataclass(frozen=True, slots=True)
+class Subscription:
+    """A kind of subscription of the swim school."""
+
+    raw_data: dict[str, Any]
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID of the subscription."""
+        return _id(self.raw_data, "id")
+
+    @property
+    def name(self) -> str | None:
+        """Return the name of the subscription."""
+        return _str(self.raw_data, "name")
+
+    @property
+    def allows_rescheduling(self) -> bool | None:
+        """Return whether missed lessons can be rescheduled."""
+        return _bool(self.raw_data, "allows_rescheduling")
+
+
+@dataclass(frozen=True, slots=True)
+class PupilSubscription:
+    """A subscription of a child, with its reschedule credit."""
+
+    raw_data: dict[str, Any]
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID of the subscription of the child."""
+        return _id(self.raw_data, "id")
+
+    @property
+    def valid_from(self) -> str | None:
+        """Return the first day of the subscription, like `2026-09-01`."""
+        return _str(self.raw_data, "valid_from")
+
+    @property
+    def valid_till(self) -> str | None:
+        """Return the last day of the subscription, if it ends."""
+        return _str(self.raw_data, "valid_till")
+
+    @property
+    def reschedule_credit(self) -> float | None:
+        """Return the credit for rescheduled lessons; it can be a fraction."""
+        return _float(self.raw_data, "reschedule_credit")
+
+    @property
+    def subscription(self) -> Subscription | None:
+        """Return the subscription."""
+        subscription = _object(self.raw_data, "subscription")
+        return Subscription(subscription) if subscription is not None else None
+
+    @property
+    def provider_selector(self) -> str | None:
+        """Return the `provider_selector` for the available lesson slots."""
+        return f"pupil_subscription:{self.id}" if self.id is not None else None
+
+    @property
+    def can_reschedule(self) -> bool:
+        """Return whether the credit is enough to reschedule a lesson."""
+        credit = self.reschedule_credit
+        return credit is not None and credit >= _MIN_RESCHEDULE_CREDITS
+
+
+def _offers_rescheduling(pupil_subscription: PupilSubscription) -> bool:
+    """Return whether the web app offers a subscription to reschedule with."""
+    subscription = pupil_subscription.subscription
+    return pupil_subscription.can_reschedule or (
+        subscription is not None and subscription.allows_rescheduling is True
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class LessonCreditType:
+    """A kind of lesson credits, like a swim card."""
+
+    raw_data: dict[str, Any]
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID of the kind of credits."""
+        return _id(self.raw_data, "id")
+
+    @property
+    def credits_name(self) -> str | None:
+        """Return the name of the credits, as the web app shows it."""
+        return _str(self.raw_data, "credits_name")
+
+    @property
+    def description(self) -> str | None:
+        """Return the description, if any."""
+        return _str(self.raw_data, "description")
+
+
+@dataclass(frozen=True, slots=True)
+class ExpiringCredits:
+    """A number of lesson credits that expire on a date."""
+
+    raw_data: dict[str, Any]
+
+    @property
+    def date(self) -> str | None:
+        """Return the date the credits expire, like `2027-03-01`."""
+        return _str(self.raw_data, "date")
+
+    @property
+    def nr_expiring(self) -> int | None:
+        """Return the number of credits that expire on the date."""
+        return _int(self.raw_data, "nr_expiring")
+
+
+@dataclass(frozen=True, slots=True)
+class LessonCredits:
+    """The lesson credits of a child of one kind, like a swim card."""
+
+    raw_data: dict[str, Any]
+
+    @property
+    def lesson_credit_type(self) -> LessonCreditType | None:
+        """Return the kind of credits."""
+        credit_type = _object(self.raw_data, "lessonCreditType")
+        return LessonCreditType(credit_type) if credit_type is not None else None
+
+    @property
+    def available_credits(self) -> int | None:
+        """Return the number of credits the child can use."""
+        return _int(self.raw_data, "available_credits")
+
+    @property
+    def first_expire_date(self) -> str | None:
+        """Return when the first of the credits expires, if they expire."""
+        return _str(self.raw_data, "firstExpireDate")
+
+    @property
+    def expiring_per_date(self) -> list[ExpiringCredits]:
+        """Return the numbers of credits that expire, per date."""
+        return [
+            ExpiringCredits(item)
+            for item in _objects(self.raw_data, "expiring_per_date")
+        ]
+
+    @property
+    def provider_selector(self) -> str | None:
+        """Return the `provider_selector` for the available lesson slots."""
+        credit_type = self.lesson_credit_type
+        if credit_type is None or credit_type.id is None:
+            return None
+        return f"lesson_credit_type:{credit_type.id}"
+
+    @property
+    def can_reschedule(self) -> bool:
+        """Return whether a credit is left to reschedule a lesson."""
+        available = self.available_credits
+        return available is not None and available >= _MIN_RESCHEDULE_CREDITS
+
+
+type RescheduleProvider = PupilSubscription | LessonCredits
+
+
+@dataclass(frozen=True, slots=True)
 class Pupil:
     """A child of the user (`mePupils`)."""
 
@@ -250,7 +420,7 @@ class Pupil:
 
     @property
     def uuid(self) -> str | None:
-        """Return the UUID of the child, for the pupil notes."""
+        """Return the UUID of the child, for the available lesson slots."""
         return _str(self.raw_data, "uuid")
 
     @property
@@ -298,6 +468,41 @@ class Pupil:
             ),
             None,
         )
+
+    @property
+    def subscriptions(self) -> list[PupilSubscription]:
+        """Return the current and future subscriptions of the child."""
+        return [
+            PupilSubscription(item)
+            for item in _objects(self.raw_data, "validSubscriptions")
+        ]
+
+    @property
+    def lesson_credits(self) -> list[LessonCredits]:
+        """Return the lesson credits per kind; deleted kinds are left out."""
+        info = _object(self.raw_data, "lessonCreditsInfo")
+        if info is None:
+            return []
+        return [
+            LessonCredits(item)
+            for item in _objects(info, "lessonCreditsForType")
+            if (credit_type := _object(item, "lessonCreditType")) is None
+            or credit_type.get("deleted_at") is None
+        ]
+
+    @property
+    def reschedule_providers(self) -> list[RescheduleProvider]:
+        """Return what the web app offers to reschedule lessons with.
+
+        These are the subscriptions that allow rescheduling or have credit,
+        then the lesson credits. Providers whose `can_reschedule` is false
+        are shown, but disabled. Pass the `provider_selector` of one to the
+        available lesson slots.
+        """
+        return [
+            *filter(_offers_rescheduling, self.subscriptions),
+            *self.lesson_credits,
+        ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -483,76 +688,75 @@ class PlannedLessons(_Paginator):
 
 
 @dataclass(frozen=True, slots=True)
-class UnreadCounts:
-    """The numbers of unread notifications and pupil notes."""
-
-    raw_data: dict[str, Any]
-
-    @property
-    def unread_database_notifications_count(self) -> int | None:
-        """Return the number of unread notifications."""
-        return _int(self.raw_data, "unreadDatabaseNotificationsCount")
-
-    @property
-    def unread_pupil_notes_count(self) -> int | None:
-        """Return the number of unread notes about the children."""
-        return _int(self.raw_data, "unreadPupilNotesCount")
-
-
-@dataclass(frozen=True, slots=True)
-class Notification:
-    """A message of the swim school to the user (`databaseNotifications`)."""
+class LessonSlot:
+    """A lesson a child can be rescheduled to (`availableLessonSlots`)."""
 
     raw_data: dict[str, Any]
 
     @property
     def id(self) -> str | None:
-        """Return the ID of the notification."""
+        """Return the ID of the slot: the lesson template and ISO week."""
         return _id(self.raw_data, "id")
 
     @property
-    def read_at(self) -> str | None:
-        """Return when the notification was read, if it was."""
-        return _str(self.raw_data, "read_at")
+    def starts_at(self) -> str | None:
+        """Return the start, like `2026-12-19 09:00:00` in local time."""
+        return _str(self.raw_data, "starts_at")
 
     @property
-    def created_at(self) -> str | None:
-        """Return when the notification was sent."""
-        return _str(self.raw_data, "created_at")
+    def ends_at(self) -> str | None:
+        """Return the end, like `2026-12-19 09:45:00` in local time."""
+        return _str(self.raw_data, "ends_at")
 
     @property
-    def subject(self) -> str | None:
-        """Return the subject."""
-        data = _object(self.raw_data, "data")
-        return _str(data, "subject") if data is not None else None
+    def available_places(self) -> int | None:
+        """Return the number of free places, if the swim school shows it."""
+        return _int(self.raw_data, "availablePlaces")
 
     @property
-    def message(self) -> str | None:
-        """Return the message, as HTML."""
-        data = _object(self.raw_data, "data")
-        return _str(data, "message") if data is not None else None
+    def lesson_template_id(self) -> str | None:
+        """Return the ID of the weekly lesson the slot belongs to."""
+        template = _object(self.raw_data, "lessonTemplate")
+        return _id(template, "id") if template is not None else None
 
     @property
-    def sender_name(self) -> str | None:
-        """Return the name of the sender."""
-        sender = _path(self.raw_data, "data", "sender")
-        return _str(sender, "name") if sender is not None else None
+    def planned_lesson_id(self) -> str | None:
+        """Return the ID of the planned lesson, if it is planned already."""
+        lesson = _object(self.raw_data, "plannedLesson")
+        return _id(lesson, "id") if lesson is not None else None
 
     @property
-    def pupil_full_name(self) -> str | None:
-        """Return the name of the child the notification is about, if any."""
-        pupil = _path(self.raw_data, "data", "params", "pupil")
-        return _str(pupil, "full_name") if pupil is not None else None
-
-
-@dataclass(frozen=True, slots=True)
-class Notifications(_Paginator):
-    """A page of notifications (`databaseNotifications`)."""
+    def section(self) -> Section | None:
+        """Return the place of the lesson."""
+        section = _path(self.raw_data, "lessonTemplate", "section")
+        return Section(section) if section is not None else None
 
     @property
-    def data(self) -> list[Notification]:
-        """Return the notifications, newest first."""
-        return [Notification(item) for item in _objects(self.raw_data, "data")]
+    def staff_members(self) -> list[StaffMember]:
+        """Return the instructors, if requested with `include_staff`.
+
+        Those of the planned lesson, or else those of the weekly lesson.
+        """
+        source = _object(self.raw_data, "plannedLesson")
+        if source is None:
+            source = _object(self.raw_data, "lessonTemplate")
+        if source is None:
+            return []
+        return [
+            StaffMember(staff)
+            for item in _objects(source, "staffMembers")
+            if (staff := _object(item, "staffMember")) is not None
+        ]
+
+    @property
+    def tag_names(self) -> list[str]:
+        """Return the names of the tags the swim school shows to parents."""
+        return [
+            name
+            for item in _objects(self.raw_data, "tagsForParents")
+            if (definition := _object(item, "tagDefinition")) is not None
+            and (name := _str(definition, "name")) is not None
+        ]
 
 
 @dataclass(frozen=True, slots=True)
