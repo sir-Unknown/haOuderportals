@@ -3,7 +3,12 @@
 The documents are the ones of the WeScore parent web app, trimmed to the
 fields the models expose. Besides the fields the parent app selects, they
 only add IDs, pagination totals and the token fields of the login, so the
-API grants them to a parent account like it does to the app.
+API grants them to a parent account like it does to the app. The mutations
+also select the plain fields of the lesson they return.
+
+The mutations are taken from the web app (`assets/*.js` of
+`<school>.we-score.nl`) and checked against the schema of the API, but they
+have not been sent with a live account yet.
 """
 
 from __future__ import annotations
@@ -21,6 +26,12 @@ GUARDIAN_PERMISSION = "access-guardian"
 
 # Total timeout of a single HTTP request, in seconds.
 REQUEST_TIMEOUT = 30
+
+# The longest message the web app accepts (`max-length` of its text area).
+MESSAGE_MAX_LENGTH = 4000
+
+# The format of lesson times, in the local time of the swim school.
+LESSON_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 LOGIN_USER = """
 mutation LoginUser($email: String, $password: String) {
@@ -142,6 +153,7 @@ query PlannedLessons(
       lesson_type {
         id
         name
+        block_parent_cancellation
       }
       section {
         id
@@ -252,6 +264,95 @@ query AvailableLessonSlots(
         name
       }
     }
+  }
+}
+"""
+
+# The rules of the swim school for signing off for lessons
+# (`ParentAppConfig` of the web app's `index-*.js`).
+PARENT_APP_CONFIG = """
+query ParentAppConfig {
+  parentAppConfig {
+    values {
+      block_parent_app
+      allowed_minutes_before_reassign
+      allowed_minutes_before_cancel
+      cancel_days_ahead
+      use_cancellation_reasons
+      cancellation_reasons {
+        reason
+      }
+    }
+  }
+}
+"""
+
+# The subjects of a message to the swim school (`message_subjects-*.js`).
+MESSAGE_SUBJECTS = """
+query MessageSubjects {
+  messageSubjects {
+    id
+    label
+    description
+  }
+}
+"""
+
+# Send a message to the swim school (`NotificationsCreate-*.js`, `submit`).
+SUBMIT_MESSAGE = """
+mutation SubmitMessage($input: SubmitMessageInput!) {
+  submitMessage(input: $input)
+}
+"""
+
+# Sign a child off for a lesson (`LessonsCancel-*.js`, `cancelLesson`).
+PLANNED_LESSON_CANCEL = """
+mutation PlannedLessonCancel($input: PlannedLessonCancelInput) {
+  plannedLessonCancel(input: $input) {
+    id
+    state
+    starts_at
+    ends_at
+  }
+}
+"""
+
+# Whether a child can be signed up again, and with which credit
+# (`LessonsReassign-*.js`).
+CAN_REASSIGN_PLANNED_LESSON = """
+query CanReassignPlannedLesson($id: ID!, $pupil_uuid: String!) {
+  canReassignPlannedLesson(id: $id, pupil_uuid: $pupil_uuid) {
+    id
+    starts_at
+    ends_at
+    can_reassign
+    provider_selector
+  }
+}
+"""
+
+# Sign a child up again for a lesson (`LessonsReassign-*.js`,
+# `reassignLesson`).
+PLANNED_LESSON_REASSIGN = """
+mutation PlannedLessonReassign($input: PlannedLessonReassignInput) {
+  plannedLessonReassign(input: $input) {
+    id
+    state
+    starts_at
+    ends_at
+  }
+}
+"""
+
+# Reschedule a lesson to an available slot (`LessonsReschedule-*.js`,
+# `rescheduleLesson`).
+PLANNED_LESSON_RESCHEDULE = """
+mutation PlannedLessonReschedule($input: PlannedLessonRescheduleInput) {
+  plannedLessonReschedule(input: $input) {
+    id
+    state
+    starts_at
+    ends_at
   }
 }
 """

@@ -89,6 +89,32 @@ def _error_text(errors: list[dict[str, Any]]) -> str:
     return "; ".join(messages) or "Unknown GraphQL error"
 
 
+def _api_error(errors: list[dict[str, Any]], category: str | None) -> WeScoreApiError:
+    """Return the error for refused GraphQL errors, with their explanation.
+
+    Like the web app, take the `reason` and the `validation` messages per
+    input field from the extensions of the first error.
+    """
+    extensions = errors[0].get("extensions")
+    if not isinstance(extensions, dict):
+        extensions = {}
+    reason = extensions.get("reason")
+    if not isinstance(reason, str) or not reason:
+        reason = None
+    fields = extensions.get("validation")
+    validation = {
+        field: [m for m in messages if isinstance(m, str)]
+        for field, messages in (fields.items() if isinstance(fields, dict) else ())
+        if isinstance(messages, list)
+    }
+    details = [] if reason is None else [reason]
+    details += [f"{field}: {', '.join(m)}" for field, m in validation.items() if m]
+    text = _error_text(errors)
+    if details:
+        text = f"{text} ({'; '.join(details)})"
+    return WeScoreApiError(text, category, reason=reason, validation=validation)
+
+
 class WeScoreAuth:
     """Sign in to the WeScore parent app of a swim school and make requests.
 
@@ -162,7 +188,9 @@ class WeScoreAuth:
         """Run a GraphQL query and return its `data`.
 
         A rejected access token is renewed once, with the email and
-        password, before giving up.
+        password, before giving up. Network errors, timeouts and server
+        errors are never retried: a mutation is only sent again after the
+        API refused the token.
         """
         token, fresh = await self._async_token()
         try:
@@ -257,7 +285,7 @@ class WeScoreAuth:
                 raise _TokenRejectedError(text, auth)
             if "internal" in categories:
                 raise WeScoreConnectionError(f"API error: {text}")
-            raise WeScoreApiError(text, categories[0])
+            raise _api_error(errors, categories[0])
         return _as_object(response.payload.get("data"), "GraphQL data")
 
     async def _async_login(self) -> str:

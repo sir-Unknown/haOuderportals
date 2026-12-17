@@ -10,8 +10,10 @@ sent by the API.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
+from .const import LESSON_TIME_FORMAT
 from .enums import PlannedLessonState
 
 # The permission the web app requires to reschedule lessons.
@@ -19,6 +21,11 @@ _CUSTOMER_PERMISSION = "access-customer"
 
 # A provider of credits needs at least this many to reschedule a lesson.
 _MIN_RESCHEDULE_CREDITS = 1
+
+# The defaults of the web app for rules missing from the parent app config.
+_DEFAULT_MINUTES_BEFORE_CANCEL = 30
+_DEFAULT_CANCEL_DAYS_AHEAD = 30
+_DEFAULT_MINUTES_BEFORE_REASSIGN = 0
 
 
 def _str(data: dict[str, Any], key: str) -> str | None:
@@ -72,6 +79,16 @@ def _objects(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
     if not isinstance(value, list):
         return []
     return [item for item in value if isinstance(item, dict)]
+
+
+def parse_lesson_time(value: str | None) -> datetime | None:
+    """Return a lesson time like `2026-12-19 09:00:00` as a naive datetime."""
+    if value is None:
+        return None
+    try:
+        return datetime.strptime(value, LESSON_TIME_FORMAT)
+    except ValueError:
+        return None
 
 
 def _path(data: dict[str, Any], *keys: str) -> dict[str, Any] | None:
@@ -654,6 +671,59 @@ class PlannedLesson:
         return _reference(self.raw_data, "lesson_type")
 
     @property
+    def blocks_parent_cancellation(self) -> bool | None:
+        """Return whether the type of lesson forbids parents to sign off."""
+        lesson_type = _object(self.raw_data, "lesson_type")
+        if lesson_type is None:
+            return None
+        return _bool(lesson_type, "block_parent_cancellation")
+
+    def can_report_absence(self, config: ParentAppConfig, now: datetime) -> bool:
+        """Return whether the web app offers to sign children off for it.
+
+        Like the web app: the lesson is planned, its type allows parents to
+        sign off, and `now` is within `cancel_days_ahead` days and more than
+        `allowed_minutes_before_cancel` minutes before the start. The start
+        is taken in the time zone of `now`; pass the local time of the swim
+        school. It applies to the registrations that are not `is_cancelled`;
+        the user needs `User.has_customer_access`.
+        """
+        if not self._allows_parent_changes():
+            return False
+        starts = self._starts(now)
+        return (
+            starts is not None
+            and starts - timedelta(days=config.cancel_days_ahead) < now
+            and starts - timedelta(minutes=config.allowed_minutes_before_cancel) > now
+        )
+
+    def can_reassign(self, config: ParentAppConfig, now: datetime) -> bool:
+        """Return whether the web app offers to sign children up again.
+
+        Like the web app: the lesson is planned, its type allows parents to
+        sign off, and `now` is more than `allowed_minutes_before_reassign`
+        minutes before the start, taken in the time zone of `now`. It
+        applies to the registrations that are `is_cancelled`; the user needs
+        `User.has_customer_access`.
+        """
+        if not self._allows_parent_changes():
+            return False
+        starts = self._starts(now)
+        return starts is not None and (
+            starts - timedelta(minutes=config.allowed_minutes_before_reassign) > now
+        )
+
+    def _allows_parent_changes(self) -> bool:
+        return (
+            self.state == PlannedLessonState.PLANNED
+            and self.blocks_parent_cancellation is False
+        )
+
+    def _starts(self, now: datetime) -> datetime | None:
+        starts = parse_lesson_time(self.starts_at)
+        return starts.replace(tzinfo=now.tzinfo) if starts is not None else None
+
+    @property
     def section(self) -> Section | None:
         """Return the place of the lesson."""
         section = _object(self.raw_data, "section")
@@ -757,6 +827,111 @@ class LessonSlot:
             if (definition := _object(item, "tagDefinition")) is not None
             and (name := _str(definition, "name")) is not None
         ]
+
+
+@dataclass(frozen=True, slots=True)
+class ParentAppConfig:
+    """The rules of the swim school for the parent app (`parentAppConfig`).
+
+    A missing rule reads as the default of the web app.
+    """
+
+    raw_data: dict[str, Any]
+
+    @property
+    def block_parent_app(self) -> bool | None:
+        """Return whether the swim school closed the parent app."""
+        return _bool(self.raw_data, "block_parent_app")
+
+    @property
+    def allowed_minutes_before_cancel(self) -> int:
+        """Return until how many minutes before a lesson parents can sign off."""
+        value = _int(self.raw_data, "allowed_minutes_before_cancel")
+        return _DEFAULT_MINUTES_BEFORE_CANCEL if value is None else value
+
+    @property
+    def cancel_days_ahead(self) -> int:
+        """Return from how many days before a lesson parents can sign off."""
+        value = _int(self.raw_data, "cancel_days_ahead")
+        return _DEFAULT_CANCEL_DAYS_AHEAD if value is None else value
+
+    @property
+    def allowed_minutes_before_reassign(self) -> int:
+        """Return until how many minutes before a lesson to sign up again."""
+        value = _int(self.raw_data, "allowed_minutes_before_reassign")
+        return _DEFAULT_MINUTES_BEFORE_REASSIGN if value is None else value
+
+    @property
+    def use_cancellation_reasons(self) -> bool:
+        """Return whether the web app offers the `cancellation_reasons`."""
+        return _bool(self.raw_data, "use_cancellation_reasons") is True
+
+    @property
+    def cancellation_reasons(self) -> list[str]:
+        """Return the reasons the web app offers to sign off, if any.
+
+        The web app offers them only with `use_cancellation_reasons`, and
+        then also accepts a reason of its own.
+        """
+        return [
+            reason
+            for item in _objects(self.raw_data, "cancellation_reasons")
+            if (reason := _str(item, "reason"))
+        ]
+
+
+@dataclass(frozen=True, slots=True)
+class MessageSubject:
+    """A subject for a message to the swim school (`messageSubjects`)."""
+
+    raw_data: dict[str, Any]
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID, for `subject_id` of a message."""
+        return _id(self.raw_data, "id")
+
+    @property
+    def label(self) -> str | None:
+        """Return the name of the subject."""
+        return _str(self.raw_data, "label")
+
+    @property
+    def description(self) -> str | None:
+        """Return the explanation of the subject, if any."""
+        return _str(self.raw_data, "description")
+
+
+@dataclass(frozen=True, slots=True)
+class LessonReassignInfo:
+    """Whether a child can be signed up again (`canReassignPlannedLesson`)."""
+
+    raw_data: dict[str, Any]
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID of the lesson."""
+        return _id(self.raw_data, "id")
+
+    @property
+    def starts_at(self) -> str | None:
+        """Return the start, like `2026-12-19 09:00:00` in local time."""
+        return _str(self.raw_data, "starts_at")
+
+    @property
+    def ends_at(self) -> str | None:
+        """Return the end, like `2026-12-19 09:45:00` in local time."""
+        return _str(self.raw_data, "ends_at")
+
+    @property
+    def can_reassign(self) -> bool:
+        """Return whether the API lets the child be signed up again."""
+        return _bool(self.raw_data, "can_reassign") is True
+
+    @property
+    def provider_selector(self) -> str | None:
+        """Return the credit to sign up with, like `pupil_subscription:151`."""
+        return _str(self.raw_data, "provider_selector")
 
 
 @dataclass(frozen=True, slots=True)
