@@ -1,0 +1,660 @@
+"""Data models of the ouderportaal API.
+
+Each model wraps the JSON object of the API in `raw_data` and exposes its
+fields as typed properties, with the API's field names in snake case. A field
+that is missing or has an unexpected type reads as `None` (or an empty list).
+Dates and times are returned as sent by the API, as epoch milliseconds.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+
+def _str(data: dict[str, Any], key: str) -> str | None:
+    value = data.get(key)
+    return value if isinstance(value, str) else None
+
+
+def _int(data: dict[str, Any], key: str) -> int | None:
+    value = data.get(key)
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _bool(data: dict[str, Any], key: str) -> bool | None:
+    value = data.get(key)
+    return value if isinstance(value, bool) else None
+
+
+def _object(data: dict[str, Any], key: str) -> dict[str, Any]:
+    value = data.get(key)
+    return value if isinstance(value, dict) else {}
+
+
+def _objects(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    value = data.get(key)
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, dict)]
+
+
+def _strs(data: dict[str, Any], key: str) -> list[str]:
+    value = data.get(key)
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, str)]
+
+
+@dataclass(frozen=True, slots=True)
+class _Model:
+    raw_data: dict[str, Any]
+
+
+class _Named(_Model):
+    @property
+    def id(self) -> str | None:
+        """Return the ID."""
+        return _str(self.raw_data, "id")
+
+    @property
+    def name(self) -> str | None:
+        """Return the name."""
+        return _str(self.raw_data, "name")
+
+
+class OtherParent(_Model):
+    """Another parent of the children of the account."""
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID."""
+        return _str(self.raw_data, "id")
+
+    @property
+    def full_name(self) -> str | None:
+        """Return the full name."""
+        return _str(self.raw_data, "fullName")
+
+    @property
+    def has_active_account(self) -> bool | None:
+        """Return whether the parent has an active account."""
+        return _bool(self.raw_data, "hasActiveAccount")
+
+    @property
+    def child_ids(self) -> list[str]:
+        """Return the IDs of the children of the parent."""
+        return _strs(self.raw_data, "childIds")
+
+
+class Parent(_Model):
+    """The signed-in parent."""
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID."""
+        return _str(self.raw_data, "id")
+
+    @property
+    def fullname(self) -> str | None:
+        """Return the full name."""
+        return _str(self.raw_data, "fullname")
+
+    @property
+    def first_name(self) -> str | None:
+        """Return the first name."""
+        return _str(self.raw_data, "firstName")
+
+    @property
+    def username(self) -> str | None:
+        """Return the username."""
+        return _str(self.raw_data, "username")
+
+    @property
+    def email_address(self) -> str | None:
+        """Return the email address."""
+        return _str(self.raw_data, "emailAddress")
+
+    @property
+    def language(self) -> str | None:
+        """Return the language."""
+        return _str(self.raw_data, "language")
+
+    @property
+    def time_zone_id(self) -> str | None:
+        """Return the time zone, such as `Europe/Amsterdam`."""
+        return _str(self.raw_data, "timeZoneId")
+
+    @property
+    def other_parents(self) -> list[OtherParent]:
+        """Return the other parents."""
+        return [OtherParent(item) for item in _objects(self.raw_data, "otherParents")]
+
+
+class Group(_Named):
+    """A child group at a location."""
+
+    @property
+    def phone_number(self) -> str | None:
+        """Return the phone number."""
+        return _str(self.raw_data, "phoneNumber")
+
+    @property
+    def child_group_type(self) -> str | None:
+        """Return the type of the group."""
+        return _str(self.raw_data, "childGroupType")
+
+    @property
+    def location(self) -> Location:
+        """Return the location of the group; only `id` and `name` are set."""
+        return Location(_object(self.raw_data, "location"))
+
+
+class Child(_Model):
+    """A child of the signed-in parent."""
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID."""
+        return _str(self.raw_data, "id")
+
+    @property
+    def fullname(self) -> str | None:
+        """Return the full name."""
+        return _str(self.raw_data, "fullname")
+
+    @property
+    def first_name(self) -> str | None:
+        """Return the first name."""
+        return _str(self.raw_data, "firstName")
+
+    @property
+    def last_name(self) -> str | None:
+        """Return the last name."""
+        return _str(self.raw_data, "lastName")
+
+    @property
+    def birth_date(self) -> int | None:
+        """Return the date of birth."""
+        return _int(self.raw_data, "birthDate")
+
+    @property
+    def school_id(self) -> str | None:
+        """Return the ID of the school."""
+        return _str(self.raw_data, "schoolId")
+
+    @property
+    def can_read_journal(self) -> bool | None:
+        """Return whether the parent can read the journal of the child."""
+        return _bool(self.raw_data, "canReadJournal")
+
+    @property
+    def thumb_url(self) -> str | None:
+        """Return the URL of the avatar thumbnail."""
+        return _str(_object(self.raw_data, "avatars"), "thumbUrl")
+
+    @property
+    def groups(self) -> list[Group]:
+        """Return the groups of the child."""
+        return [Group(item) for item in _objects(self.raw_data, "groups")]
+
+    @property
+    def active_groups(self) -> list[Group]:
+        """Return the groups the child currently attends."""
+        return [Group(item) for item in _objects(self.raw_data, "activeGroups")]
+
+
+class Address(_Model):
+    """A postal address."""
+
+    @property
+    def street(self) -> str | None:
+        """Return the street."""
+        return _str(self.raw_data, "street")
+
+    @property
+    def housenumber(self) -> str | None:
+        """Return the house number."""
+        return _str(self.raw_data, "housenumber")
+
+    @property
+    def postal_code(self) -> str | None:
+        """Return the postal code."""
+        return _str(self.raw_data, "postalCode")
+
+    @property
+    def city(self) -> str | None:
+        """Return the city."""
+        return _str(self.raw_data, "city")
+
+
+class Location(_Named):
+    """A childcare location."""
+
+    @property
+    def tel(self) -> str | None:
+        """Return the phone number."""
+        return _str(self.raw_data, "tel")
+
+    @property
+    def address(self) -> Address:
+        """Return the address."""
+        return Address(_object(self.raw_data, "address"))
+
+    @property
+    def child_groups(self) -> list[Group]:
+        """Return the groups at the location."""
+        return [Group(item) for item in _objects(self.raw_data, "childGroups")]
+
+
+class Notifications(_Model):
+    """Counts of unread items."""
+
+    @property
+    def nr_of_new_messages(self) -> int | None:
+        """Return the number of new messages."""
+        return _int(self.raw_data, "nrOfNewMessages")
+
+    @property
+    def nr_of_new_news_items(self) -> int | None:
+        """Return the number of new news items."""
+        return _int(self.raw_data, "nrOfNewNewsItems")
+
+    @property
+    def nr_of_new_newsletters(self) -> int | None:
+        """Return the number of new newsletters."""
+        return _int(self.raw_data, "nrOfNewNewsletters")
+
+
+class ChildSummary(_Model):
+    """A child as referenced by timeline cards, messages and albums."""
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID."""
+        return _str(self.raw_data, "id")
+
+    @property
+    def first_name(self) -> str | None:
+        """Return the first name."""
+        return _str(self.raw_data, "firstName")
+
+    @property
+    def last_name(self) -> str | None:
+        """Return the last name."""
+        return _str(self.raw_data, "lastName")
+
+
+class Photo(_Model):
+    """A photo or video."""
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID."""
+        return _str(self.raw_data, "id")
+
+    @property
+    def description(self) -> str | None:
+        """Return the description."""
+        return _str(self.raw_data, "description")
+
+    @property
+    def date(self) -> int | None:
+        """Return the date."""
+        return _int(self.raw_data, "date")
+
+    @property
+    def media_type(self) -> str | None:
+        """Return the media type."""
+        return _str(self.raw_data, "mediaType")
+
+    @property
+    def thumb_url(self) -> str | None:
+        """Return the URL of the thumbnail."""
+        return _str(self.raw_data, "thumbUrl")
+
+    @property
+    def medium_url(self) -> str | None:
+        """Return the URL of the medium size."""
+        return _str(self.raw_data, "mediumUrl")
+
+    @property
+    def full_size_url(self) -> str | None:
+        """Return the URL of the full size."""
+        return _str(self.raw_data, "fullSizeUrl")
+
+
+class Journal(_Model):
+    """A journal entry of a timeline card."""
+
+    @property
+    def journal_id(self) -> str | None:
+        """Return the ID."""
+        return _str(self.raw_data, "journalId")
+
+    @property
+    def date(self) -> int | None:
+        """Return the date."""
+        return _int(self.raw_data, "date")
+
+    @property
+    def child_id(self) -> str | None:
+        """Return the ID of the child."""
+        return _str(self.raw_data, "childId")
+
+    @property
+    def written_by_name(self) -> str | None:
+        """Return the name of the author."""
+        return _str(self.raw_data, "writtenByName")
+
+    @property
+    def content(self) -> str | None:
+        """Return the content as HTML."""
+        return _str(self.raw_data, "content")
+
+    @property
+    def is_new(self) -> bool | None:
+        """Return whether the entry is new."""
+        return _bool(self.raw_data, "isNew")
+
+
+class TimelineCard(_Model):
+    """A timeline card: photos or a journal entry of a day."""
+
+    @property
+    def type(self) -> str | None:
+        """Return the type, `photo` or `journal`."""
+        return _str(self.raw_data, "type")
+
+    @property
+    def date(self) -> int | None:
+        """Return the date."""
+        return _int(self.raw_data, "date")
+
+    @property
+    def children(self) -> list[ChildSummary]:
+        """Return the children of the card."""
+        return [ChildSummary(item) for item in _objects(self.raw_data, "children")]
+
+    @property
+    def photos(self) -> list[Photo]:
+        """Return the photos."""
+        return [Photo(item) for item in _objects(self.raw_data, "photos")]
+
+    @property
+    def journal(self) -> Journal | None:
+        """Return the journal entry, if any."""
+        journal = _object(self.raw_data, "journal")
+        return Journal(journal) if journal else None
+
+
+class LogbookConversation(_Model):
+    """A conversation of the mailbox."""
+
+    @property
+    def hash(self) -> str | None:
+        """Return the ID to pass to `async_get_logbook_details`."""
+        return _str(self.raw_data, "logMessageMessageId")
+
+    @property
+    def subject(self) -> str | None:
+        """Return the subject."""
+        return _str(self.raw_data, "subject")
+
+    @property
+    def message(self) -> str | None:
+        """Return the latest message."""
+        return _str(self.raw_data, "message")
+
+    @property
+    def type(self) -> str | None:
+        """Return the type."""
+        return _str(self.raw_data, "type")
+
+    @property
+    def date(self) -> int | None:
+        """Return the date of the latest message."""
+        return _int(self.raw_data, "date")
+
+    @property
+    def last_written(self) -> str | None:
+        """Return who wrote the latest message."""
+        return _str(self.raw_data, "lastWritten")
+
+    @property
+    def child_first_name(self) -> str | None:
+        """Return the first name of the child."""
+        return _str(self.raw_data, "childFirstName")
+
+    @property
+    def unread(self) -> bool | None:
+        """Return whether the conversation has unread messages."""
+        return _bool(self.raw_data, "unread")
+
+    @property
+    def log_message_ids(self) -> list[str]:
+        """Return the IDs of the messages."""
+        return _strs(self.raw_data, "logMessageIds")
+
+    @property
+    def children(self) -> list[ChildSummary]:
+        """Return the children of the conversation."""
+        return [ChildSummary(item) for item in _objects(self.raw_data, "children")]
+
+
+class LogbookMessage(_Model):
+    """A message of a conversation."""
+
+    @property
+    def log_message_id(self) -> str | None:
+        """Return the ID."""
+        return _str(self.raw_data, "logMessageId")
+
+    @property
+    def subject(self) -> str | None:
+        """Return the subject."""
+        return _str(self.raw_data, "subject")
+
+    @property
+    def message(self) -> str | None:
+        """Return the message."""
+        return _str(self.raw_data, "message")
+
+    @property
+    def written_by(self) -> str | None:
+        """Return the author."""
+        return _str(self.raw_data, "writtenBy")
+
+    @property
+    def type(self) -> str | None:
+        """Return the type, such as `to_parent_message`."""
+        return _str(self.raw_data, "type")
+
+    @property
+    def status(self) -> str | None:
+        """Return the status, such as `read`."""
+        return _str(self.raw_data, "status")
+
+    @property
+    def date(self) -> int | None:
+        """Return the date."""
+        return _int(self.raw_data, "date")
+
+    @property
+    def child_id(self) -> str | None:
+        """Return the ID of the child."""
+        return _str(self.raw_data, "childId")
+
+
+class LogbookDetails(_Model):
+    """A conversation with its messages."""
+
+    @property
+    def summary(self) -> LogbookConversation:
+        """Return the conversation."""
+        return LogbookConversation(_object(self.raw_data, "summary"))
+
+    @property
+    def messages(self) -> list[LogbookMessage]:
+        """Return the messages."""
+        return [LogbookMessage(item) for item in _objects(self.raw_data, "messages")]
+
+
+class PlanningPart(_Model):
+    """A planned part of a day of a child."""
+
+    @property
+    def start_time(self) -> int | None:
+        """Return the start time."""
+        return _int(self.raw_data, "startTime")
+
+    @property
+    def end_time(self) -> int | None:
+        """Return the end time."""
+        return _int(self.raw_data, "endTime")
+
+    @property
+    def attend(self) -> bool | None:
+        """Return whether the child attends."""
+        return _bool(self.raw_data, "attend")
+
+    @property
+    def booking_type(self) -> str | None:
+        """Return the booking type."""
+        return _str(self.raw_data, "bookingType")
+
+    @property
+    def booking_status(self) -> str | None:
+        """Return the booking status."""
+        return _str(self.raw_data, "bookingStatus")
+
+    @property
+    def absent_type(self) -> str | None:
+        """Return the type of absence."""
+        return _str(self.raw_data, "absentType")
+
+    @property
+    def extra_info(self) -> str | None:
+        """Return extra information."""
+        return _str(self.raw_data, "extraInfo")
+
+
+class CalendarChild(_Model):
+    """The planning of a child on a calendar day."""
+
+    @property
+    def child(self) -> ChildSummary:
+        """Return the child."""
+        return ChildSummary(_object(self.raw_data, "child"))
+
+    @property
+    def planning_parts(self) -> list[PlanningPart]:
+        """Return the planned parts of the day, of all combined plannings."""
+        return [
+            PlanningPart(part)
+            for combined in _objects(self.raw_data, "combinedPlanningParts")
+            for part in _objects(combined, "planningParts")
+        ]
+
+
+class CalendarDay(_Model):
+    """A day of the calendar."""
+
+    @property
+    def date(self) -> int | None:
+        """Return the date."""
+        return _int(self.raw_data, "date")
+
+    @property
+    def day_of_month(self) -> int | None:
+        """Return the day of the month."""
+        return _int(self.raw_data, "dayOfMonth")
+
+    @property
+    def day_type(self) -> str | None:
+        """Return the type of the day."""
+        return _str(self.raw_data, "dayType")
+
+    @property
+    def title(self) -> str | None:
+        """Return the title."""
+        return _str(self.raw_data, "title")
+
+    @property
+    def children(self) -> list[CalendarChild]:
+        """Return the planning of the children."""
+        return [CalendarChild(item) for item in _objects(self.raw_data, "children")]
+
+
+class Booking(_Model):
+    """A booking request, such as an extra day, a swap or an absence."""
+
+    @property
+    def booking_id(self) -> str | None:
+        """Return the ID."""
+        return _str(self.raw_data, "bookingId")
+
+    @property
+    def request_type(self) -> str | None:
+        """Return the request type."""
+        return _str(self.raw_data, "requestType")
+
+    @property
+    def booking_type(self) -> str | None:
+        """Return the booking type."""
+        return _str(self.raw_data, "bookingType")
+
+    @property
+    def status(self) -> str | None:
+        """Return the status."""
+        return _str(self.raw_data, "status")
+
+    @property
+    def absent_type(self) -> str | None:
+        """Return the type of absence."""
+        return _str(self.raw_data, "absentType")
+
+    @property
+    def request_date_time(self) -> int | None:
+        """Return when the booking was requested."""
+        return _int(self.raw_data, "requestDateTime")
+
+    @property
+    def start_date(self) -> int | None:
+        """Return the start date."""
+        return _int(self.raw_data, "startDate")
+
+    @property
+    def end_date(self) -> int | None:
+        """Return the end date."""
+        return _int(self.raw_data, "endDate")
+
+    @property
+    def description(self) -> str | None:
+        """Return the description."""
+        return _str(self.raw_data, "description")
+
+    @property
+    def child(self) -> ChildSummary:
+        """Return the child."""
+        return ChildSummary(_object(self.raw_data, "child"))
+
+
+class Album(_Named):
+    """A photo album of a child."""
+
+    @property
+    def type(self) -> str | None:
+        """Return the type."""
+        return _str(self.raw_data, "type")
+
+    @property
+    def child(self) -> ChildSummary:
+        """Return the child."""
+        return ChildSummary(_object(self.raw_data, "child"))
+
+    @property
+    def cover_photo(self) -> Photo | None:
+        """Return the cover photo, if any."""
+        cover = _object(self.raw_data, "coverPhoto")
+        return Photo(cover) if cover else None
