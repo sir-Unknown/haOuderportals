@@ -9,11 +9,7 @@ from pykovnet import Chat, Child, Location, Newsletter, Occupation, Profile, Sch
 
 def test_missing_fields_read_as_none() -> None:
     profile = Profile.from_api({})
-    assert (profile.user, profile.children, profile.contract_acceptance_needed) == (
-        None,
-        [],
-        None,
-    )
+    assert (profile.user, profile.children, profile.locations) == (None, [], [])
     chat = Chat.from_api({})
     assert (chat.last_message, chat.total_messages, chat.new_messages) == (
         None,
@@ -22,22 +18,22 @@ def test_missing_fields_read_as_none() -> None:
     )
     newsletter = Newsletter.from_api({})
     assert (newsletter.attachment_file_name, newsletter.attachment_url) == (None, None)
-    assert Location({}).organization is None
-    assert Location({"features": "x"}).features == []
-    assert Child({}).profile_photo == {}
+    assert Location({}).groups == []
+    assert Child({}).contract_ids == []
+    assert Child({"contract_ids": [1, "2", "x"]}).contract_ids == [1, 2]
     schedule = Schedule.from_api({})
-    assert (schedule.workdays, schedule.closings, schedule.timeblocks) == ([], [], {})
+    assert (schedule.workdays, schedule.closings, schedule.closed_weeks) == ([], [], [])
 
 
 def test_ids_sent_as_strings() -> None:
-    assert Child({"id": "71", "months_old": "x"}).id == 71
-    assert Child({"months_old": "x"}).months_old is None
+    assert Child({"id": "71"}).id == 71
+    assert Child({"location_id": "x"}).location_id is None
     assert Child({"id": True}).id is None
     assert Child({"id": 1.5}).id is None
 
 
 def test_mistyped_nested_values_are_kept_and_read_as_none() -> None:
-    profile = Profile.from_api({"user": "x", "children": "y"})
+    profile = Profile.from_api({"user": "x", "children": "y", "contracts": []})
     assert profile.raw_data == {"user": "x", "children": "y"}
     assert (profile.user, profile.children) == (None, [])
 

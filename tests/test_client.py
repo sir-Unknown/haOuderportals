@@ -106,56 +106,19 @@ async def test_profile(aresponses: ResponsesMockServer, client: KOVnetClient) ->
 
     profile = await client.async_get_profile()
 
-    assert profile.contract_acceptance_needed is False
     user = profile.user
     assert user is not None
-    assert (user.id, user.fullname, user.email) == (
-        900,
-        "Ouder Een",
-        "parent@example.com",
-    )
-    assert (user.language, user.roles, user.use_2fa) == ("nl", ["parent"], True)
+    assert (user.id, user.language, user.use_2fa) == (900, "nl", True)
 
     [child] = profile.children
     assert (child.id, child.location_id, child.firstname) == (71, 31, "Kind")
-    assert (child.normal_name, child.archive, child.gender) == ("Kind Een", False, "m")
-    assert (child.months_old, child.date_of_birth) == (40, "2023-08-01")
-    assert child.profile_photo_url == "https://example.com/p.jpg"
-    assert child.profile_photo == {"tiny": "https://example.com/t.jpg"}
+    assert child.normal_name == "Kind Een"
+    assert child.contract_ids == [81]
 
     [location] = profile.locations
-    assert (location.id, location.name, location.short_name) == (
-        31,
-        "Kinderopvang De Test",
-        "Test",
-    )
-    assert location.logo == "https://example.com/logo.png"
-    assert location.features == ["daily_reports", "chats"]
-    assert location.organization is not None
-    assert (location.organization.id, location.organization.name) == (4, "Opvang Test")
+    assert (location.id, location.name) == (31, "Kinderopvang De Test")
     [group] = location.groups
-    assert (group.id, group.location_id, group.name, group.archive) == (
-        61,
-        31,
-        "Dolfijnen",
-        False,
-    )
-
-    [contract] = profile.contracts
-    assert (contract.id, contract.contract_number) == (81, "12345")
-    assert (contract.location_id, contract.child_id) == (31, 71)
-    assert (contract.start_date, contract.end_date, contract.date_signed) == (
-        "2024-01-01",
-        "2027-08-01",
-        "2023-11-20",
-    )
-    assert (contract.state, contract.flex_contract, contract.archive) == (
-        "accepted",
-        False,
-        False,
-    )
-    assert contract.preferred_group is not None
-    assert contract.preferred_group.name == "Dolfijnen"
+    assert (group.id, group.name) == (61, "Dolfijnen")
 
 
 async def test_profile_keeps_only_exposed_fields(
@@ -165,26 +128,46 @@ async def test_profile_keeps_only_exposed_fields(
 
     profile = await client.async_get_profile()
 
-    assert set(profile.raw_data) == {
-        "user",
-        "children",
-        "locations",
-        "contracts",
-        "contract_acceptance_needed",
+    assert profile.raw_data == {
+        "user": {"id": 900, "language": "nl", "use_2fa": True},
+        "children": [
+            {
+                "id": 71,
+                "location_id": 31,
+                "firstname": "Kind",
+                "normal_name": "Kind Een",
+                "contract_ids": [81],
+            }
+        ],
+        "locations": [
+            {
+                "id": 31,
+                "name": "Kinderopvang De Test",
+                "groups": [{"id": 61, "name": "Dolfijnen"}],
+            }
+        ],
     }
-    assert "company" not in profile.raw_data["user"]
-    assert set(profile.raw_data["locations"][0]) == {
-        "id",
-        "name",
-        "logo",
-        "short_name",
-        "features",
-        "organization",
-        "groups",
-    }
-    assert "place" not in profile.raw_data["locations"][0]["groups"][0]
-    contract = profile.raw_data["contracts"][0]
-    assert not {"parents_id", "pdf_link", "created_at"} & set(contract)
+
+
+async def test_profile_contract_ids(
+    aresponses: ResponsesMockServer, client: KOVnetClient
+) -> None:
+    contracts = [
+        {"id": 81, "child_id": 71, "archive": False},
+        {"id": 82, "child_id": 71, "archive": True},
+        {"id": 83, "child_id": "71"},
+        {"id": 84, "child_id": 72},
+        {"id": None, "child_id": 71},
+        {"id": 85},
+        "invalid",
+    ]
+    children = [{"id": 71}, {"id": 72}, {"firstname": "Zonder id"}, "invalid"]
+    body = {"children": children, "contracts": contracts}
+    add_api(aresponses, "user/profile/", json_handler(ok(body)))
+
+    profile = await client.async_get_profile()
+
+    assert [child.contract_ids for child in profile.children] == [[81, 83], [84], []]
 
 
 SCHEDULE = {
@@ -239,10 +222,7 @@ async def test_schedule(aresponses: ResponsesMockServer, client: KOVnetClient) -
     schedule = await client.async_get_schedule(81, 2026, 12)
 
     assert calls[0]["query"] == {"month": "12", "year": "2026"}
-    assert schedule.timeblocks == {"1": ["07:00-13:00", "13:00-18:30"]}
-    assert schedule.absent_request_allowed is True
-    assert schedule.flex_contract is False
-    assert "switch_weeks" not in schedule.raw_data["meta"]
+    assert set(schedule.raw_data["meta"]) == {"closings", "closed_weeks"}
 
     [closing] = schedule.closings
     assert closing.group_id == 61
@@ -252,7 +232,8 @@ async def test_schedule(aresponses: ResponsesMockServer, client: KOVnetClient) -
     assert (week.start_date, week.end_date) == ("2026-12-28", "2027-01-01")
 
     [workday] = schedule.workdays
-    assert (workday.date, workday.hours_bucket_available_hours) == ("2026-12-14", 0)
+    assert workday.date == "2026-12-14"
+    assert set(workday.raw_data) == {"date", "occupations"}
     [block] = workday.occupations
     assert (block.location_id, block.contract_id, block.group_id) == (31, 81, 61)
     assert (block.start_time, block.end_time) == (time(7, 30), time.max)
@@ -261,12 +242,8 @@ async def test_schedule(aresponses: ResponsesMockServer, client: KOVnetClient) -
         False,
         True,
     )
-    assert (block.authorized, block.on_waiting_list, block.flexoccupation) == (
-        None,
-        False,
-        False,
-    )
-    assert "employees" not in block.raw_data
+    assert (block.authorized, block.on_waiting_list) == (None, False)
+    assert not {"employees", "flexoccupation"} & set(block.raw_data)
 
 
 MESSAGE = {
@@ -292,8 +269,7 @@ async def test_messages(aresponses: ResponsesMockServer, client: KOVnetClient) -
     assert message.message == "Er is een nieuw bericht"
     assert message.sent_at == "2026-12-16T09:00:00.000+01:00"
     assert message.location is not None
-    assert message.location.name == "Kinderopvang De Test"
-    assert "registration_token" not in message.location.raw_data
+    assert message.location.raw_data == {"id": 31, "name": "Kinderopvang De Test"}
     assert "extra_data" not in message.raw_data
 
 

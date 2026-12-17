@@ -3,7 +3,7 @@
 Each model wraps a JSON object of the API in `raw_data` and exposes its fields
 as typed properties, with the API's field names in snake case. `from_api`
 keeps only the fields a model exposes, so `raw_data` never holds the rest of
-an answer (like the doctors of a location or the tokens of a location). A
+an answer (like the contracts of the profile or the tokens of a location). A
 field that is missing or has an unexpected type reads as `None` (or an empty
 list). Dates and timestamps are returned as the strings sent by the API.
 """
@@ -77,13 +77,6 @@ def _objects(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
     return [item for item in value if isinstance(item, dict)]
 
 
-def _strs(data: dict[str, Any], key: str) -> list[str]:
-    value = data.get(key)
-    if not isinstance(value, list):
-        return []
-    return [item for item in value if isinstance(item, str)]
-
-
 @dataclass(frozen=True, slots=True)
 class _Base:
     """A JSON object of the API."""
@@ -124,68 +117,24 @@ class Organization(_Model):
 class Group(_Model):
     """A group at a location."""
 
-    FIELDS: ClassVar[Fields] = {
-        "id": None,
-        "location_id": None,
-        "name": None,
-        "archive": None,
-    }
-
-    @property
-    def location_id(self) -> int | None:
-        """Return the ID of the location of the group."""
-        return _int(self.raw_data, "location_id")
+    FIELDS: ClassVar[Fields] = {"id": None, "name": None}
 
     @property
     def name(self) -> str | None:
         """Return the name of the group."""
         return _str(self.raw_data, "name")
 
-    @property
-    def archive(self) -> bool | None:
-        """Return whether the group is archived."""
-        return _bool(self.raw_data, "archive")
-
 
 @dataclass(frozen=True, slots=True)
 class Location(_Model):
     """A childcare location."""
 
-    FIELDS: ClassVar[Fields] = {
-        "id": None,
-        "name": None,
-        "short_name": None,
-        "logo": None,
-        "features": None,
-        "organization": Organization,
-        "groups": Group,
-    }
+    FIELDS: ClassVar[Fields] = {"id": None, "name": None, "groups": Group}
 
     @property
     def name(self) -> str | None:
         """Return the name of the location."""
         return _str(self.raw_data, "name")
-
-    @property
-    def short_name(self) -> str | None:
-        """Return the short name of the location."""
-        return _str(self.raw_data, "short_name")
-
-    @property
-    def logo(self) -> str | None:
-        """Return the URL of the logo of the location."""
-        return _str(self.raw_data, "logo")
-
-    @property
-    def features(self) -> list[str]:
-        """Return the features of the parent app enabled for the location."""
-        return _strs(self.raw_data, "features")
-
-    @property
-    def organization(self) -> Organization | None:
-        """Return the organization of the location."""
-        data = _object(self.raw_data, "organization")
-        return Organization(data) if data is not None else None
 
     @property
     def groups(self) -> list[Group]:
@@ -230,34 +179,12 @@ class Account(_Base):
 class User(_Model):
     """The signed-in user."""
 
-    FIELDS: ClassVar[Fields] = {
-        "id": None,
-        "fullname": None,
-        "email": None,
-        "language": None,
-        "roles": None,
-        "use_2fa": None,
-    }
-
-    @property
-    def fullname(self) -> str | None:
-        """Return the full name of the user."""
-        return _str(self.raw_data, "fullname")
-
-    @property
-    def email(self) -> str | None:
-        """Return the e-mail address of the user."""
-        return _str(self.raw_data, "email")
+    FIELDS: ClassVar[Fields] = {"id": None, "language": None, "use_2fa": None}
 
     @property
     def language(self) -> str | None:
         """Return the language of the user."""
         return _str(self.raw_data, "language")
-
-    @property
-    def roles(self) -> list[str]:
-        """Return the roles of the user."""
-        return _strs(self.raw_data, "roles")
 
     @property
     def use_2fa(self) -> bool | None:
@@ -274,12 +201,7 @@ class Child(_Model):
         "location_id": None,
         "firstname": None,
         "normal_name": None,
-        "archive": None,
-        "gender": None,
-        "months_old": None,
-        "date_of_birth": None,
-        "profile_photo_url": None,
-        "profile_photo": None,
+        "contract_ids": None,
     }
 
     @property
@@ -298,118 +220,59 @@ class Child(_Model):
         return _str(self.raw_data, "normal_name")
 
     @property
-    def archive(self) -> bool | None:
-        """Return whether the child is archived."""
-        return _bool(self.raw_data, "archive")
-
-    @property
-    def gender(self) -> str | None:
-        """Return the gender of the child."""
-        return _str(self.raw_data, "gender")
-
-    @property
-    def months_old(self) -> int | None:
-        """Return the age of the child in months."""
-        return _int(self.raw_data, "months_old")
-
-    @property
-    def date_of_birth(self) -> str | None:
-        """Return the date of birth."""
-        return _str(self.raw_data, "date_of_birth")
-
-    @property
-    def profile_photo_url(self) -> str | None:
-        """Return the URL of the profile photo."""
-        return _str(self.raw_data, "profile_photo_url")
-
-    @property
-    def profile_photo(self) -> dict[str, str]:
-        """Return the URLs of the profile photo by size, like `small`."""
-        data = _object(self.raw_data, "profile_photo") or {}
-        return {key: value for key, value in data.items() if isinstance(value, str)}
+    def contract_ids(self) -> list[int]:
+        """Return the IDs of the active contracts, for `async_get_schedule`."""
+        value = self.raw_data.get("contract_ids")
+        if not isinstance(value, list):
+            return []
+        return [number for item in value if (number := _to_int(item)) is not None]
 
 
-@dataclass(frozen=True, slots=True)
-class Contract(_Model):
-    """A childcare contract of a child."""
+def _with_contract_ids(data: dict[str, Any]) -> dict[str, Any]:
+    """Give each child the IDs of its active contracts; drop the contracts.
 
-    FIELDS: ClassVar[Fields] = {
-        "id": None,
-        "contract_number": None,
-        "location_id": None,
-        "child_id": None,
-        "start_date": None,
-        "end_date": None,
-        "date_signed": None,
-        "state": None,
-        "flex_contract": None,
-        "archive": None,
-        "preferred_group": Group,
+    The profile lists contracts next to the children. Only their IDs are
+    needed, to read the schedule; the contracts themselves are not kept.
+    """
+    children = data.get("children")
+    contracts = data.get("contracts")
+    if not isinstance(children, list) or not isinstance(contracts, list):
+        return data
+    active = [
+        (_to_int(contract.get("child_id")), contract_id)
+        for contract in contracts
+        if isinstance(contract, dict)
+        and contract.get("archive") is not True
+        and (contract_id := _to_int(contract.get("id"))) is not None
+    ]
+    return {
+        **data,
+        "children": [
+            {
+                **child,
+                "contract_ids": [
+                    contract_id
+                    for child_id, contract_id in active
+                    if child_id is not None and child_id == _to_int(child.get("id"))
+                ],
+            }
+            if isinstance(child, dict)
+            else child
+            for child in children
+        ],
     }
-
-    @property
-    def contract_number(self) -> str | None:
-        """Return the contract number."""
-        return _str(self.raw_data, "contract_number")
-
-    @property
-    def location_id(self) -> int | None:
-        """Return the ID of the location."""
-        return _int(self.raw_data, "location_id")
-
-    @property
-    def child_id(self) -> int | None:
-        """Return the ID of the child."""
-        return _int(self.raw_data, "child_id")
-
-    @property
-    def start_date(self) -> str | None:
-        """Return the start date."""
-        return _str(self.raw_data, "start_date")
-
-    @property
-    def end_date(self) -> str | None:
-        """Return the end date."""
-        return _str(self.raw_data, "end_date")
-
-    @property
-    def date_signed(self) -> str | None:
-        """Return the date the contract was signed."""
-        return _str(self.raw_data, "date_signed")
-
-    @property
-    def state(self) -> str | None:
-        """Return the state of the contract."""
-        return _str(self.raw_data, "state")
-
-    @property
-    def flex_contract(self) -> bool | None:
-        """Return whether this is a flexible contract."""
-        return _bool(self.raw_data, "flex_contract")
-
-    @property
-    def archive(self) -> bool | None:
-        """Return whether the contract is archived."""
-        return _bool(self.raw_data, "archive")
-
-    @property
-    def preferred_group(self) -> Group | None:
-        """Return the preferred group of the child."""
-        data = _object(self.raw_data, "preferred_group")
-        return Group(data) if data is not None else None
 
 
 @dataclass(frozen=True, slots=True)
 class Profile(_Base):
-    """The user with their children, locations and contracts."""
+    """The user with their children and locations."""
 
-    FIELDS: ClassVar[Fields] = {
-        "user": User,
-        "children": Child,
-        "locations": Location,
-        "contracts": Contract,
-        "contract_acceptance_needed": None,
-    }
+    FIELDS: ClassVar[Fields] = {"user": User, "children": Child, "locations": Location}
+
+    @classmethod
+    def from_api(cls, data: dict[str, Any]) -> Self:
+        """Return the profile; each child gets the IDs of its contracts."""
+        return cls(_trim(_with_contract_ids(data), cls.FIELDS))
 
     @property
     def user(self) -> User | None:
@@ -426,16 +289,6 @@ class Profile(_Base):
     def locations(self) -> list[Location]:
         """Return the locations of the children."""
         return [Location(item) for item in _objects(self.raw_data, "locations")]
-
-    @property
-    def contracts(self) -> list[Contract]:
-        """Return the contracts of the children."""
-        return [Contract(item) for item in _objects(self.raw_data, "contracts")]
-
-    @property
-    def contract_acceptance_needed(self) -> bool | None:
-        """Return whether a contract waits for the parent's acceptance."""
-        return _bool(self.raw_data, "contract_acceptance_needed")
 
 
 def _clock(hours: int | None, minutes: int | None) -> time | None:
@@ -467,7 +320,6 @@ class Occupation(_Base):
         "moved": None,
         "authorized": None,
         "on_waiting_list": None,
-        "flexoccupation": None,
     }
 
     @property
@@ -530,31 +382,17 @@ class Occupation(_Base):
         """Return whether the block is on the waiting list."""
         return _bool(self.raw_data, "on_waiting_list")
 
-    @property
-    def flexoccupation(self) -> bool | None:
-        """Return whether this is a flexible block."""
-        return _bool(self.raw_data, "flexoccupation")
-
 
 @dataclass(frozen=True, slots=True)
 class Workday(_Base):
     """A day with planned care."""
 
-    FIELDS: ClassVar[Fields] = {
-        "date": None,
-        "hours_bucket_available_hours": None,
-        "occupations": Occupation,
-    }
+    FIELDS: ClassVar[Fields] = {"date": None, "occupations": Occupation}
 
     @property
     def date(self) -> str | None:
         """Return the date."""
         return _str(self.raw_data, "date")
-
-    @property
-    def hours_bucket_available_hours(self) -> int | None:
-        """Return the available hours of the hours bucket."""
-        return _int(self.raw_data, "hours_bucket_available_hours")
 
     @property
     def occupations(self) -> list[Occupation]:
@@ -624,13 +462,7 @@ class Schedule(_Base):
 
     FIELDS: ClassVar[Fields] = {
         "workdays": Workday,
-        "meta": {
-            "closings": Closing,
-            "closed_weeks": Period,
-            "timeblocks": None,
-            "absent_request_allowed": None,
-            "flex_contract": None,
-        },
+        "meta": {"closings": Closing, "closed_weeks": Period},
     }
 
     @property
@@ -651,26 +483,6 @@ class Schedule(_Base):
     def closed_weeks(self) -> list[Period]:
         """Return the weeks the location is closed."""
         return [Period(item) for item in _objects(self._meta, "closed_weeks")]
-
-    @property
-    def timeblocks(self) -> dict[str, list[str]]:
-        """Return the bookable time blocks, by the `meta.timeblocks` keys."""
-        data = _object(self._meta, "timeblocks") or {}
-        return {
-            key: [item for item in value if isinstance(item, str)]
-            for key, value in data.items()
-            if isinstance(value, list)
-        }
-
-    @property
-    def absent_request_allowed(self) -> bool | None:
-        """Return whether the parent may report absence."""
-        return _bool(self._meta, "absent_request_allowed")
-
-    @property
-    def flex_contract(self) -> bool | None:
-        """Return whether this is a flexible contract."""
-        return _bool(self._meta, "flex_contract")
 
 
 @dataclass(frozen=True, slots=True)

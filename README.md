@@ -24,11 +24,14 @@ async def main() -> None:
 
         client = KOVnetClient(auth)
         profile = await client.async_get_profile()
-        for contract in profile.contracts:
-            schedule = await client.async_get_schedule(contract.id, 2026, 12)
-            for day in schedule.workdays:
-                for block in day.occupations:
-                    print(day.date, block.start_time, block.end_time, block.cancelled)
+        for child in profile.children:
+            for contract_id in child.contract_ids:
+                schedule = await client.async_get_schedule(contract_id, 2026, 12)
+                for day in schedule.workdays:
+                    for block in day.occupations:
+                        print(
+                            child.firstname, day.date, block.start_time, block.cancelled
+                        )
 
         for chat in await client.async_get_chats():
             print(chat.group_name, chat.new_messages)
@@ -65,10 +68,22 @@ rejected token), `KOVnetTwoFactorRequiredError` (a code was e-mailed),
 
 The models wrap the JSON of the API in `raw_data`, and their properties use
 the field names of the API in snake case. `raw_data` keeps only the fields the
-model exposes: the rest of an answer is dropped when it is read, like the
-doctors, dentists and school classes of a location, its settings and tokens,
-and the PDF links of contracts. A missing or mistyped field reads as `None`,
-or as an empty list. Dates and timestamps are the strings sent by the API.
+model exposes; the rest of an answer is dropped when it is read. A missing or
+mistyped field reads as `None`, or as an empty list. Dates and timestamps are
+the strings sent by the API.
+
+The profile is limited to what the schedule and chats need:
+
+- `user`: `id`, `language`, `use_2fa`. No name or e-mail address.
+- `children`: `id`, `location_id`, `firstname`, `normal_name` and
+  `contract_ids`, the IDs of the child's contracts that are not archived. No
+  date of birth, gender or photo.
+- `locations`: `id`, `name` and `groups` (`id`, `name`).
+
+Contracts themselves (number, dates, state, signing date) are not kept: only
+their IDs, to read the schedule. The schedule keeps the planned blocks,
+closing days and closed weeks, not the settings for requests (time blocks,
+hours buckets, flexible contract).
 
 `Occupation.start_time` and `end_time` are `datetime.time`s; KOVnet's 24:00
 (end of day) reads as `time.max`. `Occupation.authorized` is `False` while a
@@ -78,15 +93,14 @@ requested block waits for approval.
 
 | Method | Endpoint | Returns |
 | --- | --- | --- |
-| `async_get_profile()` | `user/profile/` | `Profile`: `user`, `children`, `locations` (with `groups`), `contracts` |
-| `async_get_schedule(contract_id, year, month)` | `contracts/{id}/schedule` | `Schedule`: `workdays` with `occupations`, `closings`, `closed_weeks`, `timeblocks` |
+| `async_get_profile()` | `user/profile/` | `Profile`: `user`, `children` (with `contract_ids`), `locations` (with `groups`) |
+| `async_get_schedule(contract_id, year, month)` | `contracts/{id}/schedule` | `Schedule`: `workdays` with `occupations`, `closings`, `closed_weeks` |
 | `async_get_messages()` | `messages/` | `list[Message]`, the message list of the app |
 | `async_get_chats()` | `chats/` | `list[Chat]`, with the `last_message` and unread count per group |
 | `async_get_newsletters()` | `newsletters/` | `list[Newsletter]` |
 
 The fields were checked against the answers of a live account. The meaning of
-`Message.type` values and of the `Schedule.timeblocks` keys is not documented
-by KOVnet.
+the `Message.type` values is not documented by KOVnet.
 
 The API also has a `children/` endpoint with the full child record (citizen
 service number, medical notes, insurance, bank details of the parents). This

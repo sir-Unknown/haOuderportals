@@ -38,14 +38,17 @@ class KOVnetClient:
         self._auth = auth
 
     async def async_get_profile(self) -> Profile:
-        """Return the user with their children, locations and contracts."""
+        """Return the user with their children and locations."""
         data = await self._auth.request(PROFILE_PATH)
         return Profile.from_api(_as_object(data, "profile"))
 
     async def async_get_schedule(
         self, contract_id: int, year: int, month: int
     ) -> Schedule:
-        """Return the schedule of a contract for one month."""
+        """Return the schedule of a contract for one month.
+
+        `contract_id` is one of `Child.contract_ids`.
+        """
         data = await self._auth.request(
             SCHEDULE_PATH.format(contract_id=contract_id),
             params={"month": str(month), "year": str(year)},
