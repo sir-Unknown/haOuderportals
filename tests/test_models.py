@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-from pyouderportaal import Child, LogbookDetails, OtherParent, Parent, TimelineCard
+from pyouderportaal import (
+    AlbumDetails,
+    Child,
+    LogbookDetails,
+    Newsletter,
+    OtherParent,
+    Parent,
+    Photo,
+    TimelineCard,
+)
 
 
 def test_missing_fields() -> None:
@@ -20,6 +29,9 @@ def test_missing_fields() -> None:
     details = LogbookDetails({})
     assert details.summary.hash is None
     assert details.messages == []
+    assert AlbumDetails({}).photos == []
+    assert Photo({}).is_video is False
+    assert Newsletter({"fullSource": None}).full_source is None
 
 
 def test_malformed_fields() -> None:

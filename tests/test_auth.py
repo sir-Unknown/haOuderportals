@@ -249,9 +249,11 @@ async def test_transport_errors(session: ClientSession) -> None:
     def fail(*_args: object, **_kwargs: object) -> None:
         raise ClientError
 
-    auth._session = type("Broken", (), {"put": fail, "request": fail})()
+    auth._session = type("Broken", (), {"put": fail, "request": fail, "get": fail})()
     with pytest.raises(OuderportaalConnectionError):
         await auth.async_login()
+    with pytest.raises(OuderportaalConnectionError, match="Error downloading"):
+        await auth.download("https://media.example.com/photo.jpg")
     auth._token = "jwt-1"  # noqa: S105
     auth._expires_at = float("inf")
     with pytest.raises(OuderportaalConnectionError):

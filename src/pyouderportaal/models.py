@@ -299,6 +299,14 @@ class Newsletter(_Model):
         """Return whether the newsletter is unread."""
         return _bool(self.raw_data, "unread")
 
+    @property
+    def full_source(self) -> str | None:
+        """Return the full newsletter as HTML.
+
+        Only `async_get_newsletter` returns it; the list of newsletters does not.
+        """
+        return _str(self.raw_data, "fullSource")
+
 
 class Newsletters(_Model):
     """The newsletters sent in a period."""
@@ -353,22 +361,27 @@ class Photo(_Model):
 
     @property
     def media_type(self) -> str | None:
-        """Return the media type."""
+        """Return the media type: `photo`, `video` or `image`."""
         return _str(self.raw_data, "mediaType")
 
     @property
+    def is_video(self) -> bool:
+        """Return whether this is a video rather than a photo."""
+        return self.media_type == "video"
+
+    @property
     def thumb_url(self) -> str | None:
-        """Return the URL of the thumbnail."""
+        """Return the URL of the thumbnail; of a video, a still image."""
         return _str(self.raw_data, "thumbUrl")
 
     @property
     def medium_url(self) -> str | None:
-        """Return the URL of the medium size."""
+        """Return the URL of the medium size; of a video, a still image."""
         return _str(self.raw_data, "mediumUrl")
 
     @property
     def full_size_url(self) -> str | None:
-        """Return the URL of the full size."""
+        """Return the URL of the full size; of a video, the video itself."""
         return _str(self.raw_data, "fullSizeUrl")
 
 
@@ -706,3 +719,12 @@ class Album(_Named):
         """Return the cover photo, if any."""
         cover = _object(self.raw_data, "coverPhoto")
         return Photo(cover) if cover else None
+
+
+class AlbumDetails(Album):
+    """A photo album of a child with a page of its photos and videos."""
+
+    @property
+    def photos(self) -> list[Photo]:
+        """Return the photos and videos of the page."""
+        return [Photo(item) for item in _objects(self.raw_data, "photos")]

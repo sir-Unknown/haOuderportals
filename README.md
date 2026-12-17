@@ -63,10 +63,35 @@ All paths are under `/restservices-parent`.
 | `async_get_calendar(start, end)` | `GET /calendar/{start}/until/{end}` | `list[CalendarDay]` |
 | `async_get_bookings(index=0)` | `GET /booking/parent/overview?index=` | `list[Booking]` |
 | `async_get_newsletters(start, end)` | `GET /newsletter?from=&to=` | `Newsletters` |
+| `async_get_newsletter(id)` | `GET /newsletter/generated/{id}` | `Newsletter` with `full_source` (HTML) |
 | `async_get_albums()` | `GET /v2/albums/overview` | `list[Album]` |
+| `async_get_album(child_id, index=0, nr_of_photos=40)` | `GET /children/{child_id}/album?index=&nrOfPhotos=` | `AlbumDetails` with `photos` |
+| `async_download_media(url)` | `GET <url>` | `bytes` of a photo or video |
+| `async_open_media(url)` | `GET <url>` | async context manager with a `MediaStream`: `content_type`, `content_length` and `iter_chunks()`, for large files like videos |
 
-Opening a conversation with `async_get_logbook_details` may mark it as read on
-the portal.
+Opening a conversation with `async_get_logbook_details`, or a newsletter with
+`async_get_newsletter`, may mark it as read on the portal.
+
+`async_get_album` takes `Child.id` (also `Album.child.id`) and returns
+`nr_of_photos` photos from photo number `index`. For the next page, add
+`nr_of_photos` to `index`; a shorter page is the last one.
+
+### Photos and videos
+
+`Photo.thumb_url`, `medium_url` and `full_size_url` of timeline cards and
+albums are signed links that expire. Download them soon after fetching the
+card or album, and do not store them. The downloads send no token and keep the
+URL as is, and time out after 30 seconds without progress, not 30 seconds in
+total. `Photo.is_video` tells videos apart (`media_type` is `video`); of a
+video, `full_size_url` is the video itself and `thumb_url` and `medium_url`
+are still images.
+
+```python
+async with client.async_open_media(photo.full_size_url) as stream:
+    with open("video.mp4", "wb") as file:
+        async for chunk in stream.iter_chunks():
+            file.write(chunk)
+```
 
 ## What is inferred
 
@@ -81,6 +106,11 @@ verified yet:
 - The `from`/`to` dates of the newsletters (`yyyyMMdd`, from prior art), the
   meaning of the timeline `offset` (card number) and the booking `index`
   (page number), and the answer of `async_get_logbook_details`.
+- `async_get_newsletter`, `async_get_album` and the media downloads. Their
+  paths and answers come from a capture of the website, and the paging of the
+  album and the `video` media type from its web app; none were called by this
+  library against a signed-in account. Whether opening a newsletter marks it
+  as read is unknown.
 
 ## License
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .auth import OuderportaalAuth
+from .auth import MediaStream, OuderportaalAuth
 from .client import OuderportaalClient
 from .exceptions import (
     OuderportaalAuthError,
@@ -13,6 +13,7 @@ from .exceptions import (
 from .models import (
     Address,
     Album,
+    AlbumDetails,
     Booking,
     CalendarChild,
     CalendarDay,
@@ -37,6 +38,7 @@ from .models import (
 __all__ = [
     "Address",
     "Album",
+    "AlbumDetails",
     "Booking",
     "CalendarChild",
     "CalendarDay",
@@ -48,6 +50,7 @@ __all__ = [
     "LogbookConversation",
     "LogbookDetails",
     "LogbookMessage",
+    "MediaStream",
     "Newsletter",
     "Newsletters",
     "Notifications",

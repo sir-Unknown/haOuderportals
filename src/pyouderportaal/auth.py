@@ -9,11 +9,14 @@ cookie returns a new JWT. When renewing fails, the library signs in again.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 import re
 import time
 from typing import Any
 
 from aiohttp import ClientError, ClientResponse, ClientSession, ClientTimeout
+from yarl import URL
 
 from .exceptions import (
     OuderportaalAuthError,
@@ -28,6 +31,10 @@ _EXPIRY_MARGIN = 60
 # Assumed token lifetime when the portal does not send `expiration`.
 _DEFAULT_LIFETIME = 15 * 60
 _DEFAULT_TIMEOUT = ClientTimeout(total=30)
+# Media can be large: limit the time per network operation, not in total.
+_MEDIA_TIMEOUT = ClientTimeout(sock_connect=30, sock_read=30)
+# Size of the chunks a media stream yields by default, in bytes.
+_MEDIA_CHUNK_SIZE = 64 * 1024
 _TENANT_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")
 # Login message codes that need a step on the website.
 _VERIFICATION_CODES = frozenset(
@@ -66,6 +73,43 @@ def unwrap(data: Any, path: str) -> Any:
             raise OuderportaalConnectionError(msg)
         return data["payload"]
     return data
+
+
+class MediaStream:
+    """A media file being downloaded; read it inside `open_media`."""
+
+    def __init__(self, response: ClientResponse) -> None:
+        """Initialize the stream."""
+        self._response = response
+
+    @property
+    def content_type(self) -> str:
+        """Return the MIME type of the file, like `image/jpeg`."""
+        return self._response.content_type
+
+    @property
+    def content_length(self) -> int | None:
+        """Return the size of the file in bytes, if the server sent it."""
+        return self._response.content_length
+
+    async def iter_chunks(
+        self, chunk_size: int = _MEDIA_CHUNK_SIZE
+    ) -> AsyncIterator[bytes]:
+        """Yield the content of the file in chunks of at most `chunk_size`."""
+        try:
+            async for chunk in self._response.content.iter_chunked(chunk_size):
+                yield chunk
+        except _TRANSPORT_ERRORS as err:
+            msg = f"Error downloading media: {err!r}"
+            raise OuderportaalConnectionError(msg) from err
+
+    async def read(self) -> bytes:
+        """Return the whole content of the file."""
+        try:
+            return await self._response.read()
+        except _TRANSPORT_ERRORS as err:
+            msg = f"Error downloading media: {err!r}"
+            raise OuderportaalConnectionError(msg) from err
 
 
 class OuderportaalAuth:
@@ -167,6 +211,35 @@ class OuderportaalAuth:
             msg = f"{path} returned {status}"
             raise OuderportaalConnectionError(msg)
         return unwrap(data, path)
+
+    @asynccontextmanager
+    async def open_media(self, url: str) -> AsyncIterator[MediaStream]:
+        """Start downloading a file from a signed media URL.
+
+        Media URLs carry their own signature, so no token is sent, and the URL
+        is sent as is: re-encoding it would invalidate the signature. Each
+        network operation times out separately, so large files can take longer
+        than one API request.
+        """
+        try:
+            resp = await self._session.get(
+                URL(url, encoded=True), timeout=_MEDIA_TIMEOUT
+            )
+        except _TRANSPORT_ERRORS as err:
+            msg = f"Error downloading media: {err!r}"
+            raise OuderportaalConnectionError(msg) from err
+        try:
+            if resp.status != 200:
+                msg = f"Media download returned {resp.status}"
+                raise OuderportaalConnectionError(msg)
+            yield MediaStream(resp)
+        finally:
+            resp.release()
+
+    async def download(self, url: str) -> bytes:
+        """Download a file from a signed media URL and return its content."""
+        async with self.open_media(url) as media:
+            return await media.read()
 
     async def _async_send(
         self, method: str, path: str, params: dict[str, str] | None

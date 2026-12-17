@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from aiohttp import web
 from aresponses import ResponsesMockServer
 import pytest
 
@@ -12,6 +13,7 @@ from pyouderportaal import OuderportaalClient, OuderportaalConnectionError
 
 from .conftest import add_api, add_auth, envelope, json_handler, token_handler
 
+MEDIA_HOST = "media.example.com"
 CHILD_SUMMARY: dict[str, Any] = {"id": "c1", "firstName": "Sam", "lastName": "Test"}
 PHOTO: dict[str, Any] = {
     "id": "ph1",
@@ -395,6 +397,42 @@ async def test_albums(
     assert second.child.id is None
 
 
+async def test_album(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    video = PHOTO | {"id": "v1", "mediaType": "video"}
+    payload = {
+        "id": "a1",
+        "name": "Sam",
+        "type": "child",
+        "child": CHILD_SUMMARY,
+        "coverPhoto": PHOTO,
+        "photos": [PHOTO, video, "oops"],
+        "photoCount": None,
+    }
+    calls = add_api(aresponses, "/children/c1/album", json_handler(payload))
+
+    result = await client.async_get_album("c1", index=40, nr_of_photos=20)
+
+    assert calls[0]["query"] == {"index": "40", "nrOfPhotos": "20"}
+    assert (result.id, result.name, result.child.id) == ("a1", "Sam", "c1")
+    assert [(p.id, p.is_video) for p in result.photos] == [
+        ("ph1", False),
+        ("v1", True),
+    ]
+
+
+async def test_album_default_page(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    calls = add_api(aresponses, "/children/c1/album", json_handler(envelope({})))
+
+    result = await client.async_get_album("c1")
+
+    assert calls[0]["query"] == {"index": "0", "nrOfPhotos": "40"}
+    assert result.photos == []
+
+
 async def test_newsletters(
     aresponses: ResponsesMockServer, client: OuderportaalClient
 ) -> None:
@@ -429,6 +467,121 @@ async def test_newsletters(
         "newsletter",
         True,
     )
+
+
+async def test_newsletter(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    payload = {
+        "generatedHtmlNewsLetterId": "n1",
+        "sendDate": 1_765_000_000_000,
+        "mailSubject": "December",
+        "contentSnippet": "Happy holidays",
+        "fullSource": "<html><body><p>Happy holidays</p></body></html>",
+        "newsLetterType": "servicemessage",
+        "unread": True,
+    }
+    add_api(aresponses, "/newsletter/generated/n1", json_handler(envelope(payload)))
+
+    result = await client.async_get_newsletter("n1")
+
+    assert (result.id, result.mail_subject) == ("n1", "December")
+    assert result.full_source == "<html><body><p>Happy holidays</p></body></html>"
+
+
+async def test_download_media(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    """Media is downloaded with the signed URL as is and without a token."""
+    requests: list[web.Request] = []
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        requests.append(request)
+        return web.Response(body=b"photo", content_type="image/jpeg")
+
+    path = "/tenant/resourceitem/1/2/3/photo.jpg"
+    query = "Expires=4102444800&Signature=a~b-c_d%3D%3D&Key-Pair-Id=KTEST"
+    aresponses.add(MEDIA_HOST, path, "GET", handler, match_querystring=False)
+
+    content = await client.async_download_media(f"https://{MEDIA_HOST}{path}?{query}")
+
+    assert content == b"photo"
+    [request] = requests
+    assert request.raw_path == f"{path}?{query}"
+    assert "Authorization" not in request.headers
+
+
+async def test_open_media(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    """A video is streamed in chunks, with its type and size."""
+    video = bytes(range(256)) * 1000
+
+    async def handler(_request: web.Request) -> web.StreamResponse:
+        return web.Response(body=video, content_type="video/mp4")
+
+    aresponses.add(MEDIA_HOST, "/video.mp4", "GET", handler)
+
+    async with client.async_open_media(f"https://{MEDIA_HOST}/video.mp4") as stream:
+        assert stream.content_type == "video/mp4"
+        assert stream.content_length == len(video)
+        chunks = [chunk async for chunk in stream.iter_chunks(chunk_size=65536)]
+
+    assert b"".join(chunks) == video
+    assert all(len(chunk) <= 65536 for chunk in chunks)
+
+
+async def test_open_media_keeps_caller_errors(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    """An error raised while handling the stream is not turned into an API error."""
+    aresponses.add(MEDIA_HOST, "/photo.jpg", "GET", json_handler({}))
+
+    with pytest.raises(ValueError, match="caller"):
+        async with client.async_open_media(f"https://{MEDIA_HOST}/photo.jpg"):
+            raise ValueError("caller")
+
+
+async def _truncated(request: web.Request) -> web.StreamResponse:
+    """Promise 1000 bytes, send 10 and close the connection."""
+    response = web.StreamResponse(headers={"Content-Length": "1000"})
+    await response.prepare(request)
+    await response.write(b"0123456789")
+    assert request.transport is not None
+    request.transport.close()
+    return response
+
+
+async def test_truncated_download(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    """A download that breaks off is a connection error."""
+    aresponses.add(MEDIA_HOST, "/photo.jpg", "GET", _truncated)
+
+    with pytest.raises(OuderportaalConnectionError, match="Error downloading"):
+        await client.async_download_media(f"https://{MEDIA_HOST}/photo.jpg")
+
+
+async def test_truncated_stream(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    """A stream that breaks off is a connection error."""
+    aresponses.add(MEDIA_HOST, "/video.mp4", "GET", _truncated)
+
+    async with client.async_open_media(f"https://{MEDIA_HOST}/video.mp4") as stream:
+        with pytest.raises(OuderportaalConnectionError, match="Error downloading"):
+            async for _chunk in stream.iter_chunks():
+                pass
+
+
+async def test_download_media_expired(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    """An expired signature is a connection error."""
+    aresponses.add(MEDIA_HOST, "/photo.jpg", "GET", json_handler({}, status=403))
+
+    with pytest.raises(OuderportaalConnectionError, match="403"):
+        await client.async_download_media(f"https://{MEDIA_HOST}/photo.jpg")
 
 
 async def test_unexpected_object(
