@@ -62,6 +62,7 @@ All paths are under `/restservices-parent`.
 | `async_get_logbook_details(hash)` | `GET /logbook/details/{hash}/summary/true` | `LogbookDetails` |
 | `async_get_calendar(start, end)` | `GET /calendar/{start}/until/{end}` | `list[CalendarDay]` |
 | `async_get_bookings(index=0)` | `GET /booking/parent/overview?index=` | `list[Booking]` |
+| `async_get_newsletters(start, end)` | `GET /newsletter?from=&to=` | `Newsletters` |
 | `async_get_albums()` | `GET /v2/albums/overview` | `list[Album]` |
 
 Opening a conversation with `async_get_logbook_details` may mark it as read on
@@ -69,16 +70,17 @@ the portal.
 
 ## What is inferred
 
-Response shapes of the parent API come from a capture of the web app. Not
-verified against a signed-in account:
+The sign-in (`authToken`, `expiration`, the `__Host-refresh_token` cookie) and
+the answers of the parent, children, locations, notifications, timeline,
+logbook, calendar, bookings, albums and newsletter calls were checked against
+a signed-in account, with `yyyyMMdd` dates for the calendar and logbook. Not
+verified yet:
 
-- The success body of `/auth-api/login` and `/auth-api/token` (`authToken`,
-  `expiration` in epoch milliseconds, the refresh cookie) and the
-  `secondFactorRequired` / `mustResetPassword` flags, taken from the login
-  web app and prior art.
-- The date format `yyyyMMdd` of the calendar and logbook parameters, the
+- Renewing the token with `PUT /auth-api/token` and the
+  `secondFactorRequired` flag, taken from the login web app and prior art.
+- The `from`/`to` dates of the newsletters (`yyyyMMdd`, from prior art), the
   meaning of the timeline `offset` (card number) and the booking `index`
-  (page number).
+  (page number), and the answer of `async_get_logbook_details`.
 
 ## License
 

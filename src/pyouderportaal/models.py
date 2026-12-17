@@ -266,6 +266,54 @@ class Notifications(_Model):
         return _int(self.raw_data, "nrOfNewNewsletters")
 
 
+class Newsletter(_Model):
+    """A newsletter or service message of the organization."""
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID (`generatedHtmlNewsLetterId`)."""
+        return _str(self.raw_data, "generatedHtmlNewsLetterId")
+
+    @property
+    def send_date(self) -> int | None:
+        """Return when the newsletter was sent."""
+        return _int(self.raw_data, "sendDate")
+
+    @property
+    def mail_subject(self) -> str | None:
+        """Return the subject."""
+        return _str(self.raw_data, "mailSubject")
+
+    @property
+    def content_snippet(self) -> str | None:
+        """Return the start of the text."""
+        return _str(self.raw_data, "contentSnippet")
+
+    @property
+    def news_letter_type(self) -> str | None:
+        """Return the type: `newsletter` or `servicemessage`."""
+        return _str(self.raw_data, "newsLetterType")
+
+    @property
+    def unread(self) -> bool | None:
+        """Return whether the newsletter is unread."""
+        return _bool(self.raw_data, "unread")
+
+
+class Newsletters(_Model):
+    """The newsletters sent in a period."""
+
+    @property
+    def more_items(self) -> bool | None:
+        """Return whether the portal has more newsletters than returned."""
+        return _bool(self.raw_data, "moreItems")
+
+    @property
+    def items(self) -> list[Newsletter]:
+        """Return the newsletters."""
+        return [Newsletter(item) for item in _objects(self.raw_data, "newsletterItems")]
+
+
 class ChildSummary(_Model):
     """A child as referenced by timeline cards, messages and albums."""
 

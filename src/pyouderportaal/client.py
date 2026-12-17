@@ -15,6 +15,7 @@ from .models import (
     Location,
     LogbookConversation,
     LogbookDetails,
+    Newsletters,
     Notifications,
     Parent,
     TimelineCard,
@@ -108,6 +109,12 @@ class OuderportaalClient:
         """Return a page of booking requests; `index` is the page number."""
         data = await self._async_get("/booking/parent/overview", {"index": str(index)})
         return [Booking(item) for item in _as_list(data, "bookings")]
+
+    async def async_get_newsletters(self, start: date, end: date) -> Newsletters:
+        """Return the newsletters and service messages sent from start to end."""
+        params = {"from": _api_date(start), "to": _api_date(end)}
+        data = await self._async_get("/newsletter", params)
+        return Newsletters(_as_object(data, "newsletters"))
 
     async def async_get_albums(self) -> list[Album]:
         """Return the photo albums of the children."""

@@ -395,6 +395,42 @@ async def test_albums(
     assert second.child.id is None
 
 
+async def test_newsletters(
+    aresponses: ResponsesMockServer, client: OuderportaalClient
+) -> None:
+    payload = {
+        "moreItems": False,
+        "newsletterItems": [
+            {
+                "generatedHtmlNewsLetterId": "n1",
+                "sendDate": 1_765_000_000_000,
+                "mailSubject": "December",
+                "contentSnippet": "Happy holidays",
+                "fullSource": None,
+                "newsLetterType": "newsletter",
+                "unread": True,
+            }
+        ],
+    }
+    calls = add_api(aresponses, "/newsletter", json_handler(envelope(payload)))
+
+    result = await client.async_get_newsletters(date(2026, 11, 1), date(2026, 12, 31))
+
+    assert calls[0]["query"] == {"from": "20261101", "to": "20261231"}
+    assert result.more_items is False
+    [item] = result.items
+    assert (item.id, item.send_date, item.mail_subject) == (
+        "n1",
+        1_765_000_000_000,
+        "December",
+    )
+    assert (item.content_snippet, item.news_letter_type, item.unread) == (
+        "Happy holidays",
+        "newsletter",
+        True,
+    )
+
+
 async def test_unexpected_object(
     aresponses: ResponsesMockServer, client: OuderportaalClient
 ) -> None:
