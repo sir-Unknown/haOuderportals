@@ -1,280 +1,309 @@
-"""Tests for signing in, re-signing in and authenticated requests."""
+"""Tests of the sign-in and the authenticated requests."""
 
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 
 from aiohttp import ClientSession, ClientTimeout, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from pykovnet import KOVnetAuth, KOVnetAuthError, KOVnetConnectionError
+from pykovnet import (
+    KOVnetApiError,
+    KOVnetAuth,
+    KOVnetAuthError,
+    KOVnetConnectionError,
+    KOVnetTwoFactorRequiredError,
+    token_expiry,
+)
 
 from .conftest import (
-    APP_HOST,
-    AUTH_HOST,
-    CSRF_TOKEN,
-    LOCATION_ID,
+    EMAIL,
+    EXPIRES,
+    NEW_TOKEN,
     PASSWORD,
-    SIGNIN_PAGE,
-    USERNAME,
-    Handler,
-    SignInFlow,
-    add_app,
-    check_users_result,
+    TOKEN,
+    USER_ID,
+    account,
+    add_api,
+    add_login,
+    failed,
     json_handler,
-    redirect_handler,
+    ok,
     text_handler,
 )
 
-CHILDREN_PATH = f"/parents/locations/{LOCATION_ID}/children"
-LOCATIONS = [{"id": 3, "name": "Location A"}, {"id": "4", "name": "Location B"}]
+
+async def test_login(aresponses: ResponsesMockServer, auth: KOVnetAuth) -> None:
+    calls = add_login(aresponses)
+
+    accounts = await auth.async_login()
+
+    assert calls[0]["json"] == {"email": EMAIL, "password": PASSWORD}
+    assert auth.token == TOKEN
+    assert auth.user_id == USER_ID
+    assert auth.accounts == accounts
+    [first] = accounts
+    assert (first.user_id, first.parent_user) == (USER_ID, True)
+    assert first.organization is not None
+    assert first.organization.name == "Opvang Test"
+    assert [location.name for location in first.locations] == ["Kinderopvang De Test"]
+    assert "token" not in first.raw_data
+    assert auth.token_expires_at == datetime.fromtimestamp(EXPIRES, UTC)
 
 
-async def test_sign_in_one_location(
-    auth: KOVnetAuth, flow: SignInFlow, aresponses: ResponsesMockServer
+async def test_login_picks_parent_account(
+    aresponses: ResponsesMockServer, session: ClientSession
 ) -> None:
-    """Signing in posts the form and finds the location in the redirect."""
-    flow.add()
-    calls = add_app(aresponses, CHILDREN_PATH, json_handler([]))
+    users = [
+        account(1, "staff-token", parent=False),
+        account(2, None),
+        account(3, NEW_TOKEN),
+        account(4, TOKEN),
+    ]
+    add_login(aresponses, ok({"users": users}))
+    add_login(aresponses, ok({"users": users}))
 
-    assert await auth.request(CHILDREN_PATH) == []
-
-    assert auth.location_id == LOCATION_ID
-    assert auth.locations == [{"id": LOCATION_ID}]
-    check = flow.check_calls[0]
-    assert check["headers"]["X-CSRF-Token"] == CSRF_TOKEN
-    assert check["form"] == {
-        "session[email]": USERNAME,
-        "session[password]": PASSWORD,
-        "code": "",
-    }
-    assert flow.signin_calls[0]["form"] == {
-        "utf8": "\u2713",
-        "authenticity_token": CSRF_TOKEN,
-        "session[email]": USERNAME,
-        "session[password]": PASSWORD,
-        "location_id": "",
-        "code": "",
-    }
-    assert calls[0]["headers"]["Accept"] == "application/json"
-    aresponses.assert_plan_strictly_followed()
-
-
-async def test_sign_in_token_from_meta_tag(auth: KOVnetAuth, flow: SignInFlow) -> None:
-    """The token of the meta tag is used when the form has none."""
-    flow.add(page='<meta content="meta-token" name="csrf-token" />')
-
+    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD)
     await auth.async_login()
+    assert (auth.user_id, auth.token) == (3, NEW_TOKEN)
+    assert len(auth.accounts) == 4
 
-    assert flow.check_calls[0]["headers"]["X-CSRF-Token"] == "meta-token"
-    form = flow.signin_calls[0]["form"]
-    assert form["authenticity_token"] == "meta-token"  # noqa: S105
-
-
-async def test_sign_in_location_not_found(auth: KOVnetAuth, flow: SignInFlow) -> None:
-    """Without a location in the app, the location stays unknown."""
-    flow.add(signin=redirect_handler(f"https://{APP_HOST}/home"))
-    flow.add_home("/home")
-
+    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, user_id=4)
     await auth.async_login()
-
-    assert auth.location_id is None
-    assert auth.locations == []
+    assert (auth.user_id, auth.token) == (4, TOKEN)
 
 
 @pytest.mark.parametrize(
-    ("location_id", "expected"), [(None, 3), (4, 4)], ids=["first", "chosen"]
+    ("user_id", "users", "message"),
+    [
+        (None, [account(parent=False)], "No parent account found"),
+        (None, [], "No parent account found"),
+        (9, [account()], "No parent account with user ID 9"),
+    ],
 )
-async def test_sign_in_many_locations(
+async def test_login_without_parent_account(
+    aresponses: ResponsesMockServer,
     session: ClientSession,
-    flow: SignInFlow,
-    location_id: int | None,
-    expected: int,
+    user_id: int | None,
+    users: list[dict[str, object]],
+    message: str,
 ) -> None:
-    """An account with several locations signs in to the chosen one."""
-    flow.add(check=check_users_result("many", locations=LOCATIONS))
-    auth = KOVnetAuth(
-        session, username=USERNAME, password=PASSWORD, location_id=location_id
-    )
+    add_login(aresponses, ok({"users": users}))
+    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, user_id=user_id)
 
-    await auth.async_login()
-
-    assert auth.location_id == expected
-    assert auth.locations == LOCATIONS
-    assert flow.signin_calls[0]["form"]["location_id"] == str(expected)
-
-
-@pytest.mark.parametrize(
-    "check",
-    [
-        check_users_result("none"),
-        check_users_result("2fa", attempt=0, out_of=3),
-        check_users_result("2fa_blocked"),
-        check_users_result("many", locations=[{"name": "No ID"}]),
-        check_users_result("many", locations=LOCATIONS[:1]),
-    ],
-    ids=["wrong-credentials", "2fa", "2fa-blocked", "no-locations", "other-location"],
-)
-async def test_sign_in_rejected_by_check(
-    session: ClientSession, flow: SignInFlow, check: Handler
-) -> None:
-    """Credentials or locations that cannot sign in raise an auth error."""
-    flow.add(check=check, submit=False)
-    auth = KOVnetAuth(session, username=USERNAME, password=PASSWORD, location_id=4)
-
-    with pytest.raises(KOVnetAuthError):
+    with pytest.raises(KOVnetAuthError, match=message):
         await auth.async_login()
 
 
-@pytest.mark.parametrize(
-    "check",
-    [
-        check_users_result("unknown"),
-        text_handler("[]"),
-        text_handler('{"result": 1}'),
-        text_handler("<html></html>"),
-    ],
-    ids=["unknown-result", "list", "no-result", "not-json"],
-)
-async def test_sign_in_unexpected_check(
-    auth: KOVnetAuth, flow: SignInFlow, check: Handler
+async def test_login_without_users(
+    aresponses: ResponsesMockServer, auth: KOVnetAuth
 ) -> None:
-    """An unexpected `check_users` response raises a connection error."""
-    flow.add(check=check, submit=False)
+    add_login(aresponses, ok(None))
+
+    with pytest.raises(KOVnetAuthError, match="No parent account"):
+        await auth.async_login()
+
+
+async def test_login_with_verification_code(
+    aresponses: ResponsesMockServer, auth: KOVnetAuth
+) -> None:
+    add_login(aresponses, failed(15, "Code sent"))
+    calls = add_login(aresponses)
+
+    with pytest.raises(KOVnetTwoFactorRequiredError):
+        await auth.async_login()
+    await auth.async_login("123456")
+
+    assert calls[0]["json"] == {"email": EMAIL, "password": PASSWORD, "code": "123456"}
+    assert auth.token == TOKEN
+
+
+async def test_login_with_rejected_code(
+    aresponses: ResponsesMockServer, auth: KOVnetAuth
+) -> None:
+    add_login(aresponses, failed(15, "Code sent"))
+
+    with pytest.raises(KOVnetAuthError, match="code 15") as err:
+        await auth.async_login("000000")
+    assert not isinstance(err.value, KOVnetTwoFactorRequiredError)
+
+
+async def test_login_with_wrong_password(
+    aresponses: ResponsesMockServer, auth: KOVnetAuth
+) -> None:
+    add_login(aresponses, failed(13, "Wrong email or password."))
+
+    with pytest.raises(KOVnetAuthError, match="Wrong e-mail or password"):
+        await auth.async_login()
+
+
+async def test_login_without_credentials(token_auth: KOVnetAuth) -> None:
+    with pytest.raises(KOVnetAuthError, match="No credentials"):
+        await token_auth.async_login()
+
+
+async def test_login_server_error(
+    aresponses: ResponsesMockServer, auth: KOVnetAuth
+) -> None:
+    add_login(aresponses, ok(None), status=500)
+
+    with pytest.raises(KOVnetConnectionError, match="500 while signing in"):
+        await auth.async_login()
+
+
+@pytest.mark.parametrize("body", ["not json", "[1, 2]"])
+async def test_login_invalid_answer(
+    aresponses: ResponsesMockServer, auth: KOVnetAuth, body: str
+) -> None:
+    add_api(aresponses, "auth/get_tokens/", text_handler(body), method="POST")
 
     with pytest.raises(KOVnetConnectionError):
         await auth.async_login()
 
 
-async def test_sign_in_rejected_by_form(auth: KOVnetAuth, flow: SignInFlow) -> None:
-    """A form POST that stays on the sign-in service raises an auth error."""
-    flow.add(signin=text_handler(SIGNIN_PAGE))
-
-    with pytest.raises(KOVnetAuthError):
-        await auth.async_login()
-
-
-async def test_sign_in_without_token(auth: KOVnetAuth, flow: SignInFlow) -> None:
-    """A sign-in page without a token raises a connection error."""
-    flow.add(page="<html></html>", submit=False)
-
-    with pytest.raises(KOVnetConnectionError, match="authenticity token"):
-        await auth.async_login()
-
-
-async def test_sign_in_page_error(
-    auth: KOVnetAuth, aresponses: ResponsesMockServer
-) -> None:
-    """An error status of the sign-in service raises a connection error."""
-    aresponses.add(AUTH_HOST, "/signin", "GET", text_handler("", status=500))
-
-    with pytest.raises(KOVnetConnectionError, match="500"):
-        await auth.async_login()
-
-
-async def _slow(_request: web.Request) -> web.StreamResponse:
+async def slow(_request: web.Request) -> web.StreamResponse:
     await asyncio.sleep(1)
-    return web.Response()
+    return web.json_response(ok(None))
 
 
-async def test_sign_in_timeout(
-    auth: KOVnetAuth, aresponses: ResponsesMockServer
-) -> None:
-    """A timeout of the sign-in service raises a connection error."""
-    aresponses.add(AUTH_HOST, "/signin", "GET", _slow)
+async def test_login_timeout(aresponses: ResponsesMockServer, auth: KOVnetAuth) -> None:
+    add_api(aresponses, "auth/get_tokens/", slow, method="POST")
     auth._timeout = ClientTimeout(total=0.01)
 
-    with pytest.raises(KOVnetConnectionError):
+    with pytest.raises(KOVnetConnectionError, match="Error communicating"):
         await auth.async_login()
 
 
-async def test_request_timeout(
-    auth: KOVnetAuth, flow: SignInFlow, aresponses: ResponsesMockServer
+async def test_request_signs_in_first(
+    aresponses: ResponsesMockServer, auth: KOVnetAuth
 ) -> None:
-    """A timeout of the app raises a connection error."""
-    flow.add()
-    await auth.async_login()
-    add_app(aresponses, CHILDREN_PATH, _slow)
-    auth._timeout = ClientTimeout(total=0.01)
+    add_login(aresponses)
+    calls = add_api(aresponses, "user/profile/", json_handler(ok({"user": {}})))
 
-    with pytest.raises(KOVnetConnectionError):
-        await auth.request(CHILDREN_PATH)
+    assert await auth.request("user/profile/", params={"a": "1"}) == {"user": {}}
+    assert calls[0]["authorization"] == f"Bearer {TOKEN}"
+    assert calls[0]["query"] == {"a": "1"}
 
 
-async def test_concurrent_sign_in_once(auth: KOVnetAuth, flow: SignInFlow) -> None:
-    """Concurrent requests share one sign-in."""
-    flow.add()
-
-    await asyncio.gather(auth.async_ensure_login(), auth.async_ensure_login())
-
-    assert len(flow.signin_calls) == 1
-
-
-async def test_expired_session_signs_in_again(
-    auth: KOVnetAuth, flow: SignInFlow, aresponses: ResponsesMockServer
+async def test_request_with_stored_token(
+    aresponses: ResponsesMockServer, token_auth: KOVnetAuth
 ) -> None:
-    """A redirect to the sign-in page signs in again and retries."""
-    flow.add()
-    add_app(aresponses, CHILDREN_PATH, redirect_handler("/session/new"))
-    flow.add()
-    add_app(aresponses, CHILDREN_PATH, json_handler([{"id": 1}]))
+    calls = add_api(aresponses, "chats/", json_handler(ok([])))
 
-    assert await auth.request(CHILDREN_PATH) == [{"id": 1}]
-
-    assert len(flow.signin_calls) == 2
-    aresponses.assert_plan_strictly_followed()
+    assert await token_auth.request("chats/") == []
+    assert calls[0]["authorization"] == f"Bearer {TOKEN}"
 
 
-async def test_session_rejected_after_sign_in(
-    auth: KOVnetAuth, flow: SignInFlow, aresponses: ResponsesMockServer
+async def test_request_without_token_or_credentials(session: ClientSession) -> None:
+    with pytest.raises(KOVnetAuthError, match="No token and no credentials"):
+        await KOVnetAuth(session).request("chats/")
+
+
+async def test_rejected_token_without_credentials(
+    aresponses: ResponsesMockServer, token_auth: KOVnetAuth
 ) -> None:
-    """A session that is rejected right after signing in raises an auth error."""
-    flow.add()
-    add_app(aresponses, CHILDREN_PATH, text_handler("", status=401))
-    flow.add()
-    add_app(aresponses, CHILDREN_PATH, redirect_handler("/session/new"))
+    add_api(aresponses, "chats/", json_handler(failed(10, "Access denied")))
 
-    with pytest.raises(KOVnetAuthError, match="302"):
-        await auth.request(CHILDREN_PATH)
+    with pytest.raises(KOVnetAuthError, match="rejected the token"):
+        await token_auth.request("chats/")
+
+
+async def test_rejected_token_signs_in_again(
+    aresponses: ResponsesMockServer, session: ClientSession
+) -> None:
+    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, token=TOKEN)
+    add_login(aresponses, ok({"users": [account(token=NEW_TOKEN)]}))
+
+    async def by_token(request: web.Request) -> web.StreamResponse:
+        if request.headers["Authorization"] == f"Bearer {NEW_TOKEN}":
+            return web.json_response(ok(["new"]))
+        return web.json_response(failed(10, "Access denied"))
+
+    calls = add_api(aresponses, "chats/", by_token, repeat=4)
+
+    # Both requests are rejected; only one of them signs in again.
+    results = await asyncio.gather(auth.request("chats/"), auth.request("chats/"))
+
+    assert list(results) == [["new"], ["new"]]
+    assert auth.token == NEW_TOKEN
+    assert len(calls) == 4
+
+
+async def test_rejected_again_after_signing_in(
+    aresponses: ResponsesMockServer, session: ClientSession
+) -> None:
+    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, token=TOKEN)
+    add_login(aresponses, ok({"users": [account(token=NEW_TOKEN)]}))
+    add_api(aresponses, "chats/", json_handler(failed(10, "Access denied")), repeat=2)
+
+    with pytest.raises(KOVnetAuthError, match="rejected the token"):
+        await auth.request("chats/")
+
+
+async def test_two_factor_needed_when_signing_in_again(
+    aresponses: ResponsesMockServer, session: ClientSession
+) -> None:
+    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, token=TOKEN)
+    add_api(aresponses, "chats/", json_handler(failed(10, "Access denied")))
+    add_login(aresponses, failed(15, "Code sent"))
+
+    with pytest.raises(KOVnetTwoFactorRequiredError):
+        await auth.request("chats/")
+
+
+async def test_api_error(
+    aresponses: ResponsesMockServer, token_auth: KOVnetAuth
+) -> None:
+    add_api(aresponses, "chats/", json_handler(failed(9, "Not allowed")))
+
+    with pytest.raises(KOVnetApiError) as err:
+        await token_auth.request("chats/")
+    assert (err.value.code, err.value.title) == (9, "Not allowed")
+
+
+async def test_api_error_without_code(
+    aresponses: ResponsesMockServer, token_auth: KOVnetAuth
+) -> None:
+    add_api(aresponses, "chats/", json_handler({"success": False}))
+
+    with pytest.raises(KOVnetApiError) as err:
+        await token_auth.request("chats/")
+    assert (err.value.code, err.value.title) == (None, None)
 
 
 @pytest.mark.parametrize(
     ("status", "error"),
-    [(403, KOVnetAuthError), (500, KOVnetConnectionError)],
+    [(401, KOVnetAuthError), (403, KOVnetAuthError), (404, KOVnetConnectionError)],
 )
-async def test_request_error_status(
-    auth: KOVnetAuth,
-    flow: SignInFlow,
+async def test_request_http_error(
     aresponses: ResponsesMockServer,
+    token_auth: KOVnetAuth,
     status: int,
     error: type[Exception],
 ) -> None:
-    """Error statuses of the app raise errors."""
-    flow.add()
-    add_app(aresponses, CHILDREN_PATH, text_handler("", status=status))
+    add_api(aresponses, "chats/", text_handler("", status))
 
     with pytest.raises(error, match=str(status)):
-        await auth.request(CHILDREN_PATH)
+        await token_auth.request("chats/")
 
 
-async def test_request_invalid_json(
-    auth: KOVnetAuth, flow: SignInFlow, aresponses: ResponsesMockServer
+async def test_request_timeout(
+    aresponses: ResponsesMockServer, token_auth: KOVnetAuth
 ) -> None:
-    """A response that is not JSON raises a connection error."""
-    flow.add()
-    add_app(aresponses, CHILDREN_PATH, text_handler("<html></html>"))
+    add_api(aresponses, "chats/", slow)
+    token_auth._timeout = ClientTimeout(total=0.01)
 
-    with pytest.raises(KOVnetConnectionError, match="JSON"):
-        await auth.request(CHILDREN_PATH)
+    with pytest.raises(KOVnetConnectionError, match="Error communicating"):
+        await token_auth.request("chats/")
 
 
-async def test_request_html(
-    auth: KOVnetAuth, flow: SignInFlow, aresponses: ResponsesMockServer
-) -> None:
-    """HTML pages are requested as HTML."""
-    flow.add()
-    calls = add_app(aresponses, "/chats", text_handler("<p>chats</p>"))
+def test_token_expiry() -> None:
+    assert token_expiry(TOKEN) == datetime.fromtimestamp(EXPIRES, UTC)
+    assert token_expiry("not-a-token") is None
+    assert token_expiry("a.bm90IGpzb24.c") is None
 
-    assert await auth.request_html("/chats") == "<p>chats</p>"
-    assert calls[0]["headers"]["Accept"] == "text/html"
+
+def test_token_expires_without_token(session: ClientSession) -> None:
+    assert KOVnetAuth(session).token_expires_at is None

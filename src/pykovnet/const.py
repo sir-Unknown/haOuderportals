@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
-AUTH_BASE = "https://auth.kovnet.nl"
-SIGNIN_PATH = "/signin"
-CHECK_USERS_PATH = "/check_users"
+# JSON API of the KOVnet Ouderapp.
+API_BASE = "https://app.kovnet.nl/api/v2/"
 
-APP_BASE = "https://app.kovnet.nl"
-CHILDREN_PATH = "/parents/locations/{location_id}/children"
-CONTRACTS_PATH = "/parents/locations/{location_id}/contracts.json"
-DAILY_REPORTS_PATH = (
-    "/parents/locations/{location_id}/children/{child_id}/daily_reports"
-)
-CONTRACT_ROSTER_PATH = "/parents/contract_rostars/{roster_id}"
-CHATS_PATH = "/chats"
+LOGIN_PATH = "auth/get_tokens/"
+PROFILE_PATH = "user/profile/"
+SCHEDULE_PATH = "contracts/{contract_id}/schedule"
+MESSAGES_PATH = "messages/"
+CHATS_PATH = "chats/"
+NEWSLETTERS_PATH = "newsletters/"
+
+# Codes in `{"success": false, "code": ...}` answers.
+CODE_ACCESS_DENIED = 10
+CODE_WRONG_CREDENTIALS = 13
+CODE_TWO_FACTOR_REQUIRED = 15
 
 # Total timeout of a single HTTP request, in seconds.
 REQUEST_TIMEOUT = 30

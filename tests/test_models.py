@@ -1,70 +1,53 @@
-"""Tests for the models."""
+"""Tests of how the models read missing and unexpected values."""
 
 from __future__ import annotations
 
-from pykovnet import Chat, Child, Contract, ContractRoster, DailyReport, Location
+from datetime import time
+
+from pykovnet import Chat, Child, Location, Newsletter, Occupation, Profile, Schedule
 
 
-def test_properties() -> None:
-    """Fields are exposed in snake case, IDs sent as strings as integers."""
-    location = Location({"id": "3", "name": "Location A"})
-    child = Child(
-        {"id": 11, "name": "Test Child", "nickname": "Tess", "date_of_birth": "2022"}
+def test_missing_fields_read_as_none() -> None:
+    profile = Profile.from_api({})
+    assert (profile.user, profile.children, profile.contract_acceptance_needed) == (
+        None,
+        [],
+        None,
     )
-    contract = Contract(
-        {
-            "id": 21,
-            "child_id": 11,
-            "start_date": "2026-01-01",
-            "end_date": "2027-01-01",
-            "calculation_date": "2026-02-01",
-        }
-    )
-    chat = Chat(
-        {
-            "chat_key": "key1",
-            "location": "Location A",
-            "group": "Group 1",
-            "child": "Test Child",
-            "unread_count": 2,
-            "is_today_group": True,
-        }
-    )
-
-    assert (location.id, location.name) == (3, "Location A")
-    assert (child.id, child.name, child.nickname, child.date_of_birth) == (
-        11,
-        "Test Child",
-        "Tess",
-        "2022",
-    )
-    assert (
-        contract.child_id,
-        contract.start_date,
-        contract.end_date,
-        contract.calculation_date,
-    ) == (11, "2026-01-01", "2027-01-01", "2026-02-01")
-    assert ContractRoster({"contract_id": "21"}).contract_id == 21
-    assert DailyReport({"date": "2026-12-01"}).date == "2026-12-01"
-    assert (
-        chat.chat_key,
-        chat.location,
-        chat.group,
-        chat.child,
-        chat.unread_count,
-        chat.is_today_group,
-    ) == ("key1", "Location A", "Group 1", "Test Child", 2, True)
-
-
-def test_missing_or_invalid_fields() -> None:
-    """Missing fields and fields of the wrong type read as None."""
-    chat = Chat({"unread_count": True, "is_today_group": "yes"})
-    contract = Contract({"id": "abc", "child_id": 1.5, "end_date": None})
-
-    assert Child({}).name is None
-    assert (contract.id, contract.child_id, contract.end_date) == (None, None, None)
-    assert (chat.chat_key, chat.unread_count, chat.is_today_group) == (
+    chat = Chat.from_api({})
+    assert (chat.last_message, chat.total_messages, chat.new_messages) == (
         None,
         None,
         None,
     )
+    newsletter = Newsletter.from_api({})
+    assert (newsletter.attachment_file_name, newsletter.attachment_url) == (None, None)
+    assert Location({}).organization is None
+    assert Location({"features": "x"}).features == []
+    assert Child({}).profile_photo == {}
+    schedule = Schedule.from_api({})
+    assert (schedule.workdays, schedule.closings, schedule.timeblocks) == ([], [], {})
+
+
+def test_ids_sent_as_strings() -> None:
+    assert Child({"id": "71", "months_old": "x"}).id == 71
+    assert Child({"months_old": "x"}).months_old is None
+    assert Child({"id": True}).id is None
+    assert Child({"id": 1.5}).id is None
+
+
+def test_mistyped_nested_values_are_kept_and_read_as_none() -> None:
+    profile = Profile.from_api({"user": "x", "children": "y"})
+    assert profile.raw_data == {"user": "x", "children": "y"}
+    assert (profile.user, profile.children) == (None, [])
+
+
+def test_times() -> None:
+    def block(hours: object, minutes: object) -> Occupation:
+        return Occupation({"starttime_hours": hours, "starttime_minutes": minutes})
+
+    assert block(8, None).start_time == time(8)
+    assert block(None, 30).start_time is None
+    assert block(24, 0).start_time == time.max
+    assert block(24, 30).start_time is None
+    assert block(25, 0).start_time is None

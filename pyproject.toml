@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pykovnet"
 version = "0.1.0"
-description = "Async Python client for the unofficial KOVnet parent app API"
+description = "Async Python client for the unofficial API of the KOVnet Ouderapp"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -20,7 +20,6 @@ classifiers = [
 ]
 dependencies = [
     "aiohttp>=3.9",
-    "beautifulsoup4>=4.13",
 ]
 
 [project.urls]

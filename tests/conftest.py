@@ -1,7 +1,8 @@
-"""Shared fixtures and mocks of the KOVnet endpoints."""
+"""Shared fixtures and mocks of the KOVnet app API."""
 
 from __future__ import annotations
 
+import base64
 from collections.abc import AsyncIterator, Awaitable, Callable
 import json
 from typing import Any
@@ -12,29 +13,61 @@ import pytest
 
 from pykovnet import KOVnetAuth
 
-AUTH_HOST = "auth.kovnet.nl"
-APP_HOST = "app.kovnet.nl"
+API_HOST = "app.kovnet.nl"
+API_PREFIX = "/api/v2/"
 
-USERNAME = "parent@example.com"
+EMAIL = "parent@example.com"
 PASSWORD = "test-password"  # noqa: S105
-CSRF_TOKEN = "csrf-token-1"  # noqa: S105
-LOCATION_ID = 7
+USER_ID = 501
+EXPIRES = 1_900_000_000  # 2030-03-17
 
-SIGNIN_PAGE = """
-<html><head>
-<meta content="authenticity_token" name="csrf-param" />
-<meta content="csrf-token-1" name="csrf-token" />
-</head><body>
-<form accept-charset="UTF-8" action="/signin" id="login_form" method="post">
-  <input name="utf8" type="hidden" value="&#x2713;" />
-  <input name="authenticity_token" type="hidden" value="csrf-token-1" />
-  <input id="session_email" name="session[email]" type="hidden">
-  <input id="session_password" name="session[password]" type="hidden">
-  <input id="location_id" name="location_id" type="hidden">
-  <input id="form-code" name="code" type="hidden">
-</form>
-</body></html>
-"""
+
+def make_token(name: str, exp: int = EXPIRES) -> str:
+    """Return a token shaped like the JWTs of KOVnet."""
+
+    def part(data: dict[str, Any]) -> str:
+        raw = base64.urlsafe_b64encode(json.dumps(data).encode()).decode()
+        return raw.rstrip("=")
+
+    return f"{part({'alg': 'HS256'})}.{part({'sub': name, 'exp': exp})}.signature"
+
+
+TOKEN = make_token("first")
+NEW_TOKEN = make_token("second")
+
+LOCATION = {
+    "id": 31,
+    "name": "Kinderopvang De Test",
+    "logo": "https://example.com/logo.png",
+}
+
+
+def account(
+    user_id: int = USER_ID, token: str | None = TOKEN, *, parent: bool = True
+) -> dict[str, Any]:
+    """Return a user of the login answer."""
+    data: dict[str, Any] = {
+        "user_id": user_id,
+        "locations": [LOCATION],
+        "organization": {"id": 4, "name": "Opvang Test", "logo": None},
+        "admin_as_user": False,
+        "test_user": False,
+        "parent_user": parent,
+    }
+    if token is not None:
+        data["token"] = token
+    return data
+
+
+def ok(body: Any) -> dict[str, Any]:
+    """Return a successful answer."""
+    return {"success": True, "code": None, "title": None, "body": body}
+
+
+def failed(code: int, title: str = "Error") -> dict[str, Any]:
+    """Return a refused answer, sent by KOVnet with HTTP 200."""
+    return {"success": False, "code": code, "title": title, "body": None}
+
 
 type Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 type Calls = list[dict[str, Any]]
@@ -50,19 +83,10 @@ def json_handler(payload: Any, status: int = 200) -> Handler:
 
 
 def text_handler(text: str, status: int = 200) -> Handler:
-    """Return a handler that responds with HTML content."""
+    """Return a handler that responds with plain text."""
 
     async def handler(_request: web.Request) -> web.StreamResponse:
-        return web.Response(status=status, text=text, content_type="text/html")
-
-    return handler
-
-
-def redirect_handler(location: str) -> Handler:
-    """Return a handler that redirects."""
-
-    async def handler(_request: web.Request) -> web.StreamResponse:
-        return web.Response(status=302, headers={"Location": location})
+        return web.Response(status=status, text=text)
 
     return handler
 
@@ -73,9 +97,9 @@ def recorder(calls: Calls, handler: Handler) -> Handler:
     async def record(request: web.Request) -> web.StreamResponse:
         calls.append(
             {
-                "headers": dict(request.headers),
+                "authorization": request.headers.get("Authorization"),
                 "query": dict(request.query),
-                "form": dict(await request.post()),
+                "json": await request.json() if request.body_exists else None,
             }
         )
         return await handler(request)
@@ -83,66 +107,37 @@ def recorder(calls: Calls, handler: Handler) -> Handler:
     return record
 
 
-def check_users_result(result: str, **extra: Any) -> Handler:
-    """Return a `check_users` response, which KOVnet sends as HTML."""
-    return text_handler(json.dumps({"result": result, **extra}))
-
-
-class SignInFlow:
-    """Mocked sign-in endpoints that record the requests of the client."""
-
-    def __init__(self, aresponses: ResponsesMockServer) -> None:
-        """Store the mock server."""
-        self.aresponses = aresponses
-        self.check_calls: Calls = []
-        self.signin_calls: Calls = []
-
-    def add(
-        self,
-        check: Handler | None = None,
-        signin: Handler | None = None,
-        page: str = SIGNIN_PAGE,
-        *,
-        submit: bool = True,
-    ) -> None:
-        """Register one sign-in: the page, `check_users` and the form POST.
-
-        Without `signin`, the form POST redirects to the home page of the app.
-        """
-        self.aresponses.add(AUTH_HOST, "/signin", "GET", text_handler(page))
-        self.aresponses.add(
-            AUTH_HOST,
-            "/check_users",
-            "POST",
-            recorder(self.check_calls, check or check_users_result("one")),
-        )
-        if not submit:
-            return
-        self.aresponses.add(
-            AUTH_HOST,
-            "/signin",
-            "POST",
-            recorder(
-                self.signin_calls,
-                signin
-                or redirect_handler(f"https://{APP_HOST}/parents/locations/7/home"),
-            ),
-        )
-        if signin is None:
-            self.add_home()
-
-    def add_home(self, path: str = "/parents/locations/7/home") -> None:
-        """Register the app page the sign-in redirects to."""
-        self.aresponses.add(APP_HOST, path, "GET", text_handler("<html></html>"))
-
-
-def add_app(
-    aresponses: ResponsesMockServer, path: str, handler: Handler, repeat: int = 1
+def add_api(
+    aresponses: ResponsesMockServer,
+    path: str,
+    handler: Handler,
+    *,
+    method: str = "GET",
+    repeat: int = 1,
 ) -> Calls:
-    """Mock an app endpoint and return its recorded calls."""
+    """Mock an API endpoint and return its recorded calls."""
     calls: Calls = []
-    aresponses.add(APP_HOST, path, "GET", recorder(calls, handler), repeat=repeat)
+    aresponses.add(
+        API_HOST,
+        API_PREFIX + path,
+        method,
+        recorder(calls, handler),
+        repeat=repeat,
+        match_querystring=False,
+    )
     return calls
+
+
+def add_login(
+    aresponses: ResponsesMockServer, answer: Any = None, status: int = 200
+) -> Calls:
+    """Mock the login endpoint; by default it returns one parent account."""
+    return add_api(
+        aresponses,
+        "auth/get_tokens/",
+        json_handler(answer or ok({"users": [account()]}), status),
+        method="POST",
+    )
 
 
 @pytest.fixture
@@ -154,11 +149,11 @@ async def session() -> AsyncIterator[ClientSession]:
 
 @pytest.fixture
 def auth(session: ClientSession) -> KOVnetAuth:
-    """Return an authentication for an account with one location."""
-    return KOVnetAuth(session, username=USERNAME, password=PASSWORD)
+    """Return an authentication with credentials and no token yet."""
+    return KOVnetAuth(session, email=EMAIL, password=PASSWORD)
 
 
 @pytest.fixture
-def flow(aresponses: ResponsesMockServer) -> SignInFlow:
-    """Return the mocked sign-in endpoints."""
-    return SignInFlow(aresponses)
+def token_auth(session: ClientSession) -> KOVnetAuth:
+    """Return an authentication with a stored token only."""
+    return KOVnetAuth(session, token=TOKEN)
