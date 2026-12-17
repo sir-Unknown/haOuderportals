@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta, timezone
+import socket
 from typing import Any
 
 from aiohttp import ClientSession, web
@@ -456,6 +457,18 @@ async def test_truncated_stream(
         with pytest.raises(SocialSchoolsConnectionError, match="Error downloading"):
             async for _chunk in stream.iter_chunks():
                 pass
+
+
+async def test_open_media_unreachable(client: SocialSchoolsClient) -> None:
+    """A media server that cannot be reached is a connection error."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    # The port is closed now, so the connection is refused.
+
+    with pytest.raises(SocialSchoolsConnectionError, match="Error downloading"):
+        async with client.async_open_media(f"http://127.0.0.1:{port}/video.mp4"):
+            pass
 
 
 async def test_download_media_error(
