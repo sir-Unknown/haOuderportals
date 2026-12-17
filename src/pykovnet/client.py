@@ -38,7 +38,7 @@ class KOVnetClient:
         self._auth = auth
 
     async def async_get_profile(self) -> Profile:
-        """Return the user with their children and locations."""
+        """Return the children of the user and their locations."""
         data = await self._auth.request(PROFILE_PATH)
         return Profile.from_api(_as_object(data, "profile"))
 

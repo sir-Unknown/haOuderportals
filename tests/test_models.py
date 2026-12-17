@@ -9,7 +9,7 @@ from pykovnet import Chat, Child, Location, Newsletter, Occupation, Profile, Sch
 
 def test_missing_fields_read_as_none() -> None:
     profile = Profile.from_api({})
-    assert (profile.user, profile.children, profile.locations) == (None, [], [])
+    assert (profile.children, profile.locations) == ([], [])
     chat = Chat.from_api({})
     assert (chat.last_message, chat.total_messages, chat.new_messages) == (
         None,
@@ -33,9 +33,9 @@ def test_ids_sent_as_strings() -> None:
 
 
 def test_mistyped_nested_values_are_kept_and_read_as_none() -> None:
-    profile = Profile.from_api({"user": "x", "children": "y", "contracts": []})
-    assert profile.raw_data == {"user": "x", "children": "y"}
-    assert (profile.user, profile.children) == (None, [])
+    profile = Profile.from_api({"user": {}, "children": "y", "contracts": []})
+    assert profile.raw_data == {"children": "y"}
+    assert profile.children == []
 
 
 def test_times() -> None:

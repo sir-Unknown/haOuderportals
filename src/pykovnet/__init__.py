@@ -27,7 +27,6 @@ from .models import (
     Period,
     Profile,
     Schedule,
-    User,
     Workday,
 )
 
@@ -54,7 +53,6 @@ __all__ = [
     "Period",
     "Profile",
     "Schedule",
-    "User",
     "Workday",
     "token_expiry",
 ]

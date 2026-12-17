@@ -176,23 +176,6 @@ class Account(_Base):
 
 
 @dataclass(frozen=True, slots=True)
-class User(_Model):
-    """The signed-in user."""
-
-    FIELDS: ClassVar[Fields] = {"id": None, "language": None, "use_2fa": None}
-
-    @property
-    def language(self) -> str | None:
-        """Return the language of the user."""
-        return _str(self.raw_data, "language")
-
-    @property
-    def use_2fa(self) -> bool | None:
-        """Return whether the user signs in with a verification code."""
-        return _bool(self.raw_data, "use_2fa")
-
-
-@dataclass(frozen=True, slots=True)
 class Child(_Model):
     """A child of the user."""
 
@@ -265,20 +248,14 @@ def _with_contract_ids(data: dict[str, Any]) -> dict[str, Any]:
 
 @dataclass(frozen=True, slots=True)
 class Profile(_Base):
-    """The user with their children and locations."""
+    """The children of the user and their locations."""
 
-    FIELDS: ClassVar[Fields] = {"user": User, "children": Child, "locations": Location}
+    FIELDS: ClassVar[Fields] = {"children": Child, "locations": Location}
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Self:
         """Return the profile; each child gets the IDs of its contracts."""
         return cls(_trim(_with_contract_ids(data), cls.FIELDS))
-
-    @property
-    def user(self) -> User | None:
-        """Return the signed-in user."""
-        data = _object(self.raw_data, "user")
-        return User(data) if data is not None else None
 
     @property
     def children(self) -> list[Child]:

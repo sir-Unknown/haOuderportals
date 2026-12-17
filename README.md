@@ -74,7 +74,7 @@ the strings sent by the API.
 
 The profile is limited to what the schedule and chats need:
 
-- `user`: `id`, `language`, `use_2fa`. No name or e-mail address.
+- No `user`: the user ID is `auth.user_id`; no name or e-mail address.
 - `children`: `id`, `location_id`, `firstname`, `normal_name` and
   `contract_ids`, the IDs of the child's contracts that are not archived. No
   date of birth, gender or photo.
@@ -93,7 +93,7 @@ requested block waits for approval.
 
 | Method | Endpoint | Returns |
 | --- | --- | --- |
-| `async_get_profile()` | `user/profile/` | `Profile`: `user`, `children` (with `contract_ids`), `locations` (with `groups`) |
+| `async_get_profile()` | `user/profile/` | `Profile`: `children` (with `contract_ids`), `locations` (with `groups`) |
 | `async_get_schedule(contract_id, year, month)` | `contracts/{id}/schedule` | `Schedule`: `workdays` with `occupations`, `closings`, `closed_weeks` |
 | `async_get_messages()` | `messages/` | `list[Message]`, the message list of the app |
 | `async_get_chats()` | `chats/` | `list[Chat]`, with the `last_message` and unread count per group |

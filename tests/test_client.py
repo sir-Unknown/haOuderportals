@@ -106,10 +106,6 @@ async def test_profile(aresponses: ResponsesMockServer, client: KOVnetClient) ->
 
     profile = await client.async_get_profile()
 
-    user = profile.user
-    assert user is not None
-    assert (user.id, user.language, user.use_2fa) == (900, "nl", True)
-
     [child] = profile.children
     assert (child.id, child.location_id, child.firstname) == (71, 31, "Kind")
     assert child.normal_name == "Kind Een"
@@ -129,7 +125,6 @@ async def test_profile_keeps_only_exposed_fields(
     profile = await client.async_get_profile()
 
     assert profile.raw_data == {
-        "user": {"id": 900, "language": "nl", "use_2fa": True},
         "children": [
             {
                 "id": 71,
