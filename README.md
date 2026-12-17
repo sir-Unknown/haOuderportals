@@ -45,7 +45,37 @@ asyncio.run(main())
 
 ### Data models
 
-`User`, `Role`, `School`, `CommunityPosts`, `CommunityPost`, `Community` and `Author` wrap the JSON of the API in `raw_data`. Their properties use the field names of the API in snake case (`displayName` → `display_name`). A missing or mistyped field reads as `None`, or as an empty list.
+The models wrap the JSON of the API in `raw_data`. Their properties use the field names of the API in snake case (`displayName` → `display_name`). A missing or mistyped field reads as `None`, or as an empty list. Timestamps are ISO 8601 strings in UTC, as sent by the API.
+
+Numeric codes stay plain integers, so an unknown code still reads. `RoleType`, `CommunityType`, `EventType`, `MediaType`, `TopicType`, `LeaveReportStatus` and `TimeslotStatus` give their meaning, taken from the Social Schools web app and live responses: `report.status == LeaveReportStatus.APPROVED`. `LeaveReport.report_type` is not an enum: it is the ID of a leave type, and those differ per school.
+
+### API calls
+
+All calls except `async_get_current_user` and the media downloads act for one role of the user at a school: pass `role.type` and `role.school.id`. The API refuses these calls (403) without them. Student IDs are the IDs in `role.connections`. Timestamps you pass are `datetime`s; naive ones are local time.
+
+| Method | Returns |
+| --- | --- |
+| `async_get_current_user()` | `User` |
+| `async_get_community_posts(role_type_id, school_id, *, community_id, offset, limit, filter_type)` | `CommunityPosts`, of all communities or of `community_id` |
+| `async_get_community_post(role_type_id, school_id, post_id)` | `CommunityPost`: the media of an album, or fresh media URLs |
+| `async_get_communities(role_type_id, school_id, *, show_all)` | `Communities` |
+| `async_get_archived_communities(role_type_id, school_id)` | `Communities` |
+| `async_get_community_media(role_type_id, school_id, community_id, *, offset, limit)` | `MediaAlbums`: posts with images or videos; get the post for the media |
+| `async_get_community_documents(role_type_id, school_id, community_id, *, offset, limit)` | `Documents` |
+| `async_get_notifications(role_type_id, school_id, *, offset, limit)` | `Notifications` |
+| `async_get_notification_stats(role_type_id, school_id)` | `NotificationStats`: unseen notifications, new posts, unseen topics per inbox |
+| `async_get_events(role_type_id, school_id, start, end)` | `list[Event]` |
+| `async_get_inboxes(role_type_id, school_id)` | `Inboxes` |
+| `async_get_topics(role_type_id, school_id, inbox_id, *, offset, limit)` | `Topics`, each with its latest `Message` |
+| `async_get_topic_messages(role_type_id, school_id, inbox_id, topic_id, *, offset, limit)` | `Messages` of a topic (`topic.id`), newest first, with their attachments |
+| `async_get_current_absence_reports(role_type_id, school_id, *, include_all, offset, limit)` | `AbsenceReports` |
+| `async_get_student_absence_reports(role_type_id, school_id, student_id, start, end, *, offset, limit)` | `AbsenceReports` |
+| `async_get_student_leave_reports(role_type_id, school_id, student_id)` | `list[LeaveReport]` |
+| `async_get_parent_meetings(role_type_id, school_id)` | `list[MeetingSet]`; `meeting_set.timeslots_of(meeting)` gives the time of a meeting, and is empty while it is not planned |
+| `async_download_media(url)` | `bytes` of an attachment or thumbnail (`Media.full_path`, `thumb_md`, …) |
+| `async_open_media(url)` | async context manager with a `MediaStream`: `content_type`, `content_length` and `iter_chunks()`, for large files like videos |
+
+Downloads time out after 30 seconds without progress, not 30 seconds in total. Media URLs are signed and expire. Download them soon after fetching the post or message, and do not store them. Store the post ID instead and get the post again with `async_get_community_post`. `Media.is_image`, `is_video` and `is_document` tell the kinds of files apart; `file_name` gives the name to save a download under.
 
 ### Errors
 
