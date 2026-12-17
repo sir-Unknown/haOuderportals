@@ -1,1 +1,118 @@
 # pyWeScore
+
+Async Python client for the unofficial API of the WeScore parent app (`<school>.we-score.nl`), the pupil tracking system of Dutch swim schools. It signs in like the parent web app and exposes read-only calls for a Home Assistant integration: the children with their swimming level and progress, the planned lessons, course scores and the messages of the swim school.
+
+## Usage
+
+```python
+import asyncio
+
+from aiohttp import ClientSession
+from pywescore import WeScoreAuth, WeScoreClient
+
+
+async def main() -> None:
+    async with ClientSession() as session:
+        # `school` is the subdomain of the parent app: example.we-score.nl
+        auth = WeScoreAuth(
+            session, "example", email="ouder@example.com", password="secret"
+        )
+        client = WeScoreClient(auth)
+
+        for pupil in await client.async_get_pupils():
+            course = pupil.active_course
+            print(pupil.first_name, course and course.course and course.course.name)
+
+        lesson = await client.async_get_next_lesson()
+        if lesson is not None:
+            print(lesson.starts_at, lesson.is_cancelled)
+
+        # Store this and pass it as `access_token=` next time.
+        print(auth.access_token)
+
+
+asyncio.run(main())
+```
+
+### Authentication
+
+`WeScoreAuth` signs in with the `LoginUser` mutation and sends the access token in the `X-We-Score-Access-Token` header, like the web app. `auth.request(query, variables)` runs a GraphQL document and returns its `data`.
+
+- Every swim school has its own API at `https://<school>.we-score-api.nl/graphql`. Pass the subdomain of the parent app as `school`.
+- Pass `access_token=` instead of, or together with, `email` and `password` to resume a session. When the token is rejected and credentials are known, it signs in again.
+- The API can send a renewed token in any response. `auth.access_token` follows it, so store it after requests.
+- `auth.async_login()` signs in explicitly, for example to check credentials. `auth.async_logout()` invalidates the token.
+- Two-factor sign-in (`next_step` of the login) is not supported, and raises `WeScoreAuthError`.
+- Accounts without the `access-guardian` permission are refused, like the web app does.
+- Every request times out after 30 seconds.
+
+### Data models
+
+The models wrap the JSON of the API in `raw_data`. Their properties use the field names of the API in snake case (`planningStatus` → `planning_status`). A missing or mistyped field reads as `None`, or as an empty list. IDs are strings, as GraphQL sends them. Dates and timestamps are strings as sent by the API; lesson times look like `2026-12-19 09:00:00`, in the local time of the swim school.
+
+Codes stay plain values, so an unknown code still reads. `PlannedLessonState` gives the meaning of `PlannedLesson.state`, taken from the web app: `0` is cancelled by the swim school. A `LessonRegistration` with a negative `state` means the child was signed off (`is_cancelled`). The meaning of `PupilCourse.state` is not known.
+
+### API calls
+
+| Method | Returns |
+| --- | --- |
+| `async_get_me()` | `User`, with `permissions` and `has_customer_access` |
+| `async_get_pupils()` | `list[Pupil]`: the children, with `pupil_courses`, `planning_status` (lesson counts and progress) and `active_course` |
+| `async_get_planned_lessons(*, page, per_page, pupil_ids, weeks, confirmed, include_staff)` | `PlannedLessons`: a page of upcoming lessons with the registrations of the children; `include_staff` adds the instructors |
+| `async_get_next_lesson(*, weeks)` | `PlannedLesson` or `None`: the first lesson with a confirmed registration |
+| `async_get_pupil_course_scores(pupil_id, course_id)` | `PupilCourseScores`: competencies, the latest score (0–3) per competency and the progress |
+| `async_get_unread_counts()` | `UnreadCounts`: unread notifications and unread notes about the children |
+| `async_get_notifications(*, page, per_page, pupil_ids)` | `Notifications`: a page of messages of the swim school, newest first |
+
+Paginated results have `data`, `current_page`, `last_page` and `total`. The web app shows notifications and the unread counts only to users with the `access-customer` permission (`User.has_customer_access`); a guardian added by the customer may lack it.
+
+### Errors
+
+| Exception | Meaning | What to do |
+| --- | --- | --- |
+| `WeScoreAuthError` | Credentials or access token rejected, or the sign-in failed | Ask for the credentials again |
+| `WeScoreConnectionError` | Network error, timeout, server error or unexpected response | Retry later |
+| `WeScoreApiError` | The API refused a query of a signed-in user, like data the account has no permission for; `category` holds the GraphQL error category | Do not retry; skip that data |
+
+All derive from `WeScoreError`. A token that the API refuses for a query is checked with the `me` query first: when `me` still works, the account lacks the permission (`WeScoreApiError`); otherwise the token expired, and the client signs in again.
+
+## Installation
+
+The package is not published on PyPI, and for now there are no releases. Install the latest commit of `main` from GitHub:
+
+```bash
+pip install "pywescore @ git+https://github.com/sir-Unknown/pyWeScore.git@main"
+```
+
+To develop against a local checkout, install it in editable mode and stop Home Assistant from replacing it:
+
+```bash
+uv pip install -e ../pyWeScore
+hass --skip-pip-packages pywescore
+```
+
+## Development
+
+```bash
+uv sync --group dev
+uv run ruff check && uv run ruff format --check
+uv run mypy
+uv run pytest --cov
+```
+
+CI requires at least 95% test coverage.
+
+## Releases
+
+1. Bump `version` in `pyproject.toml`.
+2. Tag the commit as `v<version>` and push the tag.
+3. The release workflow checks that the tag matches the version, runs the checks, builds the sdist and wheel, and attaches them to a GitHub release.
+4. Pin the integration's `manifest.json` to the tag, as `git+https://github.com/sir-Unknown/pyWeScore@v<version>#pywescore==<version>`.
+
+## Disclaimer
+
+Not affiliated with WeScore. Changes to the website/API can break this library.
+
+## License
+
+GPL-3.0-or-later (see `LICENSE`).
