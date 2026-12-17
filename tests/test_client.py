@@ -348,7 +348,9 @@ async def test_bookings(
         "child": CHILD_SUMMARY,
     }
     calls = add_api(
-        aresponses, "/booking/parent/overview", json_handler(envelope([booking]))
+        aresponses,
+        "/booking/parent/overview",
+        json_handler({**envelope([booking]), "availableCareTypes": ["KDV"]}),
     )
 
     [result] = await client.async_get_bookings(1)

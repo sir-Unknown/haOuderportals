@@ -56,13 +56,11 @@ def _message_codes(data: Any) -> list[str]:
 def unwrap(data: Any, path: str) -> Any:
     """Return the payload of a `{result, payload, messages}` envelope.
 
-    Responses without the envelope are returned as is.
+    Some envelopes carry extra keys next to the payload (the booking overview
+    adds `availableCareTypes`); those are dropped. Responses without the
+    envelope are returned as is.
     """
-    if (
-        isinstance(data, dict)
-        and "payload" in data
-        and set(data) <= {"result", "payload", "messages"}
-    ):
+    if isinstance(data, dict) and {"result", "payload"} <= data.keys():
         if data.get("result") is False:
             msg = f"{path} returned an error: {_message_codes(data)}"
             raise OuderportaalConnectionError(msg)
