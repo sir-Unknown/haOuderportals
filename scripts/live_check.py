@@ -453,21 +453,7 @@ async def check_spond(session: ClientSession) -> None:
         client.async_get_sponds(max_start=datetime.now() + timedelta(days=30)),
     )
     if not isinstance(sponds, Failed):
-        own = {member for spond in sponds for member in spond.behalf_of_ids}
-        statuses = sorted(
-            str(spond.response_of(member))
-            for spond in sponds
-            for member in spond.behalf_of_ids
-        )
-        tasks = [task for spond in sponds for task in spond.tasks]
-        print(
-            f"\nevents: {len(sponds)}, members answered for: {len(own)}, "
-            f"responses: {statuses}, cancelled: {sum(bool(s.cancelled) for s in sponds)}, "
-            f"matches: {sum(bool(s.is_match) for s in sponds)}, "
-            f"tasks: {len(tasks)}, assigned to own members: "
-            f"{sum(task.assigned_to(own) for task in tasks)}, "
-            f"location keys: {sorted({k for s in sponds for k in s.location})}"
-        )
+        summarize_sponds(sponds)
         if sponds and sponds[0].id:
             await check("one event", client.async_get_spond(sponds[0].id))
     past = await check(
@@ -478,6 +464,7 @@ async def check_spond(session: ClientSession) -> None:
     if not isinstance(past, Failed):
         days = [days_from_now(s.start_timestamp) for s in past]
         print(f"events from 90 days ago: {len(past)}, start in days from now: {days}")
+        summarize_sponds(past)
     updates = await check("updates", client.async_get_updates())
     if not isinstance(updates, Failed):
         print(f"update types: {sorted({u.type or '-' for u in updates})}")
@@ -491,6 +478,26 @@ async def check_spond(session: ClientSession) -> None:
                         f"starts in {days_from_now(spond.start_timestamp)} days, "
                         f"cancelled: {spond.cancelled}"
                     )
+
+
+def summarize_sponds(sponds: list[Any]) -> None:
+    """Print counts of events, responses and tasks; no names or texts."""
+    own = {member for spond in sponds for member in spond.behalf_of_ids}
+    statuses = sorted(
+        str(spond.response_of(member))
+        for spond in sponds
+        for member in spond.behalf_of_ids
+    )
+    tasks = [task for spond in sponds for task in spond.tasks]
+    print(
+        f"\nevents: {len(sponds)}, members answered for: {len(own)}, "
+        f"responses: {statuses}, cancelled: {sum(bool(s.cancelled) for s in sponds)}, "
+        f"matches: {sum(bool(s.is_match) for s in sponds)}, "
+        f"types: {sorted({s.type or '-' for s in sponds})}, "
+        f"tasks: {len(tasks)}, assigned to own members: "
+        f"{sum(task.assigned_to(own) for task in tasks)}, "
+        f"location keys: {sorted({k for s in sponds for k in s.location})}"
+    )
 
 
 def days_from_now(timestamp: str | None) -> int | None:
