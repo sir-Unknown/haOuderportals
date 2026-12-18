@@ -8,10 +8,10 @@
   "dependencies": [
     "http"
   ],
-  "documentation": "https://github.com/sir-Unknown/haOuderportaal",
+  "documentation": "https://github.com/sir-Unknown/haOuderportalen",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/sir-Unknown/haOuderportaal/issues",
+  "issue_tracker": "https://github.com/sir-Unknown/haOuderportalen/issues",
   "loggers": [
     "custom_components.ouderportalen"
   ],

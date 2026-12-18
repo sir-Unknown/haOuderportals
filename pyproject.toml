@@ -24,6 +24,10 @@ dev = [
 
 [tool.uv]
 package = false
+# The Home Assistant test plugin pins Home Assistant 2026.10, with Pillow
+# 12.3 and its vulnerabilities; Home Assistant itself moved to Pillow 13 in
+# 2026.11. Drop this when the plugin follows.
+override-dependencies = ["pillow>=13.0.0"]
 
 [tool.mypy]
 strict = true
