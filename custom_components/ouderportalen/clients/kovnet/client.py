@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractAsyncContextManager
 from typing import Any
 
 from ..errors import PortalConnectionError
+from ..media import MediaStream
 from .auth import KOVnetAuth
 from .const import (
     CHAT_MESSAGES_PATH,
@@ -88,3 +90,17 @@ class KOVnetClient:
         """Return the newsletters of the locations."""
         data = await self._auth.request(NEWSLETTERS_PATH)
         return [Newsletter.from_api(item) for item in _as_list(data, "newsletters")]
+
+    async def async_download_media(self, url: str) -> bytes:
+        """Download a file, like `Newsletter.attachment_url`."""
+        async with self.async_open_media(url) as stream:
+            return await stream.read()
+
+    def async_open_media(self, url: str) -> AbstractAsyncContextManager[MediaStream]:
+        """Stream a file, like `ChatMessage.photo_url`, without holding all of it.
+
+        async with client.async_open_media(newsletter.attachment_url) as stream:
+            async for chunk in stream.iter_chunks():
+                ...
+        """
+        return self._auth.open_media(url)

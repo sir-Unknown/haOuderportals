@@ -77,7 +77,7 @@ All paths are under `/restservices-parent`.
 | `async_get_albums()` | `GET /v2/albums/overview` | `list[Album]` |
 | `async_get_album(child_id, index=0, nr_of_photos=40)` | `GET /children/{child_id}/album?index=&nrOfPhotos=` | `AlbumDetails` with `photos` |
 | `async_download_media(url)` | `GET <url>` | `bytes` of a photo or video |
-| `async_open_media(url)` | `GET <url>` | async context manager with a `MediaStream`: `content_type`, `content_length` and `iter_chunks()`, for large files like videos |
+| `async_open_media(url)` | `GET <url>` | async context manager with a `MediaStream` (`clients/media.py`): `content_type`, `content_length` and `iter_chunks()`, for large files like videos |
 
 `LogbookMessage.attachments` are the files of a message; download one with
 `async_download_media(attachment.url)`. Like photo links, the links are signed

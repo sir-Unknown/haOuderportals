@@ -7,7 +7,8 @@ from contextlib import AbstractAsyncContextManager
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from .auth import MediaStream, SocialSchoolsAuth, _as_list, _as_object
+from ..media import MediaStream
+from .auth import SocialSchoolsAuth, _as_list, _as_object
 from .const import (
     ABSENCE_REPORT_CLOSE_PATH,
     ABSENCE_REPORT_PATH,

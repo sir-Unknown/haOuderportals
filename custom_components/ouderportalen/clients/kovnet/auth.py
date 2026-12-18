@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 import json
 import logging
 from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
+from yarl import URL
 
 from ..errors import (
     PortalApiError,
@@ -18,6 +21,7 @@ from ..errors import (
     PortalError,
     PortalVerificationRequiredError,
 )
+from ..media import MediaStream, open_media
 from .const import (
     API_BASE,
     CODE_ACCESS_DENIED,
@@ -156,6 +160,20 @@ class KOVnetAuth:
         if not answer.get("success"):
             raise _error(answer)
         return answer.get("body")
+
+    @asynccontextmanager
+    async def open_media(self, url: str) -> AsyncIterator[MediaStream]:
+        """Start downloading a file, like a newsletter attachment.
+
+        A URL of the KOVnet app gets the token, as an API request does; other
+        hosts get none. Inferred: KOVnet's URLs need the token.
+        """
+        headers = None
+        if URL(url).host == URL(API_BASE).host:
+            token = await self._async_valid_token()
+            headers = {"Authorization": f"Bearer {token}"}
+        async with open_media(self._session, url, headers) as stream:
+            yield stream
 
     @property
     def _has_credentials(self) -> bool:

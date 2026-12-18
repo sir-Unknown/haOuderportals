@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 import hashlib
 import logging
@@ -22,13 +21,13 @@ from aiohttp import (
 )
 from bs4 import BeautifulSoup
 from bs4.element import Tag
-from yarl import URL
 
 from ..errors import (
     PortalApiError,
     PortalAuthError,
     PortalConnectionError,
 )
+from ..media import MediaStream, open_media
 from .const import (
     API_BASE,
     AUTHORIZATION_ENDPOINT,
@@ -62,11 +61,7 @@ _ERROR_SELECTORS = (
 # Network failures, timeouts and undecodable JSON bodies.
 _TRANSPORT_ERRORS = (ClientError, TimeoutError, ValueError)
 
-# Media can be large: limit the time per network operation, not in total.
-_MEDIA_TIMEOUT = ClientTimeout(sock_connect=REQUEST_TIMEOUT, sock_read=REQUEST_TIMEOUT)
 
-# Size of the chunks a media stream yields by default, in bytes.
-_MEDIA_CHUNK_SIZE = 64 * 1024
 # Bounds of the HTTP status classes.
 _SUCCESS = 200
 _REDIRECT = 300
@@ -204,43 +199,6 @@ class _Tokens:
     expires_in: int
 
 
-class MediaStream:
-    """A media file being downloaded; read it inside `open_media`."""
-
-    def __init__(self, response: ClientResponse) -> None:
-        """Initialize the stream."""
-        self._response = response
-
-    @property
-    def content_type(self) -> str:
-        """Return the MIME type of the file, like `image/jpeg`."""
-        return self._response.content_type
-
-    @property
-    def content_length(self) -> int | None:
-        """Return the size of the file in bytes, if the server sent it."""
-        return self._response.content_length
-
-    async def iter_chunks(
-        self, chunk_size: int = _MEDIA_CHUNK_SIZE
-    ) -> AsyncIterator[bytes]:
-        """Yield the content of the file in chunks of at most `chunk_size`."""
-        try:
-            async for chunk in self._response.content.iter_chunked(chunk_size):
-                yield chunk
-        except _TRANSPORT_ERRORS as err:
-            msg = f"Error downloading media: {err!r}"
-            raise PortalConnectionError(msg) from err
-
-    async def read(self) -> bytes:
-        """Return the whole content of the file."""
-        try:
-            return await self._response.read()
-        except _TRANSPORT_ERRORS as err:
-            msg = f"Error downloading media: {err!r}"
-            raise PortalConnectionError(msg) from err
-
-
 class SocialSchoolsAuth:
     """Sign in to Social Schools and make authenticated API requests.
 
@@ -341,29 +299,12 @@ class SocialSchoolsAuth:
             raise PortalConnectionError(msg)
         return data
 
-    @asynccontextmanager
-    async def open_media(self, url: str) -> AsyncIterator[MediaStream]:
+    def open_media(self, url: str) -> AbstractAsyncContextManager[MediaStream]:
         """Start downloading a file from a signed media URL.
 
-        Media URLs carry their own signature, so no access token is sent, and
-        the URL is sent as is: re-encoding it would invalidate the signature.
-        Each network operation times out separately, so large files can take
-        longer than one API request.
+        Media URLs carry their own signature, so no token is sent.
         """
-        try:
-            resp = await self._session.get(
-                URL(url, encoded=True), timeout=_MEDIA_TIMEOUT
-            )
-        except _TRANSPORT_ERRORS as err:
-            msg = f"Error downloading media: {err!r}"
-            raise PortalConnectionError(msg) from err
-        try:
-            if resp.status != 200:
-                msg = f"Media download returned {resp.status}"
-                raise PortalConnectionError(msg)
-            yield MediaStream(resp)
-        finally:
-            resp.release()
+        return open_media(self._session, url)
 
     async def download(self, url: str) -> bytes:
         """Download a file from a signed media URL and return its content."""

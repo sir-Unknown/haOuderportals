@@ -73,7 +73,7 @@ All calls except `async_get_current_user` and the media downloads act for one ro
 | `async_get_student_leave_reports(role_type_id, school_id, student_id)` | `list[LeaveReport]` |
 | `async_get_parent_meetings(role_type_id, school_id)` | `list[MeetingSet]`; `meeting_set.timeslots_of(meeting)` gives the time of a meeting, and is empty while it is not planned |
 | `async_download_media(url)` | `bytes` of an attachment or thumbnail (`Media.full_path`, `thumb_md`, …) |
-| `async_open_media(url)` | async context manager with a `MediaStream`: `content_type`, `content_length` and `iter_chunks()`, for large files like videos |
+| `async_open_media(url)` | async context manager with a `MediaStream` (`clients/media.py`): `content_type`, `content_length` and `iter_chunks()`, for large files like videos |
 
 Downloads time out after 30 seconds without progress, not 30 seconds in total. Media URLs are signed and expire. Download them soon after fetching the post or message, and do not store them. Store the post ID instead and get the post again with `async_get_community_post`. `Media.is_image`, `is_video` and `is_document` tell the kinds of files apart; `file_name` gives the name to save a download under.
 

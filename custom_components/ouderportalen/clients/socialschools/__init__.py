@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .auth import MediaStream, SocialSchoolsAuth
+from .auth import SocialSchoolsAuth
 from .client import SocialSchoolsClient
 from .enums import (
     CommunityType,
@@ -71,7 +71,6 @@ __all__ = [
     "Media",
     "MediaAlbum",
     "MediaAlbums",
-    "MediaStream",
     "MediaType",
     "Meeting",
     "MeetingBlock",

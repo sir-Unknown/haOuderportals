@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .auth import MediaStream, OuderportaalAuth
+from .auth import OuderportaalAuth
 from .client import OuderportaalClient
 from .enums import AbsenceReason
 from .models import (
@@ -62,7 +62,6 @@ __all__ = [
     "LogbookConversation",
     "LogbookDetails",
     "LogbookMessage",
-    "MediaStream",
     "Newsletter",
     "Newsletters",
     "Notifications",

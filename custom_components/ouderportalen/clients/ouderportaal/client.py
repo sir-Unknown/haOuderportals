@@ -8,9 +8,10 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from ..errors import PortalApiError, PortalConnectionError
+from ..media import MediaStream
 from ..model import trim
 from ..times import from_millis
-from .auth import MediaStream, OuderportaalAuth
+from .auth import OuderportaalAuth
 from .enums import AbsenceReason
 from .models import (
     AbsenceDay,

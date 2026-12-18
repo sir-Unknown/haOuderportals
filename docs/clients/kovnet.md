@@ -102,6 +102,8 @@ requested block waits for approval.
 | `async_get_chats()` | `chats/` | `list[Chat]`, with the `last_message` and unread count per group |
 | `async_get_chat_messages(group_id, contract_id)` | `chats/messages?group_id=&contract_id=` | `list[ChatMessage]` of a chat; may mark them as read |
 | `async_get_newsletters()` | `newsletters/` | `list[Newsletter]` |
+| `async_download_media(url)` | `GET <url>` | `bytes` of a file, like `Newsletter.attachment_url`; a URL of the KOVnet app gets the token (inferred: that it needs it) |
+| `async_open_media(url)` | `GET <url>` | async context manager with a `MediaStream` (`clients/media.py`), for large files |
 
 The fields were checked against the answers of a live account, except those of
 `async_get_chat_messages`: the checked chat had no messages, so the message

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
+from aiohttp import web
 from aresponses import ResponsesMockServer
 import pytest
 
@@ -14,7 +15,7 @@ from custom_components.ouderportalen.clients.kovnet import (
     KOVnetClient,
 )
 
-from .conftest import LOCATION, add_api, json_handler, ok
+from .conftest import LOCATION, TOKEN, add_api, json_handler, ok
 
 CET = timezone(timedelta(hours=1))
 
@@ -400,3 +401,52 @@ async def test_unexpected_body(
 
     with pytest.raises(PortalConnectionError, match="Unexpected"):
         await call(client)
+
+
+async def _record_media(
+    aresponses: ResponsesMockServer, host: str, path: str
+) -> list[dict[str, str]]:
+    """Serve a file and record the headers of each request for it."""
+    headers: list[dict[str, str]] = []
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        headers.append(dict(request.headers))
+        return web.Response(body=b"%PDF", content_type="application/pdf")
+
+    aresponses.add(host, path, "GET", handler)
+    return headers
+
+
+async def test_download_media_of_kovnet_sends_token(
+    aresponses: ResponsesMockServer, client: KOVnetClient
+) -> None:
+    """A file of the KOVnet app is requested with the token."""
+    headers = await _record_media(aresponses, "app.kovnet.nl", "/files/brief.pdf")
+
+    content = await client.async_download_media("https://app.kovnet.nl/files/brief.pdf")
+
+    assert content == b"%PDF"
+    assert headers[0]["Authorization"] == f"Bearer {TOKEN}"
+
+
+async def test_open_media_of_other_host_sends_no_token(
+    aresponses: ResponsesMockServer, client: KOVnetClient
+) -> None:
+    """A file elsewhere, like a signed storage URL, gets no token."""
+    headers = await _record_media(aresponses, "files.example.com", "/photo.jpg")
+
+    async with client.async_open_media("https://files.example.com/photo.jpg") as stream:
+        assert stream.content_type == "application/pdf"
+        assert await stream.read() == b"%PDF"
+
+    assert "Authorization" not in headers[0]
+
+
+async def test_download_media_error(
+    aresponses: ResponsesMockServer, client: KOVnetClient
+) -> None:
+    """A refused download is a connection error."""
+    aresponses.add("files.example.com", "/gone.jpg", "GET", json_handler({}, 404))
+
+    with pytest.raises(PortalConnectionError, match="returned 404"):
+        await client.async_download_media("https://files.example.com/gone.jpg")
