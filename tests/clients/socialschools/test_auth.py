@@ -11,7 +11,7 @@ from aiohttp import ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from pysocialschoolsconnect import (
+from custom_components.ouderportalen.clients.socialschools import (
     SocialSchoolsApiError,
     SocialSchoolsAuth,
     SocialSchoolsAuthError,

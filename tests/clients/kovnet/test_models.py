@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from datetime import time
 
-from pykovnet import Chat, Child, Location, Newsletter, Occupation, Profile, Schedule
+from custom_components.ouderportalen.clients.kovnet import (
+    Chat,
+    Child,
+    Location,
+    Newsletter,
+    Occupation,
+    Profile,
+    Schedule,
+)
 
 
 def test_missing_fields_read_as_none() -> None:

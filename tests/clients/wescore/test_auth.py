@@ -5,13 +5,13 @@ from __future__ import annotations
 from aiohttp import ClientSession, web
 import pytest
 
-from pywescore import (
+from custom_components.ouderportalen.clients.wescore import (
     WeScoreApiError,
     WeScoreAuth,
     WeScoreAuthError,
     WeScoreConnectionError,
 )
-from pywescore.const import ME
+from custom_components.ouderportalen.clients.wescore.const import ME
 
 from .conftest import (
     EMAIL,

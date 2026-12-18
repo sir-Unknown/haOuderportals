@@ -6,7 +6,7 @@ from aiohttp import ClientError, ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from pyouderportaal import (
+from custom_components.ouderportalen.clients.ouderportaal import (
     OuderportaalApiError,
     OuderportaalAuth,
     OuderportaalAuthError,

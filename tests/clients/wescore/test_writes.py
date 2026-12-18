@@ -8,7 +8,7 @@ from typing import Any
 from aiohttp import ClientSession
 import pytest
 
-from pywescore import (
+from custom_components.ouderportalen.clients.wescore import (
     LessonSlot,
     ParentAppConfig,
     PlannedLesson,

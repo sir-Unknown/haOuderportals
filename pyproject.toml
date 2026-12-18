@@ -1,0 +1,82 @@
+[project]
+name = "ouderportalen"
+version = "0.1.0"
+description = "Home Assistant integration for Dutch parent portals: WeScore, KOVnet, Konnect ouderportaal and Social Schools"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.13"
+dependencies = [
+    "aiohttp>=3.9",
+    "beautifulsoup4>=4.12",
+]
+
+[dependency-groups]
+dev = [
+    "aresponses>=3.0",
+    "mypy>=1.15",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.26",
+    "pytest-cov>=6.0",
+    "ruff>=0.11",
+    "types-beautifulsoup4",
+]
+
+[tool.uv]
+package = false
+
+[tool.mypy]
+strict = true
+files = ["custom_components", "tests", "scripts"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["aresponses", "aresponses.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = [
+    "error",
+    # aresponses 3.0 uses asyncio.iscoroutinefunction (deprecated in 3.14).
+    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:aresponses",
+]
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "ASYNC", "B", "C4", "D", "E", "F", "G", "I", "LOG", "PL", "PT", "PTH",
+    "RET", "RUF", "S", "SIM", "TRY", "UP", "W",
+]
+ignore = [
+    "D203",    # Conflicts with D211
+    "D213",    # Conflicts with D212
+    "PLR0912", # Too many branches; the sign-in flows are inherently branchy
+    "PLR0913", # Too many arguments
+    "PLR0915", # Too many statements
+    "PLR2004", # Magic values; HTTP status codes are clearer inline
+    "S101",    # Asserts narrow internal invariants
+    "TRY003",  # Descriptive messages on generic exceptions
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D103", "PLC2701"]
+# Interactive scripts: prompts in async code, long report lines, CLI flags.
+"scripts/*" = ["ASYNC250", "E501", "PLR0911", "PLW0603"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+combine-as-imports = true
+known-first-party = ["custom_components"]
+
+[tool.coverage.run]
+source = ["custom_components"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true

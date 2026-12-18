@@ -9,7 +9,7 @@ from aiohttp import ClientSession
 from aresponses import ResponsesMockServer
 import pytest
 
-from pysocialschoolsconnect import (
+from custom_components.ouderportalen.clients.socialschools import (
     AbsenceReport,
     AbsenceReportType,
     Meeting,

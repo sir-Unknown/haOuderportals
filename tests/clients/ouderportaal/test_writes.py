@@ -8,7 +8,7 @@ from typing import Any
 from aresponses import ResponsesMockServer
 import pytest
 
-from pyouderportaal import (
+from custom_components.ouderportalen.clients.ouderportaal import (
     AbsenceDay,
     AbsenceReason,
     AbsenceSlot,

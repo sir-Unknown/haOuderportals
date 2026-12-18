@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pysocialschoolsconnect import (
+from custom_components.ouderportalen.clients.socialschools import (
     AbsenceReports,
     Communities,
     CommunityPost,

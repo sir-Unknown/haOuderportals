@@ -11,7 +11,7 @@ from aiohttp import ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from pykovnet import KOVnetAuth
+from custom_components.ouderportalen.clients.kovnet import KOVnetAuth
 
 API_HOST = "app.kovnet.nl"
 API_PREFIX = "/api/v2/"

@@ -9,7 +9,10 @@ from aiohttp import web
 from aresponses import ResponsesMockServer
 import pytest
 
-from pyouderportaal import OuderportaalClient, OuderportaalConnectionError
+from custom_components.ouderportalen.clients.ouderportaal import (
+    OuderportaalClient,
+    OuderportaalConnectionError,
+)
 
 from .conftest import add_api, add_auth, envelope, json_handler, token_handler
 

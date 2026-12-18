@@ -7,7 +7,7 @@ from typing import Any
 from aiohttp import ClientSession
 import pytest
 
-from pywescore import (
+from custom_components.ouderportalen.clients.wescore import (
     PlannedLessonState,
     WeScoreAuth,
     WeScoreClient,
@@ -412,7 +412,7 @@ async def test_get_available_lesson_slots_unexpected(
 
 def test_models_with_missing_fields() -> None:
     """Missing or mistyped fields read as None or empty lists."""
-    from pywescore import (  # noqa: PLC0415
+    from custom_components.ouderportalen.clients.wescore import (  # noqa: PLC0415
         LessonCredits,
         LessonSlot,
         PlannedLesson,

@@ -8,7 +8,11 @@ from typing import Any
 from aresponses import ResponsesMockServer
 import pytest
 
-from pykovnet import KOVnetAuth, KOVnetClient, KOVnetConnectionError
+from custom_components.ouderportalen.clients.kovnet import (
+    KOVnetAuth,
+    KOVnetClient,
+    KOVnetConnectionError,
+)
 
 from .conftest import LOCATION, add_api, json_handler, ok
 

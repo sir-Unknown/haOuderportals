@@ -9,7 +9,7 @@ from aiohttp import ClientSession, ClientTimeout, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from pykovnet import (
+from custom_components.ouderportalen.clients.kovnet import (
     KOVnetApiError,
     KOVnetAuth,
     KOVnetAuthError,

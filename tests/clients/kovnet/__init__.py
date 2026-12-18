@@ -1,1 +1,1 @@
-"""Tests for pykovnet."""
+"""Tests of the KOVnet client."""
