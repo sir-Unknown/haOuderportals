@@ -35,7 +35,8 @@ asyncio.run(main())
 ```
 
 Each model wraps the JSON object in `raw_data` and exposes snake-case
-properties; missing fields read as `None` or `[]`. Moments are time-zone aware
+properties; `raw_data` keeps only the fields the model reads, and missing fields
+read as `None` or `[]`. Moments are time-zone aware
 `datetime`s and days `date`s (see `clients/times.py`); the epoch milliseconds
 the API sends stay in `raw_data`.
 

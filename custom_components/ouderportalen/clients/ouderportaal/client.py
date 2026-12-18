@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from ..errors import PortalApiError, PortalConnectionError
+from ..model import trim
 from ..times import from_millis
 from .auth import MediaStream, OuderportaalAuth
 from .enums import AbsenceReason
@@ -78,24 +79,28 @@ class OuderportaalClient:
 
     async def async_get_parent(self) -> Parent:
         """Return the signed-in parent."""
-        return Parent(_as_object(await self._async_get("/parent"), "parent"))
+        return Parent.from_api(_as_object(await self._async_get("/parent"), "parent"))
 
     async def async_get_children(self) -> list[Child]:
         """Return the active children of the parent."""
         data = _as_object(await self._async_get("/children"), "children")
         return [
-            Child(item) for item in _as_list(data.get("activeChildren"), "children")
+            Child.from_api(item)
+            for item in _as_list(data.get("activeChildren"), "children")
         ]
 
     async def async_get_locations(self) -> list[Location]:
         """Return the locations of the children."""
         data = _as_object(await self._async_get("/location/locations"), "locations")
-        return [Location(item) for item in _as_list(data.get("locations"), "locations")]
+        return [
+            Location.from_api(item)
+            for item in _as_list(data.get("locations"), "locations")
+        ]
 
     async def async_get_notifications(self) -> Notifications:
         """Return the counts of unread items."""
         data = await self._async_get("/notification/notifications")
-        return Notifications(_as_object(data, "notifications"))
+        return Notifications.from_api(_as_object(data, "notifications"))
 
     async def async_get_timeline(self, offset: int = 0) -> list[TimelineCard]:
         """Return timeline cards, newest first, starting at card number `offset`.
@@ -103,7 +108,7 @@ class OuderportaalClient:
         For the next page, add the number of cards received to `offset`.
         """
         data = await self._async_get(f"/timeline/cards/v2/{offset}")
-        return [TimelineCard(item) for item in _as_list(data, "timeline")]
+        return [TimelineCard.from_api(item) for item in _as_list(data, "timeline")]
 
     async def async_get_logbook(
         self, start: date, end: date
@@ -111,7 +116,9 @@ class OuderportaalClient:
         """Return the conversations with a latest message from start to end."""
         params = {"from": _api_date(start), "to": _api_date(end)}
         data = await self._async_get("/logbook/overview", params)
-        return [LogbookConversation(item) for item in _as_list(data, "logbook")]
+        return [
+            LogbookConversation.from_api(item) for item in _as_list(data, "logbook")
+        ]
 
     async def async_get_logbook_details(self, conversation_hash: str) -> LogbookDetails:
         """Return a conversation with its messages.
@@ -122,24 +129,27 @@ class OuderportaalClient:
         data = await self._async_get(
             f"/logbook/details/{conversation_hash}/summary/true"
         )
-        return LogbookDetails(_as_object(data, "logbook details"))
+        return LogbookDetails.from_api(_as_object(data, "logbook details"))
 
     async def async_get_calendar(self, start: date, end: date) -> list[CalendarDay]:
         """Return the calendar days from start to end."""
         path = f"/calendar/{_api_date(start)}/until/{_api_date(end)}"
         data = _as_object(await self._async_get(path), "calendar")
-        return [CalendarDay(item) for item in _as_list(data.get("days"), "calendar")]
+        return [
+            CalendarDay.from_api(item)
+            for item in _as_list(data.get("days"), "calendar")
+        ]
 
     async def async_get_bookings(self, index: int = 0) -> list[Booking]:
         """Return a page of booking requests; `index` is the page number."""
         data = await self._async_get("/booking/parent/overview", {"index": str(index)})
-        return [Booking(item) for item in _as_list(data, "bookings")]
+        return [Booking.from_api(item) for item in _as_list(data, "bookings")]
 
     async def async_get_newsletters(self, start: date, end: date) -> Newsletters:
         """Return the newsletters and service messages sent from start to end."""
         params = {"from": _api_date(start), "to": _api_date(end)}
         data = await self._async_get("/newsletter", params)
-        return Newsletters(_as_object(data, "newsletters"))
+        return Newsletters.from_api(_as_object(data, "newsletters"))
 
     async def async_get_newsletter(self, newsletter_id: str) -> Newsletter:
         """Return a newsletter with its full HTML in `full_source`.
@@ -148,12 +158,12 @@ class OuderportaalClient:
         as read.
         """
         data = await self._async_get(f"/newsletter/generated/{newsletter_id}")
-        return Newsletter(_as_object(data, "newsletter"))
+        return Newsletter.from_api(_as_object(data, "newsletter"))
 
     async def async_get_albums(self) -> list[Album]:
         """Return the photo albums of the children."""
         data = await self._async_get("/v2/albums/overview")
-        return [Album(item) for item in _as_list(data, "albums")]
+        return [Album.from_api(item) for item in _as_list(data, "albums")]
 
     async def async_get_album(
         self, child_id: str, index: int = 0, nr_of_photos: int = 40
@@ -166,7 +176,7 @@ class OuderportaalClient:
         """
         params = {"index": str(index), "nrOfPhotos": str(nr_of_photos)}
         data = await self._async_get(f"/children/{child_id}/album", params)
-        return AlbumDetails(_as_object(data, "album"))
+        return AlbumDetails.from_api(_as_object(data, "album"))
 
     async def async_download_media(self, url: str) -> bytes:
         """Download a photo or video, like `Photo.full_size_url`.
@@ -198,7 +208,7 @@ class OuderportaalClient:
             f"/planning/{_api_date(start)}/{_api_date(end)}"
         )
         return [
-            AbsenceDay(item)
+            AbsenceDay.from_api(item)
             for item in _as_list(await self._async_get(path), "absence")
         ]
 
@@ -276,7 +286,7 @@ class OuderportaalClient:
             f"/planning/availableslots/{_api_date(start)}/{_api_date(end)}"
         )
         return [
-            ExtraDay(item)
+            ExtraDay.from_api(item)
             for item in _as_list(await self._async_get(path), "extra days")
         ]
 
@@ -296,7 +306,10 @@ class OuderportaalClient:
                 "/booking/parent/calculate/costs",
                 json=[{"childId": child_id, "selectedSlots": selected}],
             )
-            costs.extend(ExtraDayCosts(item, day) for item in _as_list(data, "costs"))
+            costs.extend(
+                ExtraDayCosts(trim(item, ExtraDayCosts.FIELDS), day)
+                for item in _as_list(data, "costs")
+            )
         return costs
 
     async def async_get_extra_day_expiry_options(self, start: date) -> list[datetime]:
@@ -332,7 +345,7 @@ class OuderportaalClient:
         data = await self.auth.request(
             "POST", "/booking/parent/extra/validate", json=body, write=True
         )
-        return BookingResult(_as_object(data, "extra day validation"))
+        return BookingResult.from_api(_as_object(data, "extra day validation"))
 
     async def async_request_extra_days(
         self,
@@ -369,7 +382,7 @@ class OuderportaalClient:
     async def _async_process(self, path: str, body: dict[str, Any]) -> BookingResult:
         """POST a booking request and raise when the portal refuses it."""
         data = await self.auth.request("POST", path, json=body, write=True)
-        result = BookingResult(_as_object(data, "booking"))
+        result = BookingResult.from_api(_as_object(data, "booking"))
         if result.has_validation_messages:
             msg = f"{path} was refused: {result.child_validation_messages}"
             raise PortalApiError(

@@ -130,7 +130,7 @@ class SocialSchoolsClient:
     async def async_get_current_user(self) -> User:
         """Return the signed-in user."""
         data = await self.auth.request("GET", CURRENT_USER_PATH)
-        return User(_as_object(data, "current user"))
+        return User.from_api(_as_object(data, "current user"))
 
     async def async_get_community_posts(
         self,
@@ -154,7 +154,7 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             params={**_page(offset, limit), "filterType": str(filter_type)},
         )
-        return CommunityPosts(_as_object(data, "community posts"))
+        return CommunityPosts.from_api(_as_object(data, "community posts"))
 
     async def async_get_community_post(
         self, role_type_id: int, school_id: int, post_id: int
@@ -168,7 +168,7 @@ class SocialSchoolsClient:
             COMMUNITY_POST_PATH.format(post_id=post_id),
             headers=_role_headers(role_type_id, school_id),
         )
-        return CommunityPost(_as_object(data, "community post"))
+        return CommunityPost.from_api(_as_object(data, "community post"))
 
     async def async_get_communities(
         self, role_type_id: int, school_id: int, *, show_all: bool = False
@@ -180,7 +180,7 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             params={"showAll": _api_bool(show_all)},
         )
-        return Communities(_as_object(data, "communities"))
+        return Communities.from_api(_as_object(data, "communities"))
 
     async def async_get_archived_communities(
         self, role_type_id: int, school_id: int
@@ -191,7 +191,7 @@ class SocialSchoolsClient:
             ARCHIVED_COMMUNITIES_PATH,
             headers=_role_headers(role_type_id, school_id),
         )
-        return Communities(_as_object(data, "archived communities"))
+        return Communities.from_api(_as_object(data, "archived communities"))
 
     async def async_get_community_media(
         self,
@@ -209,7 +209,7 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             params=_page(offset, limit),
         )
-        return MediaAlbums(_as_object(data, "community media"))
+        return MediaAlbums.from_api(_as_object(data, "community media"))
 
     async def async_get_community_documents(
         self,
@@ -227,7 +227,7 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             params=_page(offset, limit),
         )
-        return Documents(_as_object(data, "community documents"))
+        return Documents.from_api(_as_object(data, "community documents"))
 
     async def async_get_notifications(
         self, role_type_id: int, school_id: int, *, offset: int = 0, limit: int = 10
@@ -239,7 +239,7 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             params=_page(offset, limit),
         )
-        return Notifications(_as_object(data, "notifications"))
+        return Notifications.from_api(_as_object(data, "notifications"))
 
     async def async_get_notification_stats(
         self, role_type_id: int, school_id: int
@@ -250,7 +250,7 @@ class SocialSchoolsClient:
             NOTIFICATION_STATS_PATH,
             headers=_role_headers(role_type_id, school_id),
         )
-        return NotificationStats(_as_object(data, "notification stats"))
+        return NotificationStats.from_api(_as_object(data, "notification stats"))
 
     async def async_get_events(
         self, role_type_id: int, school_id: int, start: datetime, end: datetime
@@ -262,14 +262,14 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             params={"from": _api_datetime(start), "until": _api_datetime(end)},
         )
-        return [Event(item) for item in _as_list(data, "events")]
+        return [Event.from_api(item) for item in _as_list(data, "events")]
 
     async def async_get_inboxes(self, role_type_id: int, school_id: int) -> Inboxes:
         """Return the message inboxes of the user."""
         data = await self.auth.request(
             "GET", INBOXES_PATH, headers=_role_headers(role_type_id, school_id)
         )
-        return Inboxes(_as_object(data, "inboxes"))
+        return Inboxes.from_api(_as_object(data, "inboxes"))
 
     async def async_get_topics(
         self,
@@ -287,7 +287,7 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             params=_page(offset, limit),
         )
-        return Topics(_as_object(data, "topics"))
+        return Topics.from_api(_as_object(data, "topics"))
 
     async def async_get_topic_messages(
         self,
@@ -309,7 +309,7 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             params=_page(offset, limit),
         )
-        return Messages(_as_object(data, "messages"))
+        return Messages.from_api(_as_object(data, "messages"))
 
     async def async_get_current_absence_reports(
         self,
@@ -330,7 +330,7 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             params={"includeAll": _api_bool(include_all), **_page(offset, limit)},
         )
-        return AbsenceReports(_as_object(data, "absence reports"))
+        return AbsenceReports.from_api(_as_object(data, "absence reports"))
 
     async def async_get_student_absence_reports(
         self,
@@ -354,7 +354,7 @@ class SocialSchoolsClient:
                 **_page(offset, limit),
             },
         )
-        return AbsenceReports(_as_object(data, "absence reports"))
+        return AbsenceReports.from_api(_as_object(data, "absence reports"))
 
     async def async_get_student_leave_reports(
         self, role_type_id: int, school_id: int, student_id: int
@@ -365,7 +365,7 @@ class SocialSchoolsClient:
             STUDENT_LEAVE_REPORTS_PATH.format(student_id=student_id),
             headers=_role_headers(role_type_id, school_id),
         )
-        return [LeaveReport(item) for item in _as_list(data, "leave reports")]
+        return [LeaveReport.from_api(item) for item in _as_list(data, "leave reports")]
 
     async def async_get_parent_meetings(
         self, role_type_id: int, school_id: int
@@ -376,7 +376,7 @@ class SocialSchoolsClient:
             PARENT_MEETINGS_PATH,
             headers=_role_headers(role_type_id, school_id),
         )
-        return [MeetingSet(item) for item in _as_list(data, "parent meetings")]
+        return [MeetingSet.from_api(item) for item in _as_list(data, "parent meetings")]
 
     async def async_get_absence_report_types(
         self, role_type_id: int, school_id: int
@@ -387,7 +387,9 @@ class SocialSchoolsClient:
             ABSENCE_REPORT_TYPES_PATH,
             headers=_role_headers(role_type_id, school_id),
         )
-        return [AbsenceReportType(item) for item in _as_list(data, "absence types")]
+        return [
+            AbsenceReportType.from_api(item) for item in _as_list(data, "absence types")
+        ]
 
     async def async_report_absence(
         self,
@@ -448,7 +450,7 @@ class SocialSchoolsClient:
             json=body,
             write=True,
         )
-        return AbsenceReport(data) if isinstance(data, dict) else None
+        return AbsenceReport.from_api(data) if isinstance(data, dict) else None
 
     async def async_end_absence(
         self,

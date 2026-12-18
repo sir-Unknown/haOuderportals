@@ -256,14 +256,17 @@ async def test_object_requests(
     call: Call,
     query: dict[str, str],
 ) -> None:
-    """Each call requests its path for the role and wraps the JSON object."""
+    """Each call requests its path for the role and wraps its own fields."""
     add_token(aresponses, json_handler(token_payload()))
-    payload = {"totalCount": 0, "values": []}
+    payload = {"id": 1, "totalCount": 0, "values": [], "other": "dropped"}
     calls = add_api(aresponses, path, json_handler(payload))
 
     result = await call(client)
 
-    assert result.raw_data == payload
+    assert result.raw_data
+    assert result.raw_data == {
+        key: value for key, value in payload.items() if key in type(result).FIELDS
+    }
     assert _check_role(calls) == query
 
 

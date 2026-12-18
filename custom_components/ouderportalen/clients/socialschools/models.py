@@ -1,8 +1,9 @@
 """Data models of the Social Schools API.
 
 Each model wraps the JSON object of the API in `raw_data` and exposes its
-fields as typed properties, with the API's field names in snake case. A field
-that is missing or has an unexpected type reads as `None` (or an empty list).
+fields as typed properties, with the API's field names in snake case. `raw_data`
+keeps only the fields a model reads (see `ApiModel.from_api`). A field that is
+missing or has an unexpected type reads as `None` (or an empty list).
 Moments are aware `datetime`s; the API sends ISO 8601 strings in UTC, which
 stay in `raw_data`. An all-day event or absence starts at midnight UTC of its
 first day; see its `all_day`.
@@ -12,11 +13,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, ClassVar
 
+from ..model import ApiModel, Fields
 from ..times import (
     parse_datetime,
 )
+from .const import TIMESLOT_FIELDS
 from .enums import MediaType
 
 
@@ -68,10 +71,10 @@ def _objects(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
 
 
 @dataclass(frozen=True, slots=True)
-class _Page:
+class _Page(ApiModel):
     """A page of a paginated list (`{totalCount, values}`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"totalCount": None}
 
     @property
     def total_count(self) -> int | None:
@@ -80,10 +83,10 @@ class _Page:
 
 
 @dataclass(frozen=True, slots=True)
-class Person:
+class Person(ApiModel):
     """A user, like a post author, message sender, participant or child."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "roleType": None, "displayName": None}
 
     @property
     def id(self) -> int | None:
@@ -102,10 +105,10 @@ class Person:
 
 
 @dataclass(frozen=True, slots=True)
-class School:
+class School(ApiModel):
     """A school, as part of a role."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "name": None}
 
     @property
     def id(self) -> int | None:
@@ -119,10 +122,15 @@ class School:
 
 
 @dataclass(frozen=True, slots=True)
-class Role:
+class Role(ApiModel):
     """A role of the user at a school, like parent or teacher."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "type": None,
+        "school": School,
+        "connections": Person,
+    }
 
     @property
     def id(self) -> int | None:
@@ -147,10 +155,16 @@ class Role:
 
 
 @dataclass(frozen=True, slots=True)
-class User:
+class User(ApiModel):
     """The signed-in user account (`useraccounts/current`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "userProfileId": None,
+        "username": None,
+        "displayName": None,
+        "email": None,
+        "roles": Role,
+    }
 
     @property
     def user_profile_id(self) -> int | None:
@@ -179,14 +193,20 @@ class User:
 
 
 @dataclass(frozen=True, slots=True)
-class Media:
+class Media(ApiModel):
     """A file attached to a post or message.
 
     The URLs are signed and expire; fetch the post or message again for fresh
     ones, and download them with `SocialSchoolsClient.async_download_media`.
     """
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "type": None,
+        "fileName": None,
+        "fullPath": None,
+        "thumb_sm": None,
+        "thumb_md": None,
+    }
 
     @property
     def type(self) -> int | None:
@@ -230,10 +250,17 @@ class Media:
 
 
 @dataclass(frozen=True, slots=True)
-class Community:
+class Community(ApiModel):
     """A community (group) a post or event was shared in."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "name": None,
+        "type": None,
+        "created": None,
+        "archived": None,
+        "color": {"hex": None},
+    }
 
     @property
     def id(self) -> int | None:
@@ -271,6 +298,8 @@ class Community:
 class Communities(_Page):
     """The communities (groups) of the user (`communities`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Page.FIELDS, "values": Community}
+
     @property
     def values(self) -> list[Community]:
         """Return the communities."""
@@ -278,10 +307,21 @@ class Communities(_Page):
 
 
 @dataclass(frozen=True, slots=True)
-class CommunityPost:
+class CommunityPost(ApiModel):
     """A post in a community."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "title": None,
+        "created": None,
+        "modified": None,
+        "body": None,
+        "urgent": None,
+        "likesCount": None,
+        "communities": Community,
+        "author": Person,
+        "media": Media,
+    }
 
     @property
     def id(self) -> int | None:
@@ -339,6 +379,8 @@ class CommunityPost:
 class CommunityPosts(_Page):
     """A page of community posts (`communityposts`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Page.FIELDS, "values": CommunityPost}
+
     @property
     def values(self) -> list[CommunityPost]:
         """Return the posts on this page, newest first."""
@@ -346,10 +388,15 @@ class CommunityPosts(_Page):
 
 
 @dataclass(frozen=True, slots=True)
-class PostSummary:
+class PostSummary(ApiModel):
     """The post a media album or document belongs to."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "title": None,
+        "created": None,
+        "modified": None,
+    }
 
     @property
     def id(self) -> int | None:
@@ -373,10 +420,17 @@ class PostSummary:
 
 
 @dataclass(frozen=True, slots=True)
-class MediaAlbum:
+class MediaAlbum(ApiModel):
     """The images and videos of one post in a community."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "post": PostSummary,
+        "imageCount": None,
+        "videoCount": None,
+        "fileCount": None,
+        "thumbnailSm": None,
+        "thumbnailMd": None,
+    }
 
     @property
     def post(self) -> PostSummary | None:
@@ -414,6 +468,8 @@ class MediaAlbum:
 class MediaAlbums(_Page):
     """A page of media albums of a community (`communities/{id}/media`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Page.FIELDS, "values": MediaAlbum}
+
     @property
     def values(self) -> list[MediaAlbum]:
         """Return the albums on this page."""
@@ -421,10 +477,10 @@ class MediaAlbums(_Page):
 
 
 @dataclass(frozen=True, slots=True)
-class Document:
+class Document(ApiModel):
     """A document shared in a community, with the post it was shared in."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"post": PostSummary, "document": Media}
 
     @property
     def post(self) -> PostSummary | None:
@@ -443,6 +499,8 @@ class Document:
 class Documents(_Page):
     """A page of documents of a community (`communities/{id}/documents`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Page.FIELDS, "values": Document}
+
     @property
     def values(self) -> list[Document]:
         """Return the documents on this page."""
@@ -450,10 +508,17 @@ class Documents(_Page):
 
 
 @dataclass(frozen=True, slots=True)
-class Notification:
+class Notification(ApiModel):
     """A notification of the user (`notifications`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "title": None,
+        "body": None,
+        "icon": None,
+        "created": None,
+        "route": None,
+    }
 
     @property
     def id(self) -> int | None:
@@ -495,6 +560,8 @@ class Notification:
 class Notifications(_Page):
     """A page of notifications (`notifications`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Page.FIELDS, "values": Notification}
+
     @property
     def values(self) -> list[Notification]:
         """Return the notifications on this page, newest first."""
@@ -502,10 +569,10 @@ class Notifications(_Page):
 
 
 @dataclass(frozen=True, slots=True)
-class InboxStats:
+class InboxStats(ApiModel):
     """The number of unseen topics in an inbox."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "unseen": None}
 
     @property
     def id(self) -> int | None:
@@ -519,10 +586,17 @@ class InboxStats:
 
 
 @dataclass(frozen=True, slots=True)
-class NotificationStats:
+class NotificationStats(ApiModel):
     """Counters of unseen items (`notifications/stats`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "unseenCount": None,
+        "lastSeen": None,
+        "newPostCount": None,
+        "topicsUnseen": None,
+        "flaggedCount": None,
+        "inboxes": InboxStats,
+    }
 
     @property
     def unseen_count(self) -> int | None:
@@ -556,10 +630,21 @@ class NotificationStats:
 
 
 @dataclass(frozen=True, slots=True)
-class Event:
+class Event(ApiModel):
     """An event in the calendar (`events`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "type": None,
+        "title": None,
+        "description": None,
+        "start": None,
+        "end": None,
+        "allDay": None,
+        "location": None,
+        "rsvp": None,
+        "communities": Community,
+    }
 
     @property
     def id(self) -> int | None:
@@ -613,10 +698,16 @@ class Event:
 
 
 @dataclass(frozen=True, slots=True)
-class Inbox:
+class Inbox(ApiModel):
     """A message inbox of the user (`inboxes`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "type": None,
+        "displayName": None,
+        "unseenCount": None,
+        "archived": None,
+    }
 
     @property
     def id(self) -> int | None:
@@ -648,6 +739,8 @@ class Inbox:
 class Inboxes(_Page):
     """The inboxes of the user (`inboxes`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Page.FIELDS, "values": Inbox}
+
     @property
     def values(self) -> list[Inbox]:
         """Return the inboxes."""
@@ -655,10 +748,17 @@ class Inboxes(_Page):
 
 
 @dataclass(frozen=True, slots=True)
-class Message:
+class Message(ApiModel):
     """A message in a topic."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "preview": None,
+        "body": None,
+        "created": None,
+        "createdBy": Person,
+        "media": Media,
+    }
 
     @property
     def id(self) -> str | None:
@@ -696,6 +796,8 @@ class Message:
 class Messages(_Page):
     """A page of the messages in a topic (`inboxes/{id}/topics/{id}/messages`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Page.FIELDS, "values": Message}
+
     @property
     def values(self) -> list[Message]:
         """Return the messages on this page, newest first."""
@@ -703,10 +805,21 @@ class Messages(_Page):
 
 
 @dataclass(frozen=True, slots=True)
-class Topic:
+class Topic(ApiModel):
     """A conversation in an inbox."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "parentTopicId": None,
+        "title": None,
+        "type": None,
+        "topicType": None,
+        "created": None,
+        "createdBy": Person,
+        "unseenCount": None,
+        "latestMessage": Message,
+        "participants": Person,
+    }
 
     @property
     def id(self) -> str | None:
@@ -765,6 +878,8 @@ class Topic:
 class Topics(_Page):
     """A page of topics in an inbox (`inboxes/{id}/topics`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Page.FIELDS, "values": Topic}
+
     @property
     def values(self) -> list[Topic]:
         """Return the topics on this page, latest activity first."""
@@ -772,10 +887,10 @@ class Topics(_Page):
 
 
 @dataclass(frozen=True, slots=True)
-class AbsenceReportType:
+class AbsenceReportType(ApiModel):
     """The kind of an absence report, like sick."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "description": None, "requireEndDate": None}
 
     @property
     def id(self) -> int | None:
@@ -794,10 +909,20 @@ class AbsenceReportType:
 
 
 @dataclass(frozen=True, slots=True)
-class AbsenceReport:
+class AbsenceReport(ApiModel):
     """A report of a student's absence, like a sick note."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "type": AbsenceReportType,
+        "start": None,
+        "end": None,
+        "allDay": None,
+        "created": None,
+        "student": Person,
+        "parent": Person,
+        "studentIds": None,
+    }
 
     @property
     def id(self) -> int | None:
@@ -852,6 +977,8 @@ class AbsenceReport:
 class AbsenceReports(_Page):
     """A page of absence reports (`absencereport`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Page.FIELDS, "values": AbsenceReport}
+
     @property
     def values(self) -> list[AbsenceReport]:
         """Return the reports on this page."""
@@ -859,10 +986,22 @@ class AbsenceReports(_Page):
 
 
 @dataclass(frozen=True, slots=True)
-class LeaveReport:
+class LeaveReport(ApiModel):
     """A request for leave of absence for a student (`leavereports`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "reportType": None,
+        "created": None,
+        "start": None,
+        "end": None,
+        "explanation": None,
+        "status": None,
+        "statusDate": None,
+        "statusExplanation": None,
+        "statusBy": Person,
+        "studentIds": None,
+    }
 
     @property
     def id(self) -> int | None:
@@ -922,10 +1061,20 @@ class LeaveReport:
 
 
 @dataclass(frozen=True, slots=True)
-class Timeslot:
+class Timeslot(ApiModel):
     """A time slot in a block of parent-teacher meetings."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "start": None,
+        "end": None,
+        "status": None,
+        "available": None,
+        "hasReservation": None,
+        "locked": None,
+        "meetingId": None,
+        **dict.fromkeys(TIMESLOT_FIELDS),
+    }
 
     @property
     def id(self) -> int | None:
@@ -972,10 +1121,10 @@ class Timeslot:
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingBlock:
+class MeetingBlock(ApiModel):
     """A block of consecutive time slots."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "timeslots": Timeslot}
 
     @property
     def id(self) -> int | None:
@@ -989,10 +1138,15 @@ class MeetingBlock:
 
 
 @dataclass(frozen=True, slots=True)
-class Meeting:
+class Meeting(ApiModel):
     """A meeting about a child, planned or still to plan."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "studentId": None,
+        "parentIds": None,
+        "meetingLocationType": None,
+    }
 
     @property
     def id(self) -> int | None:
@@ -1016,10 +1170,20 @@ class Meeting:
 
 
 @dataclass(frozen=True, slots=True)
-class MeetingSet:
+class MeetingSet(ApiModel):
     """A round of parent-teacher meetings (`meetings/sets/parents`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "meetingLocationType": None,
+        "id": None,
+        "title": None,
+        "description": None,
+        "registerStart": None,
+        "registerEnd": None,
+        "duration": None,
+        "blocks": MeetingBlock,
+        "meetings": Meeting,
+    }
 
     @property
     def meeting_location_type(self) -> int | None:

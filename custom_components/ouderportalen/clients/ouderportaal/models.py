@@ -1,8 +1,9 @@
 """Data models of the ouderportaal API.
 
 Each model wraps the JSON object of the API in `raw_data` and exposes its
-fields as typed properties, with the API's field names in snake case. A field
-that is missing or has an unexpected type reads as `None` (or an empty list).
+fields as typed properties, with the API's field names in snake case. `raw_data`
+keeps only the fields a model reads (see `ApiModel.from_api`). A field that is
+missing or has an unexpected type reads as `None` (or an empty list).
 Moments are aware `datetime`s and days `date`s; the portal sends epoch
 milliseconds, which stay in `raw_data`.
 """
@@ -11,8 +12,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any
+from typing import Any, ClassVar
 
+from ..model import ApiModel, Fields
 from ..times import date_from_millis, from_millis, parse_date
 
 
@@ -55,12 +57,9 @@ def _local_day(data: dict[str, Any]) -> date | None:
     return parse_date(data.get("localDateString")) or date_from_millis(data.get("date"))
 
 
-@dataclass(frozen=True, slots=True)
-class _Model:
-    raw_data: dict[str, Any]
+class _Named(ApiModel):
+    FIELDS: ClassVar[Fields] = {"id": None, "name": None}
 
-
-class _Named(_Model):
     @property
     def id(self) -> str | None:
         """Return the ID."""
@@ -72,8 +71,15 @@ class _Named(_Model):
         return _str(self.raw_data, "name")
 
 
-class OtherParent(_Model):
+class OtherParent(ApiModel):
     """Another parent of the children of the account."""
+
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "fullName": None,
+        "hasActiveAccount": None,
+        "childIds": None,
+    }
 
     @property
     def id(self) -> str | None:
@@ -96,8 +102,19 @@ class OtherParent(_Model):
         return _strs(self.raw_data, "childIds")
 
 
-class Parent(_Model):
+class Parent(ApiModel):
     """The signed-in parent."""
+
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "fullname": None,
+        "firstName": None,
+        "username": None,
+        "emailAddress": None,
+        "language": None,
+        "timeZoneId": None,
+        "otherParents": OtherParent,
+    }
 
     @property
     def id(self) -> str | None:
@@ -143,6 +160,13 @@ class Parent(_Model):
 class Group(_Named):
     """A child group at a location."""
 
+    FIELDS: ClassVar[Fields] = {
+        **_Named.FIELDS,
+        "phoneNumber": None,
+        "childGroupType": None,
+        "location": {"id": None, "name": None},
+    }
+
     @property
     def phone_number(self) -> str | None:
         """Return the phone number."""
@@ -159,8 +183,21 @@ class Group(_Named):
         return Location(_object(self.raw_data, "location"))
 
 
-class Child(_Model):
+class Child(ApiModel):
     """A child of the signed-in parent."""
+
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "fullname": None,
+        "firstName": None,
+        "lastName": None,
+        "birthDate": None,
+        "schoolId": None,
+        "canReadJournal": None,
+        "groups": Group,
+        "activeGroups": Group,
+        "avatars": {"thumbUrl": None},
+    }
 
     @property
     def id(self) -> str | None:
@@ -213,8 +250,15 @@ class Child(_Model):
         return [Group(item) for item in _objects(self.raw_data, "activeGroups")]
 
 
-class Address(_Model):
+class Address(ApiModel):
     """A postal address."""
+
+    FIELDS: ClassVar[Fields] = {
+        "street": None,
+        "housenumber": None,
+        "postalCode": None,
+        "city": None,
+    }
 
     @property
     def street(self) -> str | None:
@@ -240,6 +284,13 @@ class Address(_Model):
 class Location(_Named):
     """A childcare location."""
 
+    FIELDS: ClassVar[Fields] = {
+        **_Named.FIELDS,
+        "tel": None,
+        "address": Address,
+        "childGroups": Group,
+    }
+
     @property
     def tel(self) -> str | None:
         """Return the phone number."""
@@ -256,8 +307,14 @@ class Location(_Named):
         return [Group(item) for item in _objects(self.raw_data, "childGroups")]
 
 
-class Notifications(_Model):
+class Notifications(ApiModel):
     """Counts of unread items."""
+
+    FIELDS: ClassVar[Fields] = {
+        "nrOfNewMessages": None,
+        "nrOfNewNewsItems": None,
+        "nrOfNewNewsletters": None,
+    }
 
     @property
     def nr_of_new_messages(self) -> int | None:
@@ -275,8 +332,18 @@ class Notifications(_Model):
         return _int(self.raw_data, "nrOfNewNewsletters")
 
 
-class Newsletter(_Model):
+class Newsletter(ApiModel):
     """A newsletter or service message of the organization."""
+
+    FIELDS: ClassVar[Fields] = {
+        "generatedHtmlNewsLetterId": None,
+        "sendDate": None,
+        "mailSubject": None,
+        "contentSnippet": None,
+        "newsLetterType": None,
+        "unread": None,
+        "fullSource": None,
+    }
 
     @property
     def id(self) -> str | None:
@@ -317,8 +384,10 @@ class Newsletter(_Model):
         return _str(self.raw_data, "fullSource")
 
 
-class Newsletters(_Model):
+class Newsletters(ApiModel):
     """The newsletters sent in a period."""
+
+    FIELDS: ClassVar[Fields] = {"moreItems": None, "newsletterItems": Newsletter}
 
     @property
     def more_items(self) -> bool | None:
@@ -331,8 +400,10 @@ class Newsletters(_Model):
         return [Newsletter(item) for item in _objects(self.raw_data, "newsletterItems")]
 
 
-class ChildSummary(_Model):
+class ChildSummary(ApiModel):
     """A child as referenced by timeline cards, messages and albums."""
+
+    FIELDS: ClassVar[Fields] = {"id": None, "firstName": None, "lastName": None}
 
     @property
     def id(self) -> str | None:
@@ -350,8 +421,18 @@ class ChildSummary(_Model):
         return _str(self.raw_data, "lastName")
 
 
-class Photo(_Model):
+class Photo(ApiModel):
     """A photo or video."""
+
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "description": None,
+        "date": None,
+        "mediaType": None,
+        "thumbUrl": None,
+        "mediumUrl": None,
+        "fullSizeUrl": None,
+    }
 
     @property
     def id(self) -> str | None:
@@ -394,8 +475,17 @@ class Photo(_Model):
         return _str(self.raw_data, "fullSizeUrl")
 
 
-class Journal(_Model):
+class Journal(ApiModel):
     """A journal entry of a timeline card."""
+
+    FIELDS: ClassVar[Fields] = {
+        "journalId": None,
+        "date": None,
+        "childId": None,
+        "writtenByName": None,
+        "content": None,
+        "isNew": None,
+    }
 
     @property
     def journal_id(self) -> str | None:
@@ -428,8 +518,16 @@ class Journal(_Model):
         return _bool(self.raw_data, "isNew")
 
 
-class TimelineCard(_Model):
+class TimelineCard(ApiModel):
     """A timeline card: photos or a journal entry of a day."""
+
+    FIELDS: ClassVar[Fields] = {
+        "type": None,
+        "date": None,
+        "children": ChildSummary,
+        "photos": Photo,
+        "journal": Journal,
+    }
 
     @property
     def type(self) -> str | None:
@@ -458,8 +556,21 @@ class TimelineCard(_Model):
         return Journal(journal) if journal else None
 
 
-class LogbookConversation(_Model):
+class LogbookConversation(ApiModel):
     """A conversation of the mailbox."""
+
+    FIELDS: ClassVar[Fields] = {
+        "logMessageMessageId": None,
+        "subject": None,
+        "message": None,
+        "type": None,
+        "date": None,
+        "lastWritten": None,
+        "childFirstName": None,
+        "unread": None,
+        "logMessageIds": None,
+        "children": ChildSummary,
+    }
 
     @property
     def hash(self) -> str | None:
@@ -512,8 +623,27 @@ class LogbookConversation(_Model):
         return [ChildSummary(item) for item in _objects(self.raw_data, "children")]
 
 
-class LogbookMessage(_Model):
+class LogbookMessage(ApiModel):
     """A message of a conversation."""
+
+    FIELDS: ClassVar[Fields] = {
+        "logMessageId": None,
+        "subject": None,
+        "message": None,
+        "writtenBy": None,
+        "type": None,
+        "status": None,
+        "date": None,
+        "childId": None,
+        "attachmentContentItems": {
+            "resourceItemId": None,
+            "fileName": None,
+            "size": None,
+            "contentType": None,
+            "awsUrl": None,
+        },
+        "photos": Photo,
+    }
 
     @property
     def log_message_id(self) -> str | None:
@@ -569,8 +699,16 @@ class LogbookMessage(_Model):
         return [Photo(item) for item in _objects(self.raw_data, "photos")]
 
 
-class LogbookAttachment(_Model):
+class LogbookAttachment(ApiModel):
     """A file attached to a message of a conversation."""
+
+    FIELDS: ClassVar[Fields] = {
+        "resourceItemId": None,
+        "fileName": None,
+        "size": None,
+        "contentType": None,
+        "awsUrl": None,
+    }
 
     @property
     def resource_item_id(self) -> str | None:
@@ -602,8 +740,13 @@ class LogbookAttachment(_Model):
         return _str(self.raw_data, "awsUrl")
 
 
-class LogbookDetails(_Model):
+class LogbookDetails(ApiModel):
     """A conversation with its messages."""
+
+    FIELDS: ClassVar[Fields] = {
+        "summary": LogbookConversation,
+        "messages": LogbookMessage,
+    }
 
     @property
     def summary(self) -> LogbookConversation:
@@ -616,8 +759,18 @@ class LogbookDetails(_Model):
         return [LogbookMessage(item) for item in _objects(self.raw_data, "messages")]
 
 
-class PlanningPart(_Model):
+class PlanningPart(ApiModel):
     """A planned part of a day of a child."""
+
+    FIELDS: ClassVar[Fields] = {
+        "startTime": None,
+        "endTime": None,
+        "attend": None,
+        "bookingType": None,
+        "bookingStatus": None,
+        "absentType": None,
+        "extraInfo": None,
+    }
 
     @property
     def start_time(self) -> datetime | None:
@@ -655,8 +808,13 @@ class PlanningPart(_Model):
         return _str(self.raw_data, "extraInfo")
 
 
-class CalendarChild(_Model):
+class CalendarChild(ApiModel):
     """The planning of a child on a calendar day."""
+
+    FIELDS: ClassVar[Fields] = {
+        "child": ChildSummary,
+        "combinedPlanningParts": {"planningParts": PlanningPart},
+    }
 
     @property
     def child(self) -> ChildSummary:
@@ -673,8 +831,16 @@ class CalendarChild(_Model):
         ]
 
 
-class CalendarDay(_Model):
+class CalendarDay(ApiModel):
     """A day of the calendar."""
+
+    FIELDS: ClassVar[Fields] = {
+        "date": None,
+        "dayOfMonth": None,
+        "dayType": None,
+        "title": None,
+        "children": CalendarChild,
+    }
 
     @property
     def date(self) -> date | None:
@@ -702,8 +868,21 @@ class CalendarDay(_Model):
         return [CalendarChild(item) for item in _objects(self.raw_data, "children")]
 
 
-class Booking(_Model):
+class Booking(ApiModel):
     """A booking request, such as an extra day, a swap or an absence."""
+
+    FIELDS: ClassVar[Fields] = {
+        "bookingId": None,
+        "requestType": None,
+        "bookingType": None,
+        "status": None,
+        "absentType": None,
+        "requestDateTime": None,
+        "startDate": None,
+        "endDate": None,
+        "description": None,
+        "child": ChildSummary,
+    }
 
     @property
     def booking_id(self) -> str | None:
@@ -759,6 +938,13 @@ class Booking(_Model):
 class Album(_Named):
     """A photo album of a child."""
 
+    FIELDS: ClassVar[Fields] = {
+        **_Named.FIELDS,
+        "type": None,
+        "child": ChildSummary,
+        "coverPhoto": Photo,
+    }
+
     @property
     def type(self) -> str | None:
         """Return the type."""
@@ -779,6 +965,8 @@ class Album(_Named):
 class AlbumDetails(Album):
     """A photo album of a child with a page of its photos and videos."""
 
+    FIELDS: ClassVar[Fields] = {**Album.FIELDS, "photos": Photo}
+
     @property
     def photos(self) -> list[Photo]:
         """Return the photos and videos of the page."""
@@ -786,11 +974,24 @@ class AlbumDetails(Album):
 
 
 @dataclass(frozen=True, slots=True)
-class AbsenceSlot(_Model):
+class AbsenceSlot(ApiModel):
     """A planned part of a day that a child can be reported absent for.
 
     `child_id` is the child it belongs to; the portal nests it above the slot.
     """
+
+    FIELDS: ClassVar[Fields] = {
+        "plannedDate": None,
+        "startTime": None,
+        "endTime": None,
+        "externalId": None,
+        "attendanceCode": None,
+        "attendanceSubCode": None,
+        "metadata": None,
+        "toConfirmDay": None,
+        "childGroup": {"childGroupId": None, "name": None, "location": {"name": None}},
+        "bookingDetail": {"booking": {"status": None}},
+    }
 
     child_id: str | None
 
@@ -863,8 +1064,17 @@ class AbsenceSlot(_Model):
         return not to_confirm or expired
 
 
-class AbsenceDay(_Model):
+class AbsenceDay(ApiModel):
     """A day with the planning of the children, to report absence for."""
+
+    FIELDS: ClassVar[Fields] = {
+        "localDateString": None,
+        "date": None,
+        "childPlanning": {
+            "childGroupPlanning": {"childPlanning": AbsenceSlot},
+            "child": {"childId": None},
+        },
+    }
 
     @property
     def date(self) -> date | None:
@@ -883,13 +1093,22 @@ class AbsenceDay(_Model):
 
 
 @dataclass(frozen=True, slots=True)
-class ExtraDaySlot(_Model):
+class ExtraDaySlot(ApiModel):
     """A slot of a day that an extra day can be requested for.
 
     `child_id` and `day_millis` are of the child and the day the portal nests
     it under, the day as the portal sends it for requests; `day_type` is of
     the group it is offered for.
     """
+
+    FIELDS: ClassVar[Fields] = {
+        "startTime": None,
+        "endTime": None,
+        "label": None,
+        "description": None,
+        "metadata": None,
+        "childGroup": {"childGroupId": None, "name": None, "location": {"name": None}},
+    }
 
     child_id: str | None
     day_millis: int | None
@@ -942,8 +1161,20 @@ class ExtraDaySlot(_Model):
         return _str(_object(group, "location"), "name")
 
 
-class ExtraDay(_Model):
+class ExtraDay(ApiModel):
     """A day with the slots an extra day can be requested for."""
+
+    FIELDS: ClassVar[Fields] = {
+        "localDateString": None,
+        "date": None,
+        "childPlanningAndAvailableSlots": {
+            "child": {"childId": None},
+            "childGroupPlanningAndAvailableSlots": {
+                "dayType": None,
+                "availableSlotsInfo": {"bookableSlots": ExtraDaySlot},
+            },
+        },
+    }
 
     @property
     def date(self) -> date | None:
@@ -967,8 +1198,16 @@ class ExtraDay(_Model):
         ]
 
 
-class DayTypeCost(_Model):
+class DayTypeCost(ApiModel):
     """The cost of the slots of a day of one type."""
+
+    FIELDS: ClassVar[Fields] = {
+        "dayType": None,
+        "cost": None,
+        "creditUnit": None,
+        "canPayWithCredit": None,
+        "canPayRemainingOnInvoice": None,
+    }
 
     @property
     def day_type(self) -> str | None:
@@ -1000,11 +1239,16 @@ class DayTypeCost(_Model):
 
 
 @dataclass(frozen=True, slots=True)
-class ExtraDayCosts(_Model):
+class ExtraDayCosts(ApiModel):
     """What the slots a child selects for a day cost.
 
     `day_millis` is the day, as the portal sends it.
     """
+
+    FIELDS: ClassVar[Fields] = {
+        "costsPerDayType": DayTypeCost,
+        "child": {"childId": None},
+    }
 
     day_millis: int | None
 
@@ -1026,8 +1270,15 @@ class ExtraDayCosts(_Model):
         ]
 
 
-class BookingResult(_Model):
+class BookingResult(ApiModel):
     """The outcome of an absence report or an extra day request."""
+
+    FIELDS: ClassVar[Fields] = {
+        "hasValidationMessages": None,
+        "childValidationMessages": None,
+        "partiallyProcessed": None,
+        "directlyApproved": None,
+    }
 
     @property
     def has_validation_messages(self) -> bool:

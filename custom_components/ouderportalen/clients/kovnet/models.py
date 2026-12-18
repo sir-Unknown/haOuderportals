@@ -15,34 +15,12 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any, ClassVar, Self
 
+from ..model import ApiModel, Fields, trim
 from ..times import (
     parse_date,
     parse_datetime,
     parse_time,
 )
-
-# The fields to keep of a JSON object: `None` keeps a value as is, a model or
-# a nested spec trims an object (or each object of a list).
-type Fields = dict[str, type[_Base] | Fields | None]
-
-
-def _trim(data: dict[str, Any], fields: Fields) -> dict[str, Any]:
-    """Return `data` with only the given fields, trimmed recursively."""
-    result: dict[str, Any] = {}
-    for key, spec in fields.items():
-        if key not in data:
-            continue
-        value = data[key]
-        if spec is not None:
-            nested = spec if isinstance(spec, dict) else spec.FIELDS
-            if isinstance(value, dict):
-                value = _trim(value, nested)
-            elif isinstance(value, list):
-                value = [
-                    _trim(item, nested) for item in value if isinstance(item, dict)
-                ]
-        result[key] = value
-    return result
 
 
 def _str(data: dict[str, Any], key: str) -> str | None:
@@ -85,21 +63,7 @@ def _objects(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
 
 
 @dataclass(frozen=True, slots=True)
-class _Base:
-    """A JSON object of the API."""
-
-    FIELDS: ClassVar[Fields] = {}
-
-    raw_data: dict[str, Any]
-
-    @classmethod
-    def from_api(cls, data: dict[str, Any]) -> Self:
-        """Return the model of an API object, keeping only its own fields."""
-        return cls(_trim(data, cls.FIELDS))
-
-
-@dataclass(frozen=True, slots=True)
-class _Model(_Base):
+class _Model(ApiModel):
     """A JSON object with an ID."""
 
     @property
@@ -150,7 +114,7 @@ class Location(_Model):
 
 
 @dataclass(frozen=True, slots=True)
-class Account(_Base):
+class Account(ApiModel):
     """An account of the e-mail address, at one organization."""
 
     FIELDS: ClassVar[Fields] = {
@@ -254,7 +218,7 @@ def _with_contract_ids(data: dict[str, Any]) -> dict[str, Any]:
 
 
 @dataclass(frozen=True, slots=True)
-class Profile(_Base):
+class Profile(ApiModel):
     """The children of the user and their locations."""
 
     FIELDS: ClassVar[Fields] = {"children": Child, "locations": Location}
@@ -262,7 +226,7 @@ class Profile(_Base):
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Self:
         """Return the profile; each child gets the IDs of its contracts."""
-        return cls(_trim(_with_contract_ids(data), cls.FIELDS))
+        return cls(trim(_with_contract_ids(data), cls.FIELDS))
 
     @property
     def children(self) -> list[Child]:
@@ -288,7 +252,7 @@ def _clock(hours: int | None, minutes: int | None) -> time | None:
 
 
 @dataclass(frozen=True, slots=True)
-class Occupation(_Base):
+class Occupation(ApiModel):
     """A planned block of care on a day."""
 
     FIELDS: ClassVar[Fields] = {
@@ -368,7 +332,7 @@ class Occupation(_Base):
 
 
 @dataclass(frozen=True, slots=True)
-class Workday(_Base):
+class Workday(ApiModel):
     """A day with planned care."""
 
     FIELDS: ClassVar[Fields] = {"date": None, "occupations": Occupation}
@@ -385,7 +349,7 @@ class Workday(_Base):
 
 
 @dataclass(frozen=True, slots=True)
-class ClosingDate(_Base):
+class ClosingDate(ApiModel):
     """A day (or part of it) a group is closed."""
 
     FIELDS: ClassVar[Fields] = {"date": None, "start_time": None, "end_time": None}
@@ -407,7 +371,7 @@ class ClosingDate(_Base):
 
 
 @dataclass(frozen=True, slots=True)
-class Closing(_Base):
+class Closing(ApiModel):
     """The closing days of a group, like holidays and study days."""
 
     FIELDS: ClassVar[Fields] = {"group_id": None, "dates": ClosingDate}
@@ -424,7 +388,7 @@ class Closing(_Base):
 
 
 @dataclass(frozen=True, slots=True)
-class Period(_Base):
+class Period(ApiModel):
     """A period from a start date to an end date."""
 
     FIELDS: ClassVar[Fields] = {"start_date": None, "end_date": None}
@@ -441,7 +405,7 @@ class Period(_Base):
 
 
 @dataclass(frozen=True, slots=True)
-class Schedule(_Base):
+class Schedule(ApiModel):
     """The schedule of a contract for one month."""
 
     FIELDS: ClassVar[Fields] = {
@@ -579,7 +543,7 @@ class ChatMessage(_Model):
 
 
 @dataclass(frozen=True, slots=True)
-class Chat(_Base):
+class Chat(ApiModel):
     """The chat with the group of a child."""
 
     FIELDS: ClassVar[Fields] = {

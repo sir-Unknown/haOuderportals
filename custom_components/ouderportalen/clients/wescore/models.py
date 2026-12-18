@@ -1,8 +1,9 @@
 """Data models of the WeScore API.
 
 Each model wraps the JSON object of the API in `raw_data` and exposes its
-fields as typed properties, with the API's field names in snake case. A field
-that is missing or has an unexpected type reads as `None` (or an empty list).
+fields as typed properties, with the API's field names in snake case. `raw_data`
+keeps only the fields a model reads (see `ApiModel.from_api`). A field that is
+missing or has an unexpected type reads as `None` (or an empty list).
 IDs are strings, as GraphQL sends them. Times are aware `datetime`s and days
 `date`s; WeScore sends local times, like `2026-12-19 09:00:00`.
 """
@@ -11,8 +12,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, ClassVar
 
+from ..model import ApiModel, Fields
 from ..times import TIME_ZONE, parse_date, parse_datetime
 from .enums import PlannedLessonState
 
@@ -97,10 +99,12 @@ def _path(data: dict[str, Any], *keys: str) -> dict[str, Any] | None:
 
 
 @dataclass(frozen=True, slots=True)
-class _Paginator:
+class _Paginator(ApiModel):
     """A page of a paginated list (`{data, paginatorInfo}`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "paginatorInfo": {"currentPage": None, "lastPage": None, "total": None}
+    }
 
     @property
     def current_page(self) -> int | None:
@@ -122,10 +126,10 @@ class _Paginator:
 
 
 @dataclass(frozen=True, slots=True)
-class Reference:
+class Reference(ApiModel):
     """A named item, like a course, lesson type or location."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "name": None}
 
     @property
     def id(self) -> str | None:
@@ -144,10 +148,16 @@ def _reference(data: dict[str, Any], key: str) -> Reference | None:
 
 
 @dataclass(frozen=True, slots=True)
-class User:
+class User(ApiModel):
     """The signed-in user (`me`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "name": None,
+        "email": None,
+        "language": None,
+        "permissions": None,
+    }
 
     @property
     def id(self) -> str | None:
@@ -185,10 +195,16 @@ class User:
 
 
 @dataclass(frozen=True, slots=True)
-class PupilCourse:
+class PupilCourse(ApiModel):
     """A course (swimming level, like a diploma) of a child."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "state": None,
+        "progress": None,
+        "completed_at": None,
+        "course": Reference,
+    }
 
     @property
     def id(self) -> str | None:
@@ -217,10 +233,18 @@ class PupilCourse:
 
 
 @dataclass(frozen=True, slots=True)
-class PlanningStatus:
+class PlanningStatus(ApiModel):
     """The lesson statistics of a child in the current course."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "course_id": None,
+        "progress": None,
+        "nr_lessons_attended": None,
+        "nr_lessons_cancelled": None,
+        "nr_lessons_rescheduled": None,
+        "nr_lessons_no_show": None,
+    }
 
     @property
     def id(self) -> str | None:
@@ -259,10 +283,10 @@ class PlanningStatus:
 
 
 @dataclass(frozen=True, slots=True)
-class Subscription:
+class Subscription(ApiModel):
     """A kind of subscription of the swim school."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "name": None, "allows_rescheduling": None}
 
     @property
     def id(self) -> str | None:
@@ -281,10 +305,16 @@ class Subscription:
 
 
 @dataclass(frozen=True, slots=True)
-class PupilSubscription:
+class PupilSubscription(ApiModel):
     """A subscription of a child, with its reschedule credit."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "valid_from": None,
+        "valid_till": None,
+        "reschedule_credit": None,
+        "subscription": Subscription,
+    }
 
     @property
     def id(self) -> str | None:
@@ -333,10 +363,10 @@ def _offers_rescheduling(pupil_subscription: PupilSubscription) -> bool:
 
 
 @dataclass(frozen=True, slots=True)
-class LessonCreditType:
+class LessonCreditType(ApiModel):
     """A kind of lesson credits, like a swim card."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "credits_name": None, "description": None}
 
     @property
     def id(self) -> str | None:
@@ -355,10 +385,10 @@ class LessonCreditType:
 
 
 @dataclass(frozen=True, slots=True)
-class ExpiringCredits:
+class ExpiringCredits(ApiModel):
     """A number of lesson credits that expire on a date."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"date": None, "nr_expiring": None}
 
     @property
     def date(self) -> date | None:
@@ -372,10 +402,15 @@ class ExpiringCredits:
 
 
 @dataclass(frozen=True, slots=True)
-class LessonCredits:
+class LessonCredits(ApiModel):
     """The lesson credits of a child of one kind, like a swim card."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "lessonCreditType": LessonCreditType,
+        "available_credits": None,
+        "firstExpireDate": None,
+        "expiring_per_date": ExpiringCredits,
+    }
 
     @property
     def lesson_credit_type(self) -> LessonCreditType | None:
@@ -420,10 +455,26 @@ type RescheduleProvider = PupilSubscription | LessonCredits
 
 
 @dataclass(frozen=True, slots=True)
-class Pupil:
+class Pupil(ApiModel):
     """A child of the user (`mePupils`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "uuid": None,
+        "first_name": None,
+        "last_name": None,
+        "full_name": None,
+        "status": None,
+        "pupilCourses": PupilCourse,
+        "planningStatus": PlanningStatus,
+        "validSubscriptions": PupilSubscription,
+        "lessonCreditsInfo": {
+            "lessonCreditsForType": {
+                **LessonCredits.FIELDS,
+                "lessonCreditType": {**LessonCreditType.FIELDS, "deleted_at": None},
+            }
+        },
+    }
 
     @property
     def id(self) -> str | None:
@@ -518,10 +569,10 @@ class Pupil:
 
 
 @dataclass(frozen=True, slots=True)
-class PupilReference:
+class PupilReference(ApiModel):
     """A child, as part of a lesson, payment or guardian."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "uuid": None, "first_name": None}
 
     @property
     def id(self) -> str | None:
@@ -540,10 +591,10 @@ class PupilReference:
 
 
 @dataclass(frozen=True, slots=True)
-class Section:
+class Section(ApiModel):
     """The place of a lesson: a section of a (sub)location."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "name": None, "location": Reference}
 
     @property
     def id(self) -> str | None:
@@ -562,10 +613,16 @@ class Section:
 
 
 @dataclass(frozen=True, slots=True)
-class LessonRegistration:
+class LessonRegistration(ApiModel):
     """The registration of a child for a planned lesson."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "state": None,
+        "is_rescheduled": None,
+        "pupil": PupilReference,
+        "cancellation": {"date": None, "reason": None},
+    }
 
     @property
     def id(self) -> str | None:
@@ -610,10 +667,10 @@ class LessonRegistration:
 
 
 @dataclass(frozen=True, slots=True)
-class StaffMember:
+class StaffMember(ApiModel):
     """An instructor of a lesson."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "public_display_name": None}
 
     @property
     def id(self) -> str | None:
@@ -627,10 +684,20 @@ class StaffMember:
 
 
 @dataclass(frozen=True, slots=True)
-class PlannedLesson:
+class PlannedLesson(ApiModel):
     """A planned swimming lesson with registered children."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "state": None,
+        "starts_at": None,
+        "ends_at": None,
+        "cancellation_reason": None,
+        "lesson_type": {**Reference.FIELDS, "block_parent_cancellation": None},
+        "section": Section,
+        "registered_pupils": LessonRegistration,
+        "staffMembers": {"staffMember": StaffMember},
+    }
 
     @property
     def id(self) -> str | None:
@@ -743,6 +810,8 @@ class PlannedLesson:
 class PlannedLessons(_Paginator):
     """A page of planned lessons (`plannedLessons`)."""
 
+    FIELDS: ClassVar[Fields] = {**_Paginator.FIELDS, "data": PlannedLesson}
+
     @property
     def data(self) -> list[PlannedLesson]:
         """Return the lessons."""
@@ -750,10 +819,25 @@ class PlannedLessons(_Paginator):
 
 
 @dataclass(frozen=True, slots=True)
-class LessonSlot:
+class LessonSlot(ApiModel):
     """A lesson a child can be rescheduled to (`availableLessonSlots`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "starts_at": None,
+        "ends_at": None,
+        "availablePlaces": None,
+        "lessonTemplate": {
+            "id": None,
+            "section": Section,
+            "staffMembers": {"staffMember": StaffMember},
+        },
+        "plannedLesson": {
+            "id": None,
+            "staffMembers": {"staffMember": StaffMember},
+        },
+        "tagsForParents": {"tagDefinition": {"name": None}},
+    }
 
     @property
     def id(self) -> str | None:
@@ -822,13 +906,20 @@ class LessonSlot:
 
 
 @dataclass(frozen=True, slots=True)
-class ParentAppConfig:
+class ParentAppConfig(ApiModel):
     """The rules of the swim school for the parent app (`parentAppConfig`).
 
     A missing rule reads as the default of the web app.
     """
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "block_parent_app": None,
+        "allowed_minutes_before_cancel": None,
+        "cancel_days_ahead": None,
+        "allowed_minutes_before_reassign": None,
+        "use_cancellation_reasons": None,
+        "cancellation_reasons": {"reason": None},
+    }
 
     @property
     def block_parent_app(self) -> bool | None:
@@ -873,10 +964,16 @@ class ParentAppConfig:
 
 
 @dataclass(frozen=True, slots=True)
-class LessonReassignInfo:
+class LessonReassignInfo(ApiModel):
     """Whether a child can be signed up again (`canReassignPlannedLesson`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "starts_at": None,
+        "ends_at": None,
+        "can_reassign": None,
+        "provider_selector": None,
+    }
 
     @property
     def id(self) -> str | None:
@@ -905,10 +1002,10 @@ class LessonReassignInfo:
 
 
 @dataclass(frozen=True, slots=True)
-class Competency:
+class Competency(ApiModel):
     """A skill of a course that the instructors score."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {"id": None, "uuid": None, "name": None}
 
     @property
     def id(self) -> str | None:
@@ -927,10 +1024,14 @@ class Competency:
 
 
 @dataclass(frozen=True, slots=True)
-class CompetencyScore:
+class CompetencyScore(ApiModel):
     """The latest score of a child for a competency."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "competency_uuid": None,
+        "score": None,
+        "previous": None,
+    }
 
     @property
     def competency_uuid(self) -> str | None:
@@ -949,10 +1050,16 @@ class CompetencyScore:
 
 
 @dataclass(frozen=True, slots=True)
-class PupilCourseScores:
+class PupilCourseScores(ApiModel):
     """The scores of a child in a course (`pupilCourseScores`)."""
 
-    raw_data: dict[str, Any]
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "pupil_id": None,
+        "competencies": Competency,
+        "current": CompetencyScore,
+        "stats": {"progress": None, "lesson_dates": None},
+    }
 
     @property
     def id(self) -> str | None:

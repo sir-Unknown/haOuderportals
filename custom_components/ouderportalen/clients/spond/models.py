@@ -17,13 +17,8 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, ClassVar, Self
 
-from ..times import (
-    parse_datetime,
-)
-
-# The fields to keep of a JSON object: `None` keeps a value as is, a nested
-# spec trims an object (or each object of a list).
-type Fields = dict[str, Fields | None]
+from ..model import ApiModel, Fields, trim
+from ..times import parse_datetime
 
 
 class ResponseStatus(StrEnum):
@@ -38,22 +33,6 @@ class ResponseStatus(StrEnum):
 
 # The lists of member IDs of a response, per status.
 _RESPONSE_LISTS = {status: f"{status.value}Ids" for status in ResponseStatus}
-
-
-def _trim(data: dict[str, Any], fields: Fields) -> dict[str, Any]:
-    """Return `data` with only the given fields, trimmed recursively."""
-    result: dict[str, Any] = {}
-    for key, spec in fields.items():
-        if key not in data:
-            continue
-        value = data[key]
-        if spec is not None:
-            if isinstance(value, dict):
-                value = _trim(value, spec)
-            elif isinstance(value, list):
-                value = [_trim(item, spec) for item in value if isinstance(item, dict)]
-        result[key] = value
-    return result
 
 
 def _str(data: dict[str, Any], key: str) -> str | None:
@@ -114,10 +93,8 @@ def status_of(responses: dict[str, Any], member_id: str) -> ResponseStatus | Non
 
 
 @dataclass(frozen=True, slots=True)
-class SpondTask:
+class SpondTask(ApiModel):
     """A task of an event, like driving or bringing fruit."""
-
-    raw_data: dict[str, Any]
 
     FIELDS: ClassVar[Fields] = {
         "id": None,
@@ -174,10 +151,8 @@ class SpondTask:
 
 
 @dataclass(frozen=True, slots=True)
-class Spond:
+class Spond(ApiModel):
     """An event ("spond"): a training, match or other activity."""
-
-    raw_data: dict[str, Any]
 
     FIELDS: ClassVar[Fields] = {
         "id": None,
@@ -196,13 +171,13 @@ class Spond:
         "seriesId": None,
         "behalfOfIds": None,
         "recipients": {"group": {"id": None, "name": None}},
-        "tasks": {"assignedTasks": SpondTask.FIELDS},
+        "tasks": {"assignedTasks": SpondTask},
     }
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Self:
         """Return the event, with the responses of the user's members only."""
-        trimmed = _trim(data, cls.FIELDS)
+        trimmed = trim(data, cls.FIELDS)
         own = set(_strs(data, "behalfOfIds"))
         trimmed["responses"] = _own_responses(data.get("responses"), own)
         for task in _objects(_object(trimmed, "tasks"), "assignedTasks"):
@@ -356,10 +331,8 @@ class Spond:
 
 
 @dataclass(frozen=True, slots=True)
-class SpondUpdate:
+class SpondUpdate(ApiModel):
     """A notification about an event, like a cancellation or a change."""
-
-    raw_data: dict[str, Any]
 
     FIELDS: ClassVar[Fields] = {
         "id": None,
@@ -370,11 +343,6 @@ class SpondUpdate:
         "timestamp": None,
         "read": None,
     }
-
-    @classmethod
-    def from_api(cls, data: dict[str, Any]) -> Self:
-        """Return the notification, keeping only its own fields."""
-        return cls(_trim(data, cls.FIELDS))
 
     @property
     def id(self) -> str | None:

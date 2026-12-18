@@ -62,7 +62,7 @@ class WeScoreClient:
     async def async_get_me(self) -> User:
         """Return the signed-in user."""
         data = await self.auth.request(ME)
-        return User(_field(data, "me"))
+        return User.from_api(_field(data, "me"))
 
     async def async_get_pupils(self) -> list[Pupil]:
         """Return the children of the user.
@@ -73,7 +73,7 @@ class WeScoreClient:
         pupils = data.get("pupils")
         if not isinstance(pupils, list):
             return []
-        return [Pupil(item) for item in pupils if isinstance(item, dict)]
+        return [Pupil.from_api(item) for item in pupils if isinstance(item, dict)]
 
     async def async_get_planned_lessons(
         self,
@@ -102,7 +102,7 @@ class WeScoreClient:
         if confirmed is not None:
             variables["confirmed"] = confirmed
         data = await self.auth.request(PLANNED_LESSONS, variables)
-        return PlannedLessons(_field(data, "plannedLessons"))
+        return PlannedLessons.from_api(_field(data, "plannedLessons"))
 
     async def async_get_next_lesson(
         self, *, weeks: int | None = None
@@ -126,7 +126,7 @@ class WeScoreClient:
         data = await self.auth.request(
             PUPIL_COURSE_SCORES, {"pupil_id": pupil_id, "course_id": course_id}
         )
-        return PupilCourseScores(_field(data, "scores"))
+        return PupilCourseScores.from_api(_field(data, "scores"))
 
     async def async_get_available_lesson_slots(
         self,
@@ -152,7 +152,7 @@ class WeScoreClient:
         slots = data.get("availableLessonSlots")
         if not isinstance(slots, list):
             return []
-        return [LessonSlot(item) for item in slots if isinstance(item, dict)]
+        return [LessonSlot.from_api(item) for item in slots if isinstance(item, dict)]
 
     async def async_get_parent_app_config(self) -> ParentAppConfig:
         """Return the rules of the swim school for signing off for lessons.
@@ -163,7 +163,7 @@ class WeScoreClient:
         data = await self.auth.request(PARENT_APP_CONFIG)
         config = data.get("parentAppConfig")
         values = config.get("values") if isinstance(config, dict) else None
-        return ParentAppConfig(values if isinstance(values, dict) else {})
+        return ParentAppConfig.from_api(values if isinstance(values, dict) else {})
 
     async def async_report_absence(
         self, lesson_id: str, pupil_uuid: str, reason: str
@@ -195,7 +195,7 @@ class WeScoreClient:
             PLANNED_LESSON_CANCEL,
             {"input": {"id": lesson_id, "pupil_uuid": pupil_uuid, "reason": reason}},
         )
-        return PlannedLesson(_field(data, "plannedLessonCancel"))
+        return PlannedLesson.from_api(_field(data, "plannedLessonCancel"))
 
     async def async_get_reassign_info(
         self, lesson_id: str, pupil_uuid: str
@@ -209,7 +209,7 @@ class WeScoreClient:
         data = await self.auth.request(
             CAN_REASSIGN_PLANNED_LESSON, {"id": lesson_id, "pupil_uuid": pupil_uuid}
         )
-        return LessonReassignInfo(_field(data, "canReassignPlannedLesson"))
+        return LessonReassignInfo.from_api(_field(data, "canReassignPlannedLesson"))
 
     async def async_reassign_lesson(
         self, lesson_id: str, pupil_uuid: str, provider_selector: str
@@ -245,7 +245,7 @@ class WeScoreClient:
                 }
             },
         )
-        return PlannedLesson(_field(data, "plannedLessonReassign"))
+        return PlannedLesson.from_api(_field(data, "plannedLessonReassign"))
 
     async def async_reschedule_lesson(
         self, pupil_uuid: str, provider_selector: str, slot: LessonSlot
@@ -288,4 +288,4 @@ class WeScoreClient:
         data = await self.auth.request(
             PLANNED_LESSON_RESCHEDULE, {"input": lesson_input}
         )
-        return PlannedLesson(_field(data, "plannedLessonReschedule"))
+        return PlannedLesson.from_api(_field(data, "plannedLessonReschedule"))

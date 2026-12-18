@@ -10,6 +10,7 @@ not depend on Home Assistant. They share one shape:
   explicitly; KOVnet takes `code=` for the code it e-mails.
 - `XClient(auth)` makes the calls, named `async_get_*` for reads and
   `async_<verb>` for writes. A write is never retried after a network error.
-- The models wrap the JSON of a portal in `raw_data`.
+- The models wrap the JSON of a portal in `raw_data`, trimmed to the fields
+  they read (`model.ApiModel.from_api`).
 - Every client raises the errors of `errors`.
 """
