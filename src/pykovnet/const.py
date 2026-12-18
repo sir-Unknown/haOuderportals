@@ -10,6 +10,7 @@ PROFILE_PATH = "user/profile/"
 SCHEDULE_PATH = "contracts/{contract_id}/schedule"
 MESSAGES_PATH = "messages/"
 CHATS_PATH = "chats/"
+CHAT_MESSAGES_PATH = "chats/messages"
 NEWSLETTERS_PATH = "newsletters/"
 
 # Codes in `{"success": false, "code": ...}` answers.

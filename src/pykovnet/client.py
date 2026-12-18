@@ -6,6 +6,7 @@ from typing import Any
 
 from .auth import KOVnetAuth
 from .const import (
+    CHAT_MESSAGES_PATH,
     CHATS_PATH,
     MESSAGES_PATH,
     NEWSLETTERS_PATH,
@@ -13,7 +14,7 @@ from .const import (
     SCHEDULE_PATH,
 )
 from .exceptions import KOVnetConnectionError
-from .models import Chat, Message, Newsletter, Profile, Schedule
+from .models import Chat, ChatMessage, Message, Newsletter, Profile, Schedule
 
 
 def _as_object(data: Any, what: str) -> dict[str, Any]:
@@ -64,6 +65,24 @@ class KOVnetClient:
         """Return the chats with the groups of the children."""
         data = await self._auth.request(CHATS_PATH)
         return [Chat.from_api(item) for item in _as_list(data, "chats")]
+
+    async def async_get_chat_messages(
+        self, group_id: int, contract_id: int
+    ) -> list[ChatMessage]:
+        """Return the messages of the chat with a group about a child.
+
+        Take `group_id` and `contract_id` from a `Chat`. Checked against a
+        live account: KOVnet requires both, and answered a chat without
+        messages (`Chat.total_messages` 0) with an empty list. The shape of a
+        message is inferred from `Chat.last_message`, and whether the answer
+        covers only today, like the chat counters seem to, is not known yet.
+        Opening a chat may mark its messages as read.
+        """
+        data = await self._auth.request(
+            CHAT_MESSAGES_PATH,
+            params={"group_id": str(group_id), "contract_id": str(contract_id)},
+        )
+        return [ChatMessage.from_api(item) for item in _as_list(data, "chat messages")]
 
     async def async_get_newsletters(self) -> list[Newsletter]:
         """Return the newsletters of the locations."""

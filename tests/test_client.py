@@ -268,6 +268,18 @@ async def test_messages(aresponses: ResponsesMockServer, client: KOVnetClient) -
     assert "extra_data" not in message.raw_data
 
 
+CHAT_MESSAGE: dict[str, Any] = {
+    "id": 7,
+    "group_id": 61,
+    "user_id": 12,
+    "contract_id": 81,
+    "to_parent": True,
+    "readed": False,
+    "text": "Goed gegeten",
+    "sender_name": "Juf",
+    "date": "2026-12-16T12:00:00.000+01:00",
+    "photo": {"url": None, "size": 3},
+}
 CHAT = {
     "group_id": 61,
     "group_name": "Dolfijnen",
@@ -277,18 +289,7 @@ CHAT = {
     "can_chat_today": False,
     "location_id": 31,
     "location": LOCATION,
-    "last_message": {
-        "id": 7,
-        "group_id": 61,
-        "user_id": 12,
-        "contract_id": 81,
-        "to_parent": True,
-        "readed": False,
-        "text": "Goed gegeten",
-        "sender_name": "Juf",
-        "date": "2026-12-16T12:00:00.000+01:00",
-        "photo": {"url": None, "size": 3},
-    },
+    "last_message": CHAT_MESSAGE,
     "counters": {"total_messages": 20, "new_messages": 1},
 }
 
@@ -319,6 +320,31 @@ async def test_chats(aresponses: ResponsesMockServer, client: KOVnetClient) -> N
     assert message.date == "2026-12-16T12:00:00.000+01:00"
     assert message.raw_data["photo"] == {"url": None}
     assert "user_id" not in message.raw_data
+
+
+async def test_chat_messages(
+    aresponses: ResponsesMockServer, client: KOVnetClient
+) -> None:
+    calls = add_api(
+        aresponses,
+        "chats/messages",
+        json_handler(ok([CHAT_MESSAGE, "junk"])),
+    )
+
+    [message] = await client.async_get_chat_messages(61, 81)
+
+    assert calls[0]["query"] == {"group_id": "61", "contract_id": "81"}
+    assert (message.id, message.text, message.read) == (7, "Goed gegeten", False)
+    assert "user_id" not in message.raw_data
+
+
+async def test_chat_messages_unexpected(
+    aresponses: ResponsesMockServer, client: KOVnetClient
+) -> None:
+    add_api(aresponses, "chats/messages", json_handler(ok({})))
+
+    with pytest.raises(KOVnetConnectionError):
+        await client.async_get_chat_messages(61, 81)
 
 
 async def test_newsletters(

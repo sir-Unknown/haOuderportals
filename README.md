@@ -97,9 +97,13 @@ requested block waits for approval.
 | `async_get_schedule(contract_id, year, month)` | `contracts/{id}/schedule` | `Schedule`: `workdays` with `occupations`, `closings`, `closed_weeks` |
 | `async_get_messages()` | `messages/` | `list[Message]`, the message list of the app |
 | `async_get_chats()` | `chats/` | `list[Chat]`, with the `last_message` and unread count per group |
+| `async_get_chat_messages(group_id, contract_id)` | `chats/messages?group_id=&contract_id=` | `list[ChatMessage]` of a chat; may mark them as read |
 | `async_get_newsletters()` | `newsletters/` | `list[Newsletter]` |
 
-The fields were checked against the answers of a live account. The meaning of
+The fields were checked against the answers of a live account, except those of
+`async_get_chat_messages`: the checked chat had no messages, so the message
+shape is taken from `Chat.last_message`, and whether the list covers only
+today is not known yet. The meaning of
 the `Message.type` values is not documented by KOVnet.
 
 The API also has a `children/` endpoint with the full child record (citizen
