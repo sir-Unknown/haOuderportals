@@ -4,7 +4,15 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  # pytest-homeassistant pins Home Assistant: when it moves to a new release,
+  # raise the minimum in hacs.json with it.
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
