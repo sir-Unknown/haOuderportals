@@ -2,8 +2,8 @@
 
 Async Python client for the unofficial parent API of Konnect / KidsKonnect
 childcare portals (`https://<tenant>.ouderportaal.nl`). Reads the parent's data
-and makes the requests of the parent web app: report a child absent, request
-extra days and sign up for parent meetings. Sending messages is left out on
+and makes the requests of the parent web app: report a child absent and request
+extra days. Sending messages and parent meetings are left out on
 purpose.
 
 ## Usage
@@ -76,8 +76,8 @@ All paths are under `/restservices-parent`.
 `async_download_media(attachment.url)`. Like photo links, the links are signed
 and expire.
 
-A part of the portal the organisation did not enable for the account, like
-parent meetings, answers 403: that raises `OuderportaalApiError`, not
+A part of the portal the organisation did not enable for the account answers
+403: that raises `OuderportaalApiError`, not
 `OuderportaalAuthError`, because signing in again does not help.
 
 Opening a conversation with `async_get_logbook_details`, or a newsletter with
@@ -124,11 +124,6 @@ then means "unknown, check first". A request the portal refuses raises
 | `async_get_extra_day_expiry_options(start)` | `GET /booking/parent/extra/expiryoptions/{start}` | Hold dates in epoch milliseconds, for an atomic request |
 | `async_validate_extra_days(slots, ...)` | `POST /booking/parent/extra/validate` | Checks a request without making it; returns the problems in `BookingResult` |
 | `async_request_extra_days(slots, *, remarks, atomic, on_hold_until)` | `POST /booking/parent/extra/process` | Billed on the invoice; no credit. `BookingResult.directly_approved` tells whether it is approved right away |
-| `async_get_parent_meetings()` | `GET /parentmeetings/cards` | `list[ParentMeeting]` |
-| `async_get_parent_meeting(id)` | `GET /parentmeetings/{id}` | `ParentMeeting` with its appointments |
-| `async_get_parent_meeting_slots(id)` | `GET /parentmeetings/{id}/relevantslots` | `list[MeetingTimeSlot]`: free ones have `schedule_slots` to book |
-| `async_book_parent_meeting(schedule_slot_id, child_id)` | `PUT /parentmeetingscheduleslots/{id}/appointment` | Raises `OuderportaalApiError` for a slot that was taken |
-| `async_cancel_parent_meeting(schedule_slot_id, child_id)` | `DELETE /parentmeetingscheduleslots/{id}/appointment?childId=` | `schedule_slot_id` is `MeetingAppointment.schedule_slot_id` |
 
 ```python
 days = await client.async_get_absence_planning(
@@ -160,8 +155,6 @@ to request extra days for. Not verified yet:
   marks it as read.
 - Extra day costs, expiry options and validation: the account had no bookable
   slots to try them with.
-- The parent meeting calls and models: they come from the web app's adapters,
-  and the checked account is not allowed to use them (403).
 - Every write action (see above).
 
 ## License

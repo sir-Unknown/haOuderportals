@@ -35,11 +35,10 @@ class OuderportaalApiError(OuderportaalError):
     """The portal refused a request of a signed-in account.
 
     For example, a part of the portal the organisation did not enable for the
-    account (HTTP 403, like parent meetings), an absence for a day that is too
-    close, or an appointment that was taken. Neither retrying nor signing in
-    again helps. `message_codes`
-    holds the codes of the portal's messages, like `booking.error.too_late`,
-    and `validation` the raw validation messages per child and day.
+    account (HTTP 403), or an absence for a day that is too close. Neither
+    retrying nor signing in again helps. `message_codes` holds the codes of
+    the portal's messages, like `booking.error.too_late`, and `validation` the
+    raw validation messages per child and day.
     """
 
     def __init__(

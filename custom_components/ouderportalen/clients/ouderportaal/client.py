@@ -25,12 +25,10 @@ from .models import (
     Location,
     LogbookConversation,
     LogbookDetails,
-    MeetingTimeSlot,
     Newsletter,
     Newsletters,
     Notifications,
     Parent,
-    ParentMeeting,
     TimelineCard,
 )
 
@@ -44,13 +42,6 @@ def _api_instant(millis: int) -> str:
     """Return epoch milliseconds as the app's JSON does for a date."""
     moment = datetime.fromtimestamp(millis / 1000, UTC)
     return f"{moment:%Y-%m-%dT%H:%M:%S}.{moment.microsecond // 1000:03d}Z"
-
-
-def _required(value: str, name: str) -> None:
-    """Raise if a required text argument is blank."""
-    if not value.strip():
-        msg = f"{name} must not be empty"
-        raise ValueError(msg)
 
 
 def _as_object(data: Any, what: str) -> dict[str, Any]:
@@ -386,74 +377,6 @@ class OuderportaalClient:
             msg = f"{path} was refused: {result.child_validation_messages}"
             raise OuderportaalApiError(msg, validation=result.child_validation_messages)
         return result
-
-    async def async_get_parent_meetings(self) -> list[ParentMeeting]:
-        """Return the parent meetings of the children.
-
-        Taken from the web app (`GET /parentmeetings/cards`); not in the
-        captures, so not yet verified against a live account.
-        """
-        data = await self._async_get("/parentmeetings/cards")
-        return [ParentMeeting(item) for item in _as_list(data, "parent meetings")]
-
-    async def async_get_parent_meeting(self, meeting_id: str) -> ParentMeeting:
-        """Return a parent meeting with its appointments.
-
-        `meeting_id` is `ParentMeeting.id`. Not yet verified against a live
-        account.
-        """
-        data = await self._async_get(f"/parentmeetings/{meeting_id}")
-        return ParentMeeting(_as_object(data, "parent meeting"))
-
-    async def async_get_parent_meeting_slots(
-        self, meeting_id: str
-    ) -> list[MeetingTimeSlot]:
-        """Return the time slots of a parent meeting, free and planned.
-
-        Pass `MeetingScheduleSlot.id` of a free one to
-        `async_book_parent_meeting()`. Not yet verified against a live
-        account.
-        """
-        data = await self._async_get(f"/parentmeetings/{meeting_id}/relevantslots")
-        return [MeetingTimeSlot(item) for item in _as_list(data, "meeting slots")]
-
-    async def async_book_parent_meeting(
-        self, schedule_slot_id: str, child_id: str
-    ) -> None:
-        """Book an appointment of a parent meeting for a child.
-
-        `schedule_slot_id` is `MeetingScheduleSlot.id`; `child_id` its child.
-        Taken from the web app: `PUT /parentmeetingscheduleslots/{id}/
-        appointment` with `{id: child id}`. Not yet verified against a live
-        account. Raises `OuderportaalApiError` when the portal refuses it, like
-        for a slot that was taken: `message_codes` tells why.
-        """
-        _required(schedule_slot_id, "schedule_slot_id")
-        _required(child_id, "child_id")
-        await self.auth.request(
-            "PUT",
-            f"/parentmeetingscheduleslots/{schedule_slot_id}/appointment",
-            json={"id": child_id},
-            write=True,
-        )
-
-    async def async_cancel_parent_meeting(
-        self, schedule_slot_id: str, child_id: str
-    ) -> None:
-        """Cancel the appointment of a child in a parent meeting.
-
-        `schedule_slot_id` is `MeetingAppointment.schedule_slot_id`. Taken
-        from the web app: `DELETE /parentmeetingscheduleslots/{id}/
-        appointment?childId=`. Not yet verified against a live account.
-        """
-        _required(schedule_slot_id, "schedule_slot_id")
-        _required(child_id, "child_id")
-        await self.auth.request(
-            "DELETE",
-            f"/parentmeetingscheduleslots/{schedule_slot_id}/appointment",
-            params={"childId": child_id},
-            write=True,
-        )
 
 
 def _extra_slot(slot: ExtraDaySlot) -> dict[str, Any]:

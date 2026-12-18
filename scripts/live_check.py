@@ -429,13 +429,6 @@ async def check_ouderportaal_writes(client: Any, today: date) -> None:
                     f"validation messages: {result.has_validation_messages}, "
                     f"{len(result.child_validation_messages)}"
                 )
-    meetings = await check("parent meetings", client.async_get_parent_meetings())
-    if not isinstance(meetings, Failed) and meetings and meetings[0].id:
-        await check("parent meeting", client.async_get_parent_meeting(meetings[0].id))
-        await check(
-            "parent meeting slots",
-            client.async_get_parent_meeting_slots(meetings[0].id),
-        )
 
 
 # ------------------------------------------------------------------------ main

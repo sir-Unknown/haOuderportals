@@ -12,7 +12,7 @@ holds its clients.
 | `custom_components/ouderportalen/` | The integration, for HACS or a manual install |
 | `custom_components/ouderportalen/clients/wescore/` | WeScore parent app (GraphQL): lessons, progress, sign-off, rescheduling |
 | `custom_components/ouderportalen/clients/kovnet/` | KOVnet Ouderapp API: schedule, messages, chats, newsletters |
-| `custom_components/ouderportalen/clients/ouderportaal/` | Konnect ouderportaal: calendar, timeline, logbook, photos, newsletters, absence, extra days, parent meetings |
+| `custom_components/ouderportalen/clients/ouderportaal/` | Konnect ouderportaal: calendar, timeline, logbook, photos, newsletters, absence, extra days |
 | `custom_components/ouderportalen/clients/socialschools/` | Social Schools: posts, events, messages, absence reports, parent-teacher meetings |
 | `docs/clients/` | The documentation of each client |
 | `tests/clients/` | The tests of each client, with synthetic data |

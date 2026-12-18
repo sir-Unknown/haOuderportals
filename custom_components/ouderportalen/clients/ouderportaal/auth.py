@@ -73,13 +73,7 @@ def unwrap(data: Any, path: str, *, write: bool = False) -> Any:
     if isinstance(data, dict) and {"result", "payload"} <= data.keys():
         if data.get("result") is False:
             codes = _message_codes(data)
-            payload = data["payload"]
             if write:
-                # Appointments explain a refusal in the payload.
-                if isinstance(payload, dict) and isinstance(
-                    code := payload.get("messageCode"), str
-                ):
-                    codes.append(code)
                 msg = f"{path} was refused: {codes}"
                 raise OuderportaalApiError(msg, message_codes=codes)
             msg = f"{path} returned an error: {codes}"
@@ -230,7 +224,7 @@ class OuderportaalAuth:
             raise OuderportaalAuthError(msg)
         if status == 403:
             # A part of the portal the organisation did not enable for the
-            # account, like parent meetings; signing in again does not help.
+            # account; signing in again does not help.
             msg = f"{path} is not available to this account ({status})"
             raise OuderportaalApiError(msg)
         if status != 200:
