@@ -75,7 +75,9 @@ class SpondProvider(Provider):
     async def _async_update(self, now: datetime) -> Snapshot:
         """Read the activities around now, the notifications and the posts."""
         sponds = await self._client.async_get_sponds(
-            min_end=now - AGENDA_PAST, max_start=now + AGENDA_AHEAD
+            min_end=now - AGENDA_PAST,
+            max_start=now + AGENDA_AHEAD,
+            include_scheduled=True,
         )
         updates = await self._client.async_get_updates()
         if self._groups is None:

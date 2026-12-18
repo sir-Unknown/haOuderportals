@@ -35,7 +35,8 @@ has:
 
 - an **Agenda** calendar: lessons, care days, closing days, school events,
   activities, absences and booked meetings, from a week back to two months
-  ahead; cancelled items start with "Afgelast:";
+  ahead, including scheduled recurring training sessions returned by Spond;
+  cancelled items start with "Afgelast:";
 - a **Latest message** sensor: when the newest message was sent, with its
   kind, title, sender, children, the first 1000 characters of its text and its
   attachments as attributes, for dashboards;

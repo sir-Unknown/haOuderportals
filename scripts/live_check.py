@@ -494,8 +494,10 @@ async def check_spond(session: ClientSession) -> None:
         print(f"token valid for {hours:.1f} hours")
     client = SpondClient(auth)
     sponds = await check(
-        "events (next 30 days)",
-        client.async_get_sponds(max_start=datetime.now() + timedelta(days=30)),
+        "events (next 30 days, including scheduled)",
+        client.async_get_sponds(
+            max_start=datetime.now() + timedelta(days=30), include_scheduled=True
+        ),
     )
     if not isinstance(sponds, Failed):
         summarize_sponds(sponds)

@@ -29,6 +29,7 @@ from custom_components.ouderportals.clients.errors import (
     PortalAuthError,
     PortalConnectionError,
 )
+from custom_components.ouderportals.clients.spond import SpondAuth
 from custom_components.ouderportals.const import DOMAIN
 from custom_components.ouderportals.providers.model import Message, MessageKind
 
@@ -171,6 +172,50 @@ async def test_calendar(
     start = datetime.fromisoformat(moment["start"])
     end = datetime.fromisoformat(moment["end"])
     assert end - start == timedelta(minutes=1)
+
+
+async def test_calendar_includes_spond_scheduled_training(
+    hass: HomeAssistant, entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A recurring training from the scheduled feed appears in the calendar."""
+    now = dt_util.now()
+    start = now + timedelta(days=1)
+    training = {
+        "id": "training-1",
+        "type": "RECURRING",
+        "heading": "Teamtraining",
+        "startTimestamp": start.isoformat(),
+        "endTimestamp": (start + timedelta(hours=1)).isoformat(),
+        "behalfOfIds": ["member-1"],
+    }
+
+    async def request(
+        _auth: SpondAuth,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+    ) -> list[dict[str, Any]]:
+        assert method == "GET"
+        if path == "sponds":
+            return [training] if params and params.get("scheduled") == "true" else []
+        assert path in {"activities/summary", "groups", "posts"}
+        return []
+
+    monkeypatch.setattr(SpondAuth, "request", request)
+    await _setup(hass, entry)
+
+    result: Any = await hass.services.async_call(
+        "calendar",
+        "get_events",
+        {"entity_id": CALENDAR, "start_date_time": now, "duration": {"days": 2}},
+        blocking=True,
+        return_response=True,
+    )
+
+    [event] = result[CALENDAR]["events"]
+    assert event["summary"] == "Teamtraining"
+    assert datetime.fromisoformat(event["start"]) == start
 
 
 @pytest.mark.parametrize(
