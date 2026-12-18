@@ -1,10 +1,17 @@
 {
   "domain": "ouderportals",
   "name": "Ouderportals",
+  "categories": [
+    "productivity_information",
+    "messaging_notifications"
+  ],
   "codeowners": [
     "@sir-Unknown"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "dependencies": [
     "http"
   ],

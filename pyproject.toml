@@ -16,6 +16,7 @@ dev = [
     # Pins Home Assistant and its test dependencies; raise it with Home Assistant.
     "pytest-homeassistant==2026.12.2",
     "mypy>=1.15",
+    "pre-commit>=4.0",
     "pytest-cov>=6.0",
     "ruff>=0.11",
     "types-beautifulsoup4",

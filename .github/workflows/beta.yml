@@ -1,0 +1,26 @@
+name: Beta
+
+# The tests against the newest Home Assistant, a beta when one is out, to show
+# breaking changes before the release. CI tests the pinned minimum version.
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv sync --group dev
+      # pytest-homeassistant pins Home Assistant: take its newest release.
+      - run: uv pip install --prerelease allow --upgrade pytest-homeassistant
+      - run: uv run --no-sync python -c "from homeassistant.const import __version__; print(f'Home Assistant {__version__}')"
+      # hacs.json names the pinned version, not this one.
+      - run: uv run --no-sync pytest --deselect tests/test_hacs.py::test_minimum_is_tested_version

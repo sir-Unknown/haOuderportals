@@ -10,9 +10,14 @@ own automations.
 
 Requires Home Assistant 2026.12.2 or later; the tests run against that version.
 
-Add this repository as a custom repository of type *Integration* in HACS and
-install **Ouderportals**, or copy `custom_components/ouderportals/` into the
-`custom_components` folder of your configuration. Restart Home Assistant.
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=sir-Unknown&repository=haOuderportals&category=integration)
+
+Open the link above, or add this repository as a custom repository of type
+*Integration* under **Settings → Marketplace**, and install **Ouderportals**.
+Or copy `custom_components/ouderportals/` into the `custom_components` folder
+of your configuration and restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
@@ -139,14 +144,15 @@ When a portal refuses the session, Home Assistant asks to sign in again;
 ## Removal
 
 Remove an account under **Settings → Devices & services → Ouderportals** (⋮ →
-*Delete*); its cached files are removed with it. Remove the integration in
-HACS, or delete `custom_components/ouderportals/`, and restart Home Assistant.
+*Delete*); its cached files are removed with it. Remove the integration in the
+Marketplace, or delete `custom_components/ouderportals/`, and restart Home
+Assistant.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `custom_components/ouderportals/` | The integration, for HACS or a manual install |
+| `custom_components/ouderportals/` | The integration, for the Marketplace or a manual install |
 | `custom_components/ouderportals/brand/` | The icon Home Assistant shows for the integration |
 | `custom_components/ouderportals/providers/` | One shape of children, agenda, messages and actions for all portals |
 | `custom_components/ouderportals/clients/wescore/` | WeScore parent app (GraphQL): lessons, progress, sign-off, rescheduling |
@@ -183,6 +189,7 @@ the data without names, texts or ids. It also saves the output to
 
 ```bash
 uv sync --group dev
+uv run pre-commit install  # ruff and mypy on every commit
 uv run ruff check && uv run ruff format --check
 uv run mypy
 uv run pytest --cov
@@ -191,7 +198,9 @@ uv run pytest --cov
 CI requires at least 95% test coverage. The tests use Home Assistant's
 `pytest-homeassistant`, whose version pins the Home Assistant version they run
 against; raise it together with the minimum in `hacs.json` (a test checks
-they match).
+they match). Every week, the **Beta** workflow runs the tests against the
+newest Home Assistant, a beta when one is out, to show breaking changes before
+the release.
 
 ## Disclaimer
 

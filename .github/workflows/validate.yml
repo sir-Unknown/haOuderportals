@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # Daily, to catch new checks in Home Assistant and HACS.
+    # Daily, to catch new checks of hassfest and the HACS action.
     - cron: "0 4 * * *"
   workflow_dispatch:
 

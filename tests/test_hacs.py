@@ -1,4 +1,4 @@
-"""Tests of the HACS manifest."""
+"""Tests of hacs.json, the manifest the Marketplace reads."""
 
 from __future__ import annotations
 
