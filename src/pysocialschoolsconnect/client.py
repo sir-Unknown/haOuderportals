@@ -25,6 +25,7 @@ from .const import (
     EVENTS_PATH,
     INBOX_TOPICS_PATH,
     INBOXES_PATH,
+    MEETING_LOCATION_TYPE_PATH,
     MEETING_TIMESLOT_PATH,
     MESSAGE_MAX_LENGTH,
     NOTIFICATION_STATS_PATH,
@@ -35,7 +36,7 @@ from .const import (
     TIMESLOT_FIELDS,
     TOPIC_MESSAGES_PATH,
 )
-from .enums import TimeslotStatus
+from .enums import MeetingLocationType, TimeslotStatus
 from .models import (
     AbsenceReport,
     AbsenceReports,
@@ -94,6 +95,21 @@ def _absence_time(value: datetime | date, *, last_day: bool = False) -> str:
     if isinstance(value, datetime):
         return _api_instant(value)
     return _api_day(value + timedelta(days=1) if last_day else value)
+
+
+_FIXED_LOCATION_TYPES = (MeetingLocationType.ON_PREMISES, MeetingLocationType.VIDEO)
+
+
+def _location_type(
+    meeting_set: MeetingSet, chosen: MeetingLocationType | None
+) -> MeetingLocationType:
+    """Return where a meeting of the round takes place, like the web app."""
+    if meeting_set.meeting_location_type in _FIXED_LOCATION_TYPES:
+        return MeetingLocationType(meeting_set.meeting_location_type)
+    if chosen not in _FIXED_LOCATION_TYPES:
+        msg = "this round lets parents choose: pass ON_PREMISES or VIDEO"
+        raise ValueError(msg)
+    return chosen
 
 
 def _page(offset: int, limit: int) -> dict[str, str]:
@@ -528,12 +544,20 @@ class SocialSchoolsClient:
         meeting_set: MeetingSet,
         timeslot: Timeslot,
         meeting: Meeting,
+        *,
+        location_type: MeetingLocationType | None = None,
     ) -> None:
         """Book a time slot for a meeting about a child.
 
         `timeslot` is a free slot of one of the `meeting_set`'s blocks
         (`available`), `meeting` one of its `meetings`. Booking another slot
         for a meeting that has one moves it.
+
+        When the round's `meeting_location_type` is `PARENTS_CHOOSE`, pass
+        `location_type`: `ON_PREMISES` or `VIDEO`. Otherwise the round's type
+        applies and `location_type` is ignored. Like the web app, a type that
+        differs from the meeting's is saved first, with
+        `PUT /api/v1/meetings/sets/{set}/meetings/{meeting}/meetingLocationType`.
 
         Not yet verified against a live account. Taken from the web app
         (parent planner): `PUT /api/v1/meetings/sets/{set}/timeslots/{slot}`
@@ -548,6 +572,20 @@ class SocialSchoolsClient:
         if meeting.id is None:
             msg = "meeting has no ID"
             raise ValueError(msg)
+        if meeting_set.id is None or timeslot.id is None:
+            msg = "round or time slot has no ID"
+            raise ValueError(msg)
+        chosen = _location_type(meeting_set, location_type)
+        if chosen != meeting.meeting_location_type:
+            await self.auth.request(
+                "PUT",
+                MEETING_LOCATION_TYPE_PATH.format(
+                    set_id=meeting_set.id, meeting_id=meeting.id
+                ),
+                headers=_role_headers(role_type_id, school_id),
+                json={"meetingLocationType": int(chosen)},
+                write=True,
+            )
         await self._async_put_timeslot(
             role_type_id,
             school_id,

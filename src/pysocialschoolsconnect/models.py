@@ -1003,12 +1003,25 @@ class Meeting:
         """Return the IDs of the attending parents."""
         return _ints(self.raw_data, "parentIds")
 
+    @property
+    def meeting_location_type(self) -> int | None:
+        """Return where the meeting takes place, a `MeetingLocationType`."""
+        return _int(self.raw_data, "meetingLocationType")
+
 
 @dataclass(frozen=True, slots=True)
 class MeetingSet:
     """A round of parent-teacher meetings (`meetings/sets/parents`)."""
 
     raw_data: dict[str, Any]
+
+    @property
+    def meeting_location_type(self) -> int | None:
+        """Return where the meetings take place, a `MeetingLocationType`.
+
+        `PARENTS_CHOOSE` lets each parent choose when booking.
+        """
+        return _int(self.raw_data, "meetingLocationType")
 
     @property
     def id(self) -> int | None:

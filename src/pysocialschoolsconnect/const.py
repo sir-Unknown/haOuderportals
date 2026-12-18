@@ -34,6 +34,9 @@ ABSENCE_REPORT_TYPES_PATH = "/api/v1/absencereporttype"
 ABSENCE_REPORTS_PATH = "/api/v1/absencereport"
 ABSENCE_REPORT_PATH = "/api/v1/absencereport/{report_id}"
 ABSENCE_REPORT_CLOSE_PATH = "/api/v1/absencereport/{report_id}/close"
+MEETING_LOCATION_TYPE_PATH = (
+    "/api/v1/meetings/sets/{set_id}/meetings/{meeting_id}/meetingLocationType"
+)
 MEETING_TIMESLOT_PATH = "/api/v1/meetings/sets/{set_id}/timeslots/{timeslot_id}"
 # The fields of a time slot the web app sends to book or free it.
 TIMESLOT_FIELDS = (

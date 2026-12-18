@@ -13,6 +13,7 @@ from pysocialschoolsconnect import (
     AbsenceReport,
     AbsenceReportType,
     Meeting,
+    MeetingLocationType,
     MeetingSet,
     SocialSchoolsApiError,
     SocialSchoolsAuth,
@@ -52,11 +53,12 @@ SLOT: dict[str, Any] = {
 MEETING_SET = MeetingSet(
     {
         "id": 31,
+        "meetingLocationType": 1,
         "blocks": [{"id": 41, "timeslots": [SLOT]}],
         "meetings": [{"id": 61, "studentId": 11, "parentIds": [42]}],
     }
 )
-MEETING = Meeting({"id": 61, "studentId": 11})
+MEETING = Meeting({"id": 61, "studentId": 11, "meetingLocationType": 1})
 
 
 @pytest.fixture
@@ -355,6 +357,81 @@ async def test_book_parent_meeting(
         "timestamp": "AAAAAAAB",
         "notes": None,
     }
+
+
+async def test_book_parent_meeting_parents_choose(
+    client: SocialSchoolsClient, aresponses: ResponsesMockServer
+) -> None:
+    """A chosen location that differs from the meeting's is saved first."""
+    location_calls = add_api(
+        aresponses,
+        "/api/v1/meetings/sets/31/meetings/61/meetingLocationType",
+        json_handler({}),
+        method="PUT",
+    )
+    slot_calls = add_api(
+        aresponses,
+        "/api/v1/meetings/sets/31/timeslots/51",
+        json_handler({}),
+        method="PUT",
+    )
+    round_ = MeetingSet({**MEETING_SET.raw_data, "meetingLocationType": 3})
+
+    await client.async_book_parent_meeting(
+        3,
+        7,
+        round_,
+        Timeslot(SLOT),
+        MEETING,
+        location_type=MeetingLocationType.VIDEO,
+    )
+
+    assert location_calls[0]["json"] == {"meetingLocationType": 2}
+    assert _role(location_calls[0]) == ROLE
+    assert slot_calls[0]["json"]["meetingId"] == 61
+
+
+async def test_book_parent_meeting_round_location(
+    client: SocialSchoolsClient, aresponses: ResponsesMockServer
+) -> None:
+    """A fixed location of the round wins over the given one."""
+    location_calls = add_api(
+        aresponses,
+        "/api/v1/meetings/sets/31/meetings/61/meetingLocationType",
+        json_handler({}),
+        method="PUT",
+    )
+    add_api(
+        aresponses,
+        "/api/v1/meetings/sets/31/timeslots/51",
+        json_handler({}),
+        method="PUT",
+    )
+    round_ = MeetingSet({**MEETING_SET.raw_data, "meetingLocationType": 2})
+
+    await client.async_book_parent_meeting(
+        3,
+        7,
+        round_,
+        Timeslot(SLOT),
+        MEETING,
+        location_type=MeetingLocationType.ON_PREMISES,
+    )
+
+    assert location_calls[0]["json"] == {"meetingLocationType": 2}
+
+
+@pytest.mark.parametrize("location_type", [None, MeetingLocationType.PARENTS_CHOOSE])
+async def test_book_parent_meeting_needs_choice(
+    client: SocialSchoolsClient, location_type: MeetingLocationType | None
+) -> None:
+    """A round where parents choose needs a location before anything is sent."""
+    round_ = MeetingSet({**MEETING_SET.raw_data, "meetingLocationType": 3})
+
+    with pytest.raises(ValueError, match="lets parents choose"):
+        await client.async_book_parent_meeting(
+            3, 7, round_, Timeslot(SLOT), MEETING, location_type=location_type
+        )
 
 
 @pytest.mark.parametrize("status", [409, 410])

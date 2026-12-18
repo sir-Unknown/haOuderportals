@@ -75,3 +75,12 @@ class TimeslotStatus(IntEnum):
     BLOCKED = 2
     # Taken by a meeting, of the user or of another family.
     ASSIGNED = 3
+
+
+class MeetingLocationType(IntEnum):
+    """Where a parent-teacher meeting takes place (`meeting_location_type`)."""
+
+    ON_PREMISES = 1
+    VIDEO = 2
+    # Set on a round: each parent chooses on premises or video when booking.
+    PARENTS_CHOOSE = 3
