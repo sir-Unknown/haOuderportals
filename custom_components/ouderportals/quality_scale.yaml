@@ -3,7 +3,9 @@ rules:
   action-setup: done
   appropriate-polling:
     status: done
-    comment: Every 15 minutes; the portals send no updates.
+    comment: >-
+      Every 15 minutes in the day, hourly in the evening, every 2 hours at
+      night; the portals send no updates.
   brands:
     status: done
     comment: The icon is in brand/, which Home Assistant serves for custom integrations.

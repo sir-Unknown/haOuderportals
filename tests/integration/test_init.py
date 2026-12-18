@@ -29,7 +29,7 @@ from custom_components.ouderportals.clients.errors import (
     PortalAuthError,
     PortalConnectionError,
 )
-from custom_components.ouderportals.const import DOMAIN, UPDATE_INTERVAL
+from custom_components.ouderportals.const import DOMAIN
 from custom_components.ouderportals.providers.model import Message, MessageKind
 
 from .conftest import Portal, snapshot
@@ -212,7 +212,7 @@ async def test_update_failure(
     await _setup(hass, entry)
 
     for expected in (STATE_UNAVAILABLE, "2"):
-        freezer.tick(UPDATE_INTERVAL)
+        freezer.tick(entry.runtime_data.update_interval)
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
         state = _state(hass, "sensor.spond_unread_updates")

@@ -99,7 +99,9 @@ downloaded when it is opened or attached, into a cache folder of the account
 (`.cache/ouderportals/`) that is emptied when the account is set up again or
 unloaded.
 
-The integration reads every portal each 15 minutes and stores a renewed token.
+The integration reads every portal every 15 minutes from 6:00 to 18:00, every
+hour from 18:00 to 22:00 and every 2 hours at night (local time, every day),
+and stores a renewed token.
 When a portal refuses the session, Home Assistant asks to sign in again;
 **Reconfigure** changes the credentials of an account.
 

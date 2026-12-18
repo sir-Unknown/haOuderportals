@@ -12,8 +12,13 @@ DOMAIN: Final = "ouderportals"
 # The portal of a config entry.
 CONF_SERVICE: Final = "service"
 
-# How often a portal is read.
-UPDATE_INTERVAL: Final = timedelta(minutes=15)
+# How often a portal is read, every day, in local time: from each start hour
+# on, at the interval, until the next start hour (the last runs into the night).
+POLL_SCHEDULE: Final = (
+    (6, timedelta(minutes=15)),
+    (18, timedelta(hours=1)),
+    (22, timedelta(hours=2)),
+)
 
 # The names of the portals, for devices and the config flow.
 SERVICE_NAMES: Final[dict[Service, str]] = {

@@ -16,7 +16,6 @@ from pytest_homeassistant.common import (
     mock_restore_cache_with_extra_data,
 )
 
-from custom_components.ouderportals.const import UPDATE_INTERVAL
 from custom_components.ouderportals.entity import TEXT_LENGTH
 from custom_components.ouderportals.providers.model import (
     Attachment,
@@ -46,12 +45,18 @@ def _with(*messages: Message) -> Snapshot:
 
 
 async def _fired(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory, portal: Portal, data: Snapshot
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    portal: Portal,
+    data: Snapshot,
+    entry: MockConfigEntry,
 ) -> list[dict[str, object]]:
     """Run an update with `data`; return the attributes of each event."""
     portal.updates = [data]
     changes = async_capture_events(hass, EVENT_STATE_CHANGED)
-    freezer.tick(UPDATE_INTERVAL)
+    interval = entry.runtime_data.update_interval
+    assert interval is not None
+    freezer.tick(interval)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     return [
@@ -87,7 +92,7 @@ async def test_new_messages(
         attachments=(Attachment(id="a1", name="brief.pdf", content_type=None),),
     )
     answered = replace(conversation, sent_at=now - timedelta(minutes=5))
-    fired = await _fired(hass, freezer, portal, _with(old, answered, newsletter))
+    fired = await _fired(hass, freezer, portal, _with(old, answered, newsletter), entry)
 
     # Oldest first: the answered conversation, then the newsletter.
     assert [(f["event_type"], f["uid"]) for f in fired] == [
@@ -109,7 +114,10 @@ async def test_new_messages(
         }
     ]
 
-    assert await _fired(hass, freezer, portal, _with(old, answered, newsletter)) == []
+    assert (
+        await _fired(hass, freezer, portal, _with(old, answered, newsletter), entry)
+        == []
+    )
 
 
 async def test_messages_while_stopped(
