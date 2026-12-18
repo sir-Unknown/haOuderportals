@@ -36,8 +36,7 @@ has:
   attachments as attributes, for dashboards;
 - a sensor per **unread count** the portal keeps (like unread newsletters);
 - for WeScore, the **swimming progress** of each child, with the child, course,
-  lessons, diplomas, credits and scores as attributes.
-
+  lessons, diplomas, credits and scores as attributes;
 - a **Message** event that fires for each new message, newsletter, post or
   update (also those that came in while Home Assistant was stopped), with its
   UID, title, sender, children, the first 1000 characters of its text and its
