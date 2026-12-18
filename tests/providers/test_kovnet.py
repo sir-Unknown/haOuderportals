@@ -253,6 +253,29 @@ async def test_choose_account() -> None:
     assert provider.entry_data == {"token": "t901", "user_id": 901}
 
 
+async def test_title_is_organization() -> None:
+    """The account is named after its organization, without spaces around it."""
+    provider = KOVnetProvider(
+        session(), {"username": "ouder@example.com", "token": "t"}
+    )
+    auth = provider._auth
+    auth._accounts = [
+        Account.from_api(
+            {
+                "user_id": 900,
+                "parent_user": True,
+                "organization": {"name": " Sportcentrum Test "},
+            }
+        )
+    ]
+    auth._user_id = 900
+    stub_client(provider, KOVnetClient, async_get_profile=Profile.from_api(PROFILE))
+
+    account = await provider.async_login()
+
+    assert (account.id, account.title) == ("900", "Sportcentrum Test")
+
+
 async def test_no_absence() -> None:
     """KOVnet has no absence reports in the app."""
     provider, _ = _provider()

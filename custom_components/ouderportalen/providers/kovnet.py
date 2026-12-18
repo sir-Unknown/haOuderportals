@@ -11,6 +11,7 @@ from typing import Any
 from aiohttp import ClientSession
 
 from ..clients.kovnet import (
+    Account as KOVnetAccount,
     Chat,
     KOVnetAuth,
     KOVnetClient,
@@ -80,9 +81,7 @@ class KOVnetProvider(Provider):
         parents = tuple(
             Account(
                 id=str(account.user_id),
-                title=account.organization.name
-                if account.organization and account.organization.name
-                else str(account.user_id),
+                title=_organization(account) or str(account.user_id),
             )
             for account in self._auth.accounts
             if account.parent_user and account.user_id is not None
@@ -101,13 +100,10 @@ class KOVnetProvider(Provider):
         await self._client.async_get_profile()
         user_id = self._auth.user_id
         account = next((a for a in self._auth.accounts if a.user_id == user_id), None)
-        organization = (
-            account.organization.name if account and account.organization else None
-        )
         username = self._config.get(CONF_USERNAME)
         return Account(
             id=str(user_id if user_id is not None else username),
-            title=organization or "KOVnet",
+            title=(_organization(account) if account else None) or "KOVnet",
         )
 
     async def _async_update(self, now: datetime) -> Snapshot:
@@ -221,6 +217,13 @@ class KOVnetProvider(Provider):
                 "unread_messages": chat.new_messages,
             },
         )
+
+
+def _organization(account: KOVnetAccount) -> str | None:
+    """Return the name of the organization of an account, as KOVnet spells it."""
+    if account.organization is None:
+        return None
+    return (account.organization.name or "").strip() or None
 
 
 def _message(message: KOVnetMessage) -> Message | None:

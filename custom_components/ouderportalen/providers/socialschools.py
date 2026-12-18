@@ -93,9 +93,11 @@ class SocialSchoolsProvider(Provider):
         user = await self._client.async_get_current_user()
         schools = sorted(
             {
-                role.school.name
+                name
                 for role in user.roles
-                if role.type == RoleType.PARENT and role.school and role.school.name
+                if role.type == RoleType.PARENT
+                and role.school
+                and (name := (role.school.name or "").strip())
             }
         )
         return Account(
