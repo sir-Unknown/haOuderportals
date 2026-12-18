@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Home Assistant integration for Dutch parent portals: WeScore, KOVnet, Konnect ouderportaal, Social Schools and Spond"
 readme = "README.md"
 license = "GPL-3.0-or-later"
-requires-python = ">=3.13"
+requires-python = ">=3.14.2"
 dependencies = [
     "aiohttp>=3.9",
     "beautifulsoup4>=4.12",
@@ -13,6 +13,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "aresponses>=3.0",
+    "pytest-homeassistant-custom-component==0.13.375",
     "mypy>=1.15",
     "pytest>=8.3",
     "pytest-asyncio>=0.26",
@@ -45,7 +46,7 @@ filterwarnings = [
 ]
 
 [tool.ruff]
-target-version = "py313"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = [

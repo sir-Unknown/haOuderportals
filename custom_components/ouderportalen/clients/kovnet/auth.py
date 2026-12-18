@@ -42,7 +42,7 @@ def token_expiry(token: str) -> datetime | None:
         part = token.split(".")[1]
         claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
         return datetime.fromtimestamp(int(claims["exp"]), UTC)
-    except (IndexError, KeyError, TypeError, ValueError, OverflowError, OSError):
+    except IndexError, KeyError, TypeError, ValueError, OverflowError, OSError:
         return None
 
 

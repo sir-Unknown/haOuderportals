@@ -474,7 +474,7 @@ class SocialSchoolsAuth:
         """Return the OAuth error description of a failed response, if any."""
         try:
             payload = await resp.json(content_type=None)
-        except (ContentTypeError, ValueError):
+        except ContentTypeError, ValueError:
             return ""
         if isinstance(payload, dict) and (
             detail := payload.get("error_description") or payload.get("error")
