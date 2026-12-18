@@ -148,7 +148,7 @@ async def test_login_resumes_with_token() -> None:
 
     account = await provider.async_login()
 
-    assert (account.id, account.title) == ("7", "Ouder (example)")
+    assert (account.id, account.title) == ("7", "Example")
     assert provider.token == "t"  # noqa: S105
     client.async_get_me.assert_awaited_once()
 

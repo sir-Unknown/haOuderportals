@@ -91,9 +91,15 @@ class SocialSchoolsProvider(Provider):
     async def async_login(self, code: str | None = None) -> Account:
         """Sign in and return the user."""
         user = await self._client.async_get_current_user()
-        title = user.display_name or user.username or user.email
+        schools = sorted(
+            {
+                role.school.name
+                for role in user.roles
+                if role.type == RoleType.PARENT and role.school and role.school.name
+            }
+        )
         return Account(
-            id=str(user.user_profile_id), title=title or str(user.user_profile_id)
+            id=str(user.user_profile_id), title=", ".join(schools) or "Social Schools"
         )
 
     async def _async_update(self, now: datetime) -> Snapshot:

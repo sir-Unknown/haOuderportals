@@ -24,13 +24,15 @@ code (KOVnet by e-mail, Spond with two-factor authentication), the flow asks
 for it. An e-mail address with several KOVnet parent accounts chooses one; add
 the others separately.
 
-Each account is a device with:
+Each account is a device named after the organization, like the swim school;
+names of children and parents stay out of device names and entity IDs. It
+has:
 
 - an **Agenda** calendar: lessons, care days, closing days, school events,
   activities, absences and booked meetings, from a week back to two months
   ahead; cancelled items start with "Afgelast:";
 - a sensor per **unread count** the portal keeps (like unread newsletters);
-- for WeScore, the **swimming progress** of each child, with the course,
+- for WeScore, the **swimming progress** of each child, with the child, course,
   lessons, diplomas, credits and scores as attributes.
 
 - a **Message** event that fires for each new message, newsletter, post or
@@ -58,7 +60,7 @@ whole text:
 ```yaml
 triggers:
   - trigger: state
-    entity_id: event.spond_ouder_een_message
+    entity_id: event.hofspetters_message
     not_from: unavailable
 actions:
   - action: ouderportalen.get_message

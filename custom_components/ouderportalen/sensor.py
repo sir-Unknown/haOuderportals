@@ -54,7 +54,10 @@ class CounterSensor(OuderportalenEntity, SensorEntity):
 
 
 class ProgressSensor(OuderportalenEntity, SensorEntity):
-    """The progress of a child in the current swimming course, in percent."""
+    """The progress of a child in the current swimming course, in percent.
+
+    The child is an attribute: names stay out of entity names and IDs.
+    """
 
     _attr_translation_key = "progress"
     _attr_native_unit_of_measurement = PERCENTAGE
@@ -66,7 +69,7 @@ class ProgressSensor(OuderportalenEntity, SensorEntity):
         """Initialize the sensor of a child."""
         super().__init__(coordinator, f"progress_{child_id}")
         self._child_id = child_id
-        self._attr_translation_placeholders = {"child": name or child_id}
+        self._child_name = name
 
     @property
     def _progress(self) -> SwimProgress | None:
@@ -88,10 +91,12 @@ class ProgressSensor(OuderportalenEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Return the course, lessons, diplomas, credits and scores."""
+        """Return the child, its course, lessons, diplomas, credits and scores."""
         if (progress := self._progress) is None:
             return None
         return {
+            "child": self._child_name,
+            "child_id": self._child_id,
             "course": progress.course,
             "lessons_attended": progress.lessons_attended,
             "lessons_cancelled": progress.lessons_cancelled,

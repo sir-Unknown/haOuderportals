@@ -193,7 +193,11 @@ class Snapshot:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Account:
-    """The signed-in account: a stable ID and a title for the config entry."""
+    """The signed-in account: a stable ID and a title for the config entry.
+
+    The title names the organization, like the swim school; never a person,
+    as it becomes the device name and part of the entity IDs.
+    """
 
     id: str
     title: str

@@ -215,7 +215,7 @@ async def test_login_with_code() -> None:
 
     account = await provider.async_login("123456")
 
-    assert (account.id, account.title) == ("900", "ouder@example.com")
+    assert (account.id, account.title) == ("900", "KOVnet")
     assert provider.entry_data == {"token": "new", "user_id": 900}
     assert provider.account_choices == ()
 

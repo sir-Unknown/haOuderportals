@@ -100,7 +100,7 @@ async def test_login(monkeypatch: pytest.MonkeyPatch) -> None:
 
     account = await provider.async_login("1234")
 
-    assert (account.id, account.title) == ("ouder@example.com", "Ouder@Example.com")
+    assert (account.id, account.title) == ("ouder@example.com", "Spond")
     assert codes == ["1234"]
 
 

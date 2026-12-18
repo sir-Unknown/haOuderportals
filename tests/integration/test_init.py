@@ -30,7 +30,7 @@ from custom_components.ouderportalen.const import DOMAIN, UPDATE_INTERVAL
 
 from .conftest import Portal, snapshot
 
-CALENDAR = "calendar.spond_ouder_een_agenda"
+CALENDAR = "calendar.spond_agenda"
 
 
 def _state(hass: HomeAssistant, entity_id: str) -> State:
@@ -62,9 +62,9 @@ async def test_setup_and_unload(
     }
     assert entities == {
         "spond_900_agenda": CALENDAR,
-        "spond_900_message": "event.spond_ouder_een_message",
-        "spond_900_unread_updates": "sensor.spond_ouder_een_unread_updates",
-        "spond_900_progress_c1": "sensor.spond_ouder_een_swimming_progress_sam",
+        "spond_900_message": "event.spond_message",
+        "spond_900_unread_updates": "sensor.spond_unread_updates",
+        "spond_900_progress_c1": "sensor.spond_swimming_progress",
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -77,10 +77,11 @@ async def test_sensors(
     """Counters and the swimming progress of a child."""
     await _setup(hass, entry)
 
-    assert _state(hass, "sensor.spond_ouder_een_unread_updates").state == "2"
-    progress = _state(hass, "sensor.spond_ouder_een_swimming_progress_sam")
+    assert _state(hass, "sensor.spond_unread_updates").state == "2"
+    progress = _state(hass, "sensor.spond_swimming_progress")
     assert progress.state == "60"
     assert progress.attributes["unit_of_measurement"] == "%"
+    assert progress.attributes["child"] == "Sam"
     assert progress.attributes["course"] == "A-diploma"
     assert progress.attributes["diplomas"] == ["Watergewenning"]
     assert progress.attributes["scores"] == {"Borstcrawl": 3}
@@ -157,7 +158,7 @@ async def test_update_failure(
         freezer.tick(UPDATE_INTERVAL)
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
-        state = _state(hass, "sensor.spond_ouder_een_unread_updates")
+        state = _state(hass, "sensor.spond_unread_updates")
         assert state.state == expected
 
 

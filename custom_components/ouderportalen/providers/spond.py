@@ -58,7 +58,7 @@ class SpondProvider(Provider):
         """
         await self._auth.async_login(code)
         username = str(self._config.get(CONF_USERNAME, "")).strip()
-        return Account(id=username.lower(), title=username)
+        return Account(id=username.lower(), title="Spond")
 
     async def _async_update(self, now: datetime) -> Snapshot:
         """Read the activities around now and the notifications."""

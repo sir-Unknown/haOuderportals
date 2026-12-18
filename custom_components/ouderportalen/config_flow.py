@@ -299,6 +299,4 @@ class OuderportalenConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._get_reconfigure_entry(), data=data
             )
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(
-            title=f"{SERVICE_NAMES[self._service]}: {account.title}", data=data
-        )
+        return self.async_create_entry(title=account.title, data=data)

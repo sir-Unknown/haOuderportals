@@ -28,7 +28,7 @@ from custom_components.ouderportalen.providers.model import (
 
 from .conftest import Portal, snapshot
 
-EVENT = "event.spond_ouder_een_message"
+EVENT = "event.spond_message"
 
 
 def _message(uid: str, sent_at: datetime | None, **extra: object) -> Message:

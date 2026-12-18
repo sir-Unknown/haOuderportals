@@ -90,8 +90,7 @@ class OuderportaalProvider(Provider):
         if self._auth.token is None:
             await self._auth.async_login()
         parent = await self._client.async_get_parent()
-        name = parent.fullname or parent.username or self._config.get(CONF_USERNAME)
-        return Account(id=str(parent.id), title=f"{name} ({self._auth.tenant})")
+        return Account(id=str(parent.id), title=self._auth.tenant.capitalize())
 
     async def _async_update(self, now: datetime) -> Snapshot:
         """Read the children, the calendar, the timeline, logbook and newsletters."""

@@ -105,9 +105,9 @@ class KOVnetProvider(Provider):
             account.organization.name if account and account.organization else None
         )
         username = self._config.get(CONF_USERNAME)
-        title = f"{username} ({organization})" if organization else str(username)
         return Account(
-            id=str(user_id if user_id is not None else username), title=title
+            id=str(user_id if user_id is not None else username),
+            title=organization or "KOVnet",
         )
 
     async def _async_update(self, now: datetime) -> Snapshot:

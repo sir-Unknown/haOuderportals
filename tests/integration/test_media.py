@@ -71,7 +71,7 @@ async def test_browse(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     """Accounts, then photos and attachments."""
     root = await media_source.async_browse_media(hass, "media-source://ouderportalen")
     assert [(c.media_content_id, c.title) for c in root.children or []] == [
-        (f"{PREFIX}/{loaded.entry_id}", "Spond: Ouder Een")
+        (f"{PREFIX}/{loaded.entry_id}", "Spond")
     ]
 
     account = await media_source.async_browse_media(

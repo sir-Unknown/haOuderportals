@@ -159,7 +159,7 @@
     },
     "sensor": {
       "progress": {
-        "name": "Zwemvoortgang {child}"
+        "name": "Zwemvoortgang"
       },
       "unread_chat_messages": {
         "name": "Ongelezen chatberichten"

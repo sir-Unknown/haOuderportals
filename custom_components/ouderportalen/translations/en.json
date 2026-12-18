@@ -159,7 +159,7 @@
     },
     "sensor": {
       "progress": {
-        "name": "Swimming progress {child}"
+        "name": "Swimming progress"
       },
       "unread_chat_messages": {
         "name": "Unread chat messages"

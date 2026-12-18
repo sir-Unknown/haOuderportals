@@ -71,8 +71,7 @@ class WeScoreProvider(Provider):
         if self._auth.token is None:
             await self._auth.async_login()
         user = await self._client.async_get_me()
-        name = user.name or user.email or self._config.get(CONF_USERNAME)
-        return Account(id=str(user.id), title=f"{name} ({self._auth.school})")
+        return Account(id=str(user.id), title=self._auth.school.capitalize())
 
     async def _async_update(self, now: datetime) -> Snapshot:
         """Read the children, their lessons and their progress."""

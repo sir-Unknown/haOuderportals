@@ -145,7 +145,7 @@ async def test_login() -> None:
 
     account = await provider.async_login()
 
-    assert (account.id, account.title) == ("p1", "Ouder Een (test)")
+    assert (account.id, account.title) == ("p1", "Test")
 
 
 async def test_agenda() -> None:

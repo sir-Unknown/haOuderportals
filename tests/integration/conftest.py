@@ -33,7 +33,7 @@ from custom_components.ouderportalen.providers.model import (
     UnknownItemError,
 )
 
-ACCOUNT = Account(id="900", title="Ouder Een")
+ACCOUNT = Account(id="900", title="Spond")
 CONFIG = {
     CONF_SERVICE: "spond",
     CONF_USERNAME: "ouder@example.com",
@@ -216,7 +216,7 @@ def entry(hass: HomeAssistant) -> MockConfigEntry:
     """Return a stored Spond account."""
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Spond: Ouder Een",
+        title="Spond",
         unique_id="spond_900",
         data={**CONFIG, CONF_TOKEN: "token-0"},
     )

@@ -43,7 +43,7 @@ async def test_add_account(hass: HomeAssistant, portal: Portal) -> None:
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Spond: Ouder Een"
+    assert result["title"] == "Spond"
     assert result["data"] == {**CONFIG, "token": "token-1"}
     assert result["result"].unique_id == "spond_900"
 
@@ -139,7 +139,7 @@ async def test_choose_account(hass: HomeAssistant, portal: Portal) -> None:
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "KOVnet: B"
+    assert result["title"] == "B"
     assert result["result"].unique_id == "kovnet_2"
 
 
@@ -163,7 +163,7 @@ async def test_reauth(
     result = await entry.start_reauth_flow(hass)
     assert result["step_id"] == "reauth_confirm"
     assert result["description_placeholders"] == {
-        "name": "Spond: Ouder Een",
+        "name": "Spond",
         "username": "ouder@example.com",
         "service": "Spond",
     }
