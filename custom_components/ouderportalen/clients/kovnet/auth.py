@@ -11,6 +11,13 @@ from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
+from ..errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
+    PortalError,
+    PortalVerificationRequiredError,
+)
 from .const import (
     API_BASE,
     CODE_ACCESS_DENIED,
@@ -18,13 +25,6 @@ from .const import (
     CODE_WRONG_CREDENTIALS,
     LOGIN_PATH,
     REQUEST_TIMEOUT,
-)
-from .exceptions import (
-    KOVnetApiError,
-    KOVnetAuthError,
-    KOVnetConnectionError,
-    KOVnetError,
-    KOVnetTwoFactorRequiredError,
 )
 from .models import Account
 
@@ -52,23 +52,22 @@ def _decode(content: bytes) -> dict[str, Any]:
         data = json.loads(content)
     except ValueError as err:
         msg = "KOVnet returned an invalid JSON response"
-        raise KOVnetConnectionError(msg) from err
+        raise PortalConnectionError(msg) from err
     if not isinstance(data, dict):
         msg = "KOVnet returned an unexpected response"
-        raise KOVnetConnectionError(msg)
+        raise PortalConnectionError(msg)
     return data
 
 
-def _error(answer: dict[str, Any]) -> KOVnetError:
+def _error(answer: dict[str, Any]) -> PortalError:
     """Return the error for a `{"success": false}` answer."""
     code = answer.get("code")
     title = answer.get("title")
     if code == CODE_ACCESS_DENIED:
-        return KOVnetAuthError("KOVnet rejected the token")
-    return KOVnetApiError(
-        code if isinstance(code, int) else None,
-        title if isinstance(title, str) else None,
-    )
+        return PortalAuthError("KOVnet rejected the token")
+    codes = [str(code)] if isinstance(code, int) else []
+    message = title if isinstance(title, str) and title else "Unknown error"
+    return PortalApiError(f"KOVnet error {code}: {message}", codes=codes)
 
 
 class KOVnetAuth:
@@ -78,7 +77,7 @@ class KOVnetAuth:
     year. Store `auth.token` and pass it as `token=` next time. With `email`
     and `password`, a missing or rejected token is replaced by signing in
     again; an account that uses two-factor sign-in then raises
-    `KOVnetTwoFactorRequiredError`.
+    `PortalVerificationRequiredError`.
     """
 
     def __init__(
@@ -129,7 +128,7 @@ class KOVnetAuth:
 
         Returns the accounts of the e-mail address and uses the token of the
         `user_id` account, or of the first parent account. Raises
-        `KOVnetTwoFactorRequiredError` when KOVnet e-mailed a code: call again
+        `PortalVerificationRequiredError` when KOVnet e-mailed a code: call again
         with `code=`.
         """
         async with self._lock:
@@ -165,7 +164,7 @@ class KOVnetAuth:
             return self._token
         if not self._has_credentials:
             msg = "No token and no credentials to sign in with"
-            raise KOVnetAuthError(msg)
+            raise PortalAuthError(msg)
         async with self._lock:
             if self._token is None:
                 await self._async_login(None)
@@ -193,20 +192,20 @@ class KOVnetAuth:
                 content = await resp.read()
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with KOVnet: {err!r}"
-            raise KOVnetConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
         if status in (401, 403):
             msg = f"KOVnet rejected the token ({status})"
-            raise KOVnetAuthError(msg)
+            raise PortalAuthError(msg)
         if status != 200:
             msg = f"KOVnet returned {status}"
-            raise KOVnetConnectionError(msg)
+            raise PortalConnectionError(msg)
         return _decode(content)
 
     async def _async_login(self, code: str | None) -> list[Account]:
         """Sign in and store the token of the chosen parent account."""
         if self._email is None or self._password is None:
             msg = "No credentials to sign in with"
-            raise KOVnetAuthError(msg)
+            raise PortalAuthError(msg)
         payload = {"email": self._email, "password": self._password}
         if code is not None:
             payload["code"] = code
@@ -221,22 +220,22 @@ class KOVnetAuth:
                 content = await resp.read()
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with KOVnet: {err!r}"
-            raise KOVnetConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
         if status != 200:
             msg = f"KOVnet returned {status} while signing in"
-            raise KOVnetConnectionError(msg)
+            raise PortalConnectionError(msg)
 
         answer = _decode(content)
         if not answer.get("success"):
             error_code = answer.get("code")
             if error_code == CODE_TWO_FACTOR_REQUIRED and code is None:
                 msg = "KOVnet e-mailed a verification code"
-                raise KOVnetTwoFactorRequiredError(msg)
+                raise PortalVerificationRequiredError(msg)
             if error_code == CODE_WRONG_CREDENTIALS:
                 msg = "Wrong e-mail or password"
-                raise KOVnetAuthError(msg)
+                raise PortalAuthError(msg)
             msg = f"Sign-in refused (code {error_code}: {answer.get('title')})"
-            raise KOVnetAuthError(msg)
+            raise PortalAuthError(msg)
 
         body = answer.get("body")
         users = body.get("users") if isinstance(body, dict) else None
@@ -259,7 +258,7 @@ class KOVnetAuth:
                 if self._user_id is None
                 else f"No parent account with user ID {self._user_id}"
             )
-            raise KOVnetAuthError(msg)
+            raise PortalAuthError(msg)
         chosen, token = candidates[0]
         self._accounts = [account for account, _token in tokens]
         self._token = token

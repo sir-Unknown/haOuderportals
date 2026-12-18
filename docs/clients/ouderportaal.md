@@ -45,10 +45,10 @@ milliseconds, as sent by the API.
   When renewing fails, or the API rejects the token, the library signs in again.
 - `OuderportaalAuth.async_logout()` ends the session (`PUT /auth-api/logout`).
 - A second factor (code by email), a captcha after failed logins, or a forced
-  password reset raise `OuderportaalVerificationRequiredError`; complete that
-  step on the website. Rejected credentials raise `OuderportaalAuthError`
+  password reset raise `PortalVerificationRequiredError`; complete that
+  step on the website. Rejected credentials raise `PortalAuthError`
   with the portal's message code; network and server errors raise
-  `OuderportaalConnectionError`. All derive from `OuderportaalError`.
+  `PortalConnectionError`. All derive from `PortalError`.
 
 ## Calls
 
@@ -77,8 +77,8 @@ All paths are under `/restservices-parent`.
 and expire.
 
 A part of the portal the organisation did not enable for the account answers
-403: that raises `OuderportaalApiError`, not
-`OuderportaalAuthError`, because signing in again does not help.
+403: that raises `PortalApiError`, not
+`PortalAuthError`, because signing in again does not help.
 
 Opening a conversation with `async_get_logbook_details`, or a newsletter with
 `async_get_newsletter`, may mark it as read on the portal.
@@ -110,10 +110,10 @@ async with client.async_open_media(photo.full_size_url) as stream:
 from the parent web app's JavaScript (and, where there is one, from a capture of
 its responses); none was sent by this library. The docstrings say what is
 inferred. A write is never retried after a network error, a timeout or a server
-error, because the portal may have carried it out: `OuderportaalConnectionError`
+error, because the portal may have carried it out: `PortalConnectionError`
 then means "unknown, check first". A request the portal refuses raises
-`OuderportaalApiError`, with `message_codes` and, for a booking, `validation`
-(the problems per child and day).
+`PortalApiError`, with the portal's message codes in `codes` and, for a
+booking, the problems per child and day in `details["validation"]`.
 
 | Method | Endpoint | Notes |
 | --- | --- | --- |

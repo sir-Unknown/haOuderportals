@@ -9,16 +9,18 @@ from aiohttp import ClientSession
 from aresponses import ResponsesMockServer
 import pytest
 
+from custom_components.ouderportalen.clients.errors import (
+    PortalApiError,
+    PortalConnectionError,
+)
 from custom_components.ouderportalen.clients.socialschools import (
     AbsenceReport,
     AbsenceReportType,
     Meeting,
     MeetingLocationType,
     MeetingSet,
-    SocialSchoolsApiError,
     SocialSchoolsAuth,
     SocialSchoolsClient,
-    SocialSchoolsConnectionError,
     Timeslot,
 )
 
@@ -194,7 +196,7 @@ async def test_report_absence_refused(
     """A student still absent without an end is refused with 409."""
     add_api(aresponses, "/api/v1/absencereport", status_handler(409), method="POST")
 
-    with pytest.raises(SocialSchoolsApiError) as err:
+    with pytest.raises(PortalApiError) as err:
         await client.async_report_absence(3, 7, [11], SICK, MORNING)
 
     assert err.value.status == 409
@@ -212,7 +214,7 @@ async def test_report_absence_not_retried(
         method="POST",
     )
 
-    with pytest.raises(SocialSchoolsConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_report_absence(3, 7, [11], SICK, MORNING)
 
     assert len(calls) == 1
@@ -403,7 +405,7 @@ async def test_book_parent_meeting_taken(
         method="PUT",
     )
 
-    with pytest.raises(SocialSchoolsApiError) as err:
+    with pytest.raises(PortalApiError) as err:
         await client.async_book_parent_meeting(
             3, 7, MEETING_SET, Timeslot(SLOT), MEETING
         )
@@ -470,5 +472,5 @@ async def test_read_errors_stay_connection_errors(
     """A 4xx response to a read is not an API error."""
     add_api(aresponses, "/api/v1/absencereporttype", status_handler(404))
 
-    with pytest.raises(SocialSchoolsConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_get_absence_report_types(3, 7)

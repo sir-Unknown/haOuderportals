@@ -8,6 +8,10 @@ from typing import Any
 from aresponses import ResponsesMockServer
 import pytest
 
+from custom_components.ouderportalen.clients.errors import (
+    PortalApiError,
+    PortalConnectionError,
+)
 from custom_components.ouderportalen.clients.ouderportaal import (
     AbsenceDay,
     AbsenceReason,
@@ -15,9 +19,7 @@ from custom_components.ouderportalen.clients.ouderportaal import (
     BookingResult,
     DayTypeCost,
     ExtraDaySlot,
-    OuderportaalApiError,
     OuderportaalClient,
-    OuderportaalConnectionError,
 )
 
 from .conftest import (
@@ -287,10 +289,10 @@ async def test_report_absence_validation_refused(
     )
     day = AbsenceDay(_absence_day({"c1": [_absence_item()]}))
 
-    with pytest.raises(OuderportaalApiError) as err:
+    with pytest.raises(PortalApiError) as err:
         await client.async_report_absence(day.slots, "illness")
 
-    assert err.value.validation == messages
+    assert err.value.details == {"validation": messages}
 
 
 async def test_report_absence_result_false(
@@ -305,10 +307,10 @@ async def test_report_absence_result_false(
     )
     day = AbsenceDay(_absence_day({"c1": [_absence_item()]}))
 
-    with pytest.raises(OuderportaalApiError) as err:
+    with pytest.raises(PortalApiError) as err:
         await client.async_report_absence(day.slots, "illness")
 
-    assert err.value.message_codes == ["booking.absent.not_allowed"]
+    assert err.value.codes == ["booking.absent.not_allowed"]
 
 
 async def test_report_absence_not_retried(
@@ -324,7 +326,7 @@ async def test_report_absence_not_retried(
     )
     day = AbsenceDay(_absence_day({"c1": [_absence_item()]}))
 
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_report_absence(day.slots, "illness")
 
     assert len(calls) == 1
@@ -474,7 +476,7 @@ async def test_request_extra_days_refused(
         method="POST",
     )
 
-    with pytest.raises(OuderportaalApiError):
+    with pytest.raises(PortalApiError):
         await client.async_request_extra_days([_slot()])
 
 
@@ -489,7 +491,7 @@ async def test_request_extra_days_unexpected(
         method="POST",
     )
 
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_request_extra_days([_slot()])
 
 
@@ -525,7 +527,7 @@ async def test_validate_extra_days_unexpected(
         method="POST",
     )
 
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_validate_extra_days([_slot()])
 
 
@@ -598,5 +600,5 @@ async def test_extra_day_expiry_options_unexpected(
         json_handler(envelope({})),
     )
 
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_get_extra_day_expiry_options(date(2026, 12, 21))

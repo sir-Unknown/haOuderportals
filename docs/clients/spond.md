@@ -59,17 +59,17 @@ Comments and profile details are not requested.
 
 `async_respond` sends `{accepted: true|false}` for one of `behalf_of_ids`.
 It is not retried after a network error, a timeout or a server error, because
-Spond may have saved it: `SpondConnectionError` then means "unknown, check
-first". A refusal raises `SpondApiError`. Paid events and a reason to decline
+Spond may have saved it: `PortalConnectionError` then means "unknown, check
+first". A refusal raises `PortalApiError`. Paid events and a reason to decline
 are not supported. Not yet sent by this library to a live account.
 
 ## Errors
 
 | Exception | Meaning |
 | --- | --- |
-| `SpondAuthError` | Sign-in refused or token rejected without credentials |
-| `SpondConnectionError` | Network error, timeout, server error or unexpected response |
-| `SpondApiError` | Not allowed for the account (403), or a refused response; `status` is the HTTP status |
+| `PortalAuthError` | Sign-in refused or token rejected without credentials |
+| `PortalConnectionError` | Network error, timeout, server error or unexpected response |
+| `PortalApiError` | Not allowed for the account (403), or a refused response; `status` is the HTTP status |
 
 ## What is inferred
 

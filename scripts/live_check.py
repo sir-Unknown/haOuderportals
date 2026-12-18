@@ -39,16 +39,21 @@ from typing import Any, TextIO
 
 from aiohttp import ClientSession
 
+from custom_components.ouderportalen.clients.errors import (
+    PortalVerificationRequiredError,
+)
 from custom_components.ouderportalen.clients.kovnet import (
     KOVnetAuth,
     KOVnetClient,
-    KOVnetTwoFactorRequiredError,
 )
 from custom_components.ouderportalen.clients.ouderportaal import (
     OuderportaalAuth,
     OuderportaalClient,
 )
-from custom_components.ouderportalen.clients.spond import SpondAuth, SpondClient
+from custom_components.ouderportalen.clients.spond import (
+    SpondAuth,
+    SpondClient,
+)
 from custom_components.ouderportalen.clients.wescore import (
     WeScoreAuth,
     WeScoreClient,
@@ -237,7 +242,7 @@ async def check_kovnet(session: ClientSession) -> None:
     auth = KOVnetAuth(session, email=email, password=password)
     try:
         await auth.async_login()
-    except KOVnetTwoFactorRequiredError:
+    except PortalVerificationRequiredError:
         code = input("Code from the e-mail: ").strip()
         if await check("login with code", auth.async_login(code), show=False) is FAILED:
             return

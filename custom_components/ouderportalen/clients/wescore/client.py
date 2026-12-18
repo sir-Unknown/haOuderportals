@@ -184,9 +184,9 @@ class WeScoreClient:
         `ends_at` besides the `id` the web app selects. Whether it uses a
         credit or earns one is up to the swim school.
 
-        A `WeScoreConnectionError`, like a timeout, does not tell whether the
+        A `PortalConnectionError`, like a timeout, does not tell whether the
         child was signed off; it is not retried. A refused sign-off, like
-        one too close to the lesson, raises `WeScoreApiError`.
+        one too close to the lesson, raises `PortalApiError`.
         """
         _required(lesson_id, "lesson_id")
         _required(pupil_uuid, "pupil_uuid")
@@ -229,7 +229,7 @@ class WeScoreClient:
         besides the `id` the web app selects, and signing up again may take
         the credit of the `provider_selector`.
 
-        A `WeScoreConnectionError`, like a timeout, does not tell whether the
+        A `PortalConnectionError`, like a timeout, does not tell whether the
         child was signed up; it is not retried.
         """
         _required(lesson_id, "lesson_id")
@@ -267,7 +267,7 @@ class WeScoreClient:
         fields `state`, `starts_at` and `ends_at` besides the `id` the web
         app selects.
 
-        A `WeScoreConnectionError`, like a timeout, does not tell whether the
+        A `PortalConnectionError`, like a timeout, does not tell whether the
         lesson was booked; it is not retried. Raises `ValueError` for a slot
         without a weekly lesson or a valid start.
         """

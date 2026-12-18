@@ -14,12 +14,6 @@ from .enums import (
     TimeslotStatus,
     TopicType,
 )
-from .exceptions import (
-    SocialSchoolsApiError,
-    SocialSchoolsAuthError,
-    SocialSchoolsConnectionError,
-    SocialSchoolsError,
-)
 from .models import (
     AbsenceReport,
     AbsenceReports,
@@ -93,12 +87,8 @@ __all__ = [
     "Role",
     "RoleType",
     "School",
-    "SocialSchoolsApiError",
     "SocialSchoolsAuth",
-    "SocialSchoolsAuthError",
     "SocialSchoolsClient",
-    "SocialSchoolsConnectionError",
-    "SocialSchoolsError",
     "Timeslot",
     "TimeslotStatus",
     "Topic",

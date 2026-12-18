@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..errors import PortalConnectionError
 from .auth import KOVnetAuth
 from .const import (
     CHAT_MESSAGES_PATH,
@@ -13,21 +14,20 @@ from .const import (
     PROFILE_PATH,
     SCHEDULE_PATH,
 )
-from .exceptions import KOVnetConnectionError
 from .models import Chat, ChatMessage, Message, Newsletter, Profile, Schedule
 
 
 def _as_object(data: Any, what: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         msg = f"Unexpected {what} response"
-        raise KOVnetConnectionError(msg)
+        raise PortalConnectionError(msg)
     return data
 
 
 def _as_list(data: Any, what: str) -> list[dict[str, Any]]:
     if not isinstance(data, list):
         msg = f"Unexpected {what} response"
-        raise KOVnetConnectionError(msg)
+        raise PortalConnectionError(msg)
     return [item for item in data if isinstance(item, dict)]
 
 

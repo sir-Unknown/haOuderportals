@@ -42,7 +42,7 @@ asyncio.run(main())
 - Pass `access_token=` instead of, or together with, `email` and `password` to resume a session. When the token is rejected and credentials are known, it signs in again.
 - The API can send a renewed token in any response. `auth.access_token` follows it, so store it after requests.
 - `auth.async_login()` signs in explicitly, for example to check credentials. `auth.async_logout()` invalidates the token.
-- Two-factor sign-in (`next_step` of the login) is not supported, and raises `WeScoreAuthError`.
+- Two-factor sign-in (`next_step` of the login) is not supported, and raises `PortalAuthError`.
 - Accounts without the `access-guardian` permission are refused, like the web app does.
 - Every request times out after 30 seconds.
 
@@ -79,7 +79,7 @@ Paginated results have `data`, `current_page`, `last_page` and `total`.
 
 `PlannedLesson.can_report_absence(config, now)` and `can_reassign(config, now)` tell whether the web app offers the action, like the web app. Pass the local time of the swim school as `now`.
 
-A write is **never retried** after a network error, timeout or server error, because the API may have carried it out: `WeScoreConnectionError` then means "unknown, check first". Only a refused token is renewed and sent again. A refusal raises `WeScoreApiError`, with the explanation of the API in `reason` and `validation` (the messages per input field).
+A write is **never retried** after a network error, timeout or server error, because the API may have carried it out: `PortalConnectionError` then means "unknown, check first". Only a refused token is renewed and sent again. A refusal raises `PortalApiError`: `codes` holds the GraphQL error category and the `reason` of the API, `details` the `reason` and the `validation` messages per input field.
 
 ### Rescheduling
 
@@ -100,11 +100,11 @@ Book a slot with `async_reschedule_lesson()`. The web app offers rescheduling on
 
 | Exception | Meaning | What to do |
 | --- | --- | --- |
-| `WeScoreAuthError` | Credentials or access token rejected, or the sign-in failed | Ask for the credentials again |
-| `WeScoreConnectionError` | Network error, timeout, server error or unexpected response | Retry later. After a write: check first, it may have been carried out |
-| `WeScoreApiError` | The API refused a query or write of a signed-in user, like data the account has no permission for or a lesson that cannot be signed off anymore; `category` holds the GraphQL error category, `reason` and `validation` the explanation | Do not retry; skip that data |
+| `PortalAuthError` | Credentials or access token rejected, or the sign-in failed | Ask for the credentials again |
+| `PortalConnectionError` | Network error, timeout, server error or unexpected response | Retry later. After a write: check first, it may have been carried out |
+| `PortalApiError` | The API refused a query or write of a signed-in user, like data the account has no permission for or a lesson that cannot be signed off anymore; `codes` holds the GraphQL error category and reason, `details` the explanation | Do not retry; skip that data |
 
-All derive from `WeScoreError`. A token that the API refuses for a query is checked with the `me` query first: when `me` still works, the account lacks the permission (`WeScoreApiError`); otherwise the token expired, and the client signs in again.
+All derive from `PortalError`. A token that the API refuses for a query is checked with the `me` query first: when `me` still works, the account lacks the permission (`PortalApiError`); otherwise the token expired, and the client signs in again.
 
 ## Installation
 

@@ -7,11 +7,11 @@ from typing import Any
 from aiohttp import ClientSession
 import pytest
 
+from custom_components.ouderportalen.clients.errors import PortalConnectionError
 from custom_components.ouderportalen.clients.wescore import (
     PlannedLessonState,
     WeScoreAuth,
     WeScoreClient,
-    WeScoreConnectionError,
 )
 
 from .conftest import SCHOOL, TOKEN, USER, GraphQL, data
@@ -334,7 +334,7 @@ async def test_get_planned_lessons_missing(
     """A missing result is an unexpected response."""
     graphql.add(data({"plannedLessons": None}))
 
-    with pytest.raises(WeScoreConnectionError, match="plannedLessons"):
+    with pytest.raises(PortalConnectionError, match="plannedLessons"):
         await client.async_get_planned_lessons()
 
 

@@ -9,12 +9,14 @@ from aiohttp import ClientSession, ClientTimeout, web
 from aresponses import ResponsesMockServer
 import pytest
 
+from custom_components.ouderportalen.clients.errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
+    PortalVerificationRequiredError,
+)
 from custom_components.ouderportalen.clients.kovnet import (
-    KOVnetApiError,
     KOVnetAuth,
-    KOVnetAuthError,
-    KOVnetConnectionError,
-    KOVnetTwoFactorRequiredError,
     token_expiry,
 )
 
@@ -93,7 +95,7 @@ async def test_login_without_parent_account(
     add_login(aresponses, ok({"users": users}))
     auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, user_id=user_id)
 
-    with pytest.raises(KOVnetAuthError, match=message):
+    with pytest.raises(PortalAuthError, match=message):
         await auth.async_login()
 
 
@@ -102,7 +104,7 @@ async def test_login_without_users(
 ) -> None:
     add_login(aresponses, ok(None))
 
-    with pytest.raises(KOVnetAuthError, match="No parent account"):
+    with pytest.raises(PortalAuthError, match="No parent account"):
         await auth.async_login()
 
 
@@ -112,7 +114,7 @@ async def test_login_with_verification_code(
     add_login(aresponses, failed(15, "Code sent"))
     calls = add_login(aresponses)
 
-    with pytest.raises(KOVnetTwoFactorRequiredError):
+    with pytest.raises(PortalVerificationRequiredError):
         await auth.async_login()
     await auth.async_login("123456")
 
@@ -125,9 +127,9 @@ async def test_login_with_rejected_code(
 ) -> None:
     add_login(aresponses, failed(15, "Code sent"))
 
-    with pytest.raises(KOVnetAuthError, match="code 15") as err:
+    with pytest.raises(PortalAuthError, match="code 15") as err:
         await auth.async_login("000000")
-    assert not isinstance(err.value, KOVnetTwoFactorRequiredError)
+    assert not isinstance(err.value, PortalVerificationRequiredError)
 
 
 async def test_login_with_wrong_password(
@@ -135,12 +137,12 @@ async def test_login_with_wrong_password(
 ) -> None:
     add_login(aresponses, failed(13, "Wrong email or password."))
 
-    with pytest.raises(KOVnetAuthError, match="Wrong e-mail or password"):
+    with pytest.raises(PortalAuthError, match="Wrong e-mail or password"):
         await auth.async_login()
 
 
 async def test_login_without_credentials(token_auth: KOVnetAuth) -> None:
-    with pytest.raises(KOVnetAuthError, match="No credentials"):
+    with pytest.raises(PortalAuthError, match="No credentials"):
         await token_auth.async_login()
 
 
@@ -149,7 +151,7 @@ async def test_login_server_error(
 ) -> None:
     add_login(aresponses, ok(None), status=500)
 
-    with pytest.raises(KOVnetConnectionError, match="500 while signing in"):
+    with pytest.raises(PortalConnectionError, match="500 while signing in"):
         await auth.async_login()
 
 
@@ -159,7 +161,7 @@ async def test_login_invalid_answer(
 ) -> None:
     add_api(aresponses, "auth/get_tokens/", text_handler(body), method="POST")
 
-    with pytest.raises(KOVnetConnectionError):
+    with pytest.raises(PortalConnectionError):
         await auth.async_login()
 
 
@@ -172,7 +174,7 @@ async def test_login_timeout(aresponses: ResponsesMockServer, auth: KOVnetAuth) 
     add_api(aresponses, "auth/get_tokens/", slow, method="POST")
     auth._timeout = ClientTimeout(total=0.01)
 
-    with pytest.raises(KOVnetConnectionError, match="Error communicating"):
+    with pytest.raises(PortalConnectionError, match="Error communicating"):
         await auth.async_login()
 
 
@@ -197,7 +199,7 @@ async def test_request_with_stored_token(
 
 
 async def test_request_without_token_or_credentials(session: ClientSession) -> None:
-    with pytest.raises(KOVnetAuthError, match="No token and no credentials"):
+    with pytest.raises(PortalAuthError, match="No token and no credentials"):
         await KOVnetAuth(session).request("chats/")
 
 
@@ -206,7 +208,7 @@ async def test_rejected_token_without_credentials(
 ) -> None:
     add_api(aresponses, "chats/", json_handler(failed(10, "Access denied")))
 
-    with pytest.raises(KOVnetAuthError, match="rejected the token"):
+    with pytest.raises(PortalAuthError, match="rejected the token"):
         await token_auth.request("chats/")
 
 
@@ -238,7 +240,7 @@ async def test_rejected_again_after_signing_in(
     add_login(aresponses, ok({"users": [account(token=NEW_TOKEN)]}))
     add_api(aresponses, "chats/", json_handler(failed(10, "Access denied")), repeat=2)
 
-    with pytest.raises(KOVnetAuthError, match="rejected the token"):
+    with pytest.raises(PortalAuthError, match="rejected the token"):
         await auth.request("chats/")
 
 
@@ -249,7 +251,7 @@ async def test_two_factor_needed_when_signing_in_again(
     add_api(aresponses, "chats/", json_handler(failed(10, "Access denied")))
     add_login(aresponses, failed(15, "Code sent"))
 
-    with pytest.raises(KOVnetTwoFactorRequiredError):
+    with pytest.raises(PortalVerificationRequiredError):
         await auth.request("chats/")
 
 
@@ -258,9 +260,10 @@ async def test_api_error(
 ) -> None:
     add_api(aresponses, "chats/", json_handler(failed(9, "Not allowed")))
 
-    with pytest.raises(KOVnetApiError) as err:
+    with pytest.raises(PortalApiError) as err:
         await token_auth.request("chats/")
-    assert (err.value.code, err.value.title) == (9, "Not allowed")
+    assert err.value.codes == ["9"]
+    assert str(err.value) == "KOVnet error 9: Not allowed"
 
 
 async def test_api_error_without_code(
@@ -268,14 +271,15 @@ async def test_api_error_without_code(
 ) -> None:
     add_api(aresponses, "chats/", json_handler({"success": False}))
 
-    with pytest.raises(KOVnetApiError) as err:
+    with pytest.raises(PortalApiError) as err:
         await token_auth.request("chats/")
-    assert (err.value.code, err.value.title) == (None, None)
+    assert err.value.codes == []
+    assert str(err.value) == "KOVnet error None: Unknown error"
 
 
 @pytest.mark.parametrize(
     ("status", "error"),
-    [(401, KOVnetAuthError), (403, KOVnetAuthError), (404, KOVnetConnectionError)],
+    [(401, PortalAuthError), (403, PortalAuthError), (404, PortalConnectionError)],
 )
 async def test_request_http_error(
     aresponses: ResponsesMockServer,
@@ -295,7 +299,7 @@ async def test_request_timeout(
     add_api(aresponses, "chats/", slow)
     token_auth._timeout = ClientTimeout(total=0.01)
 
-    with pytest.raises(KOVnetConnectionError, match="Error communicating"):
+    with pytest.raises(PortalConnectionError, match="Error communicating"):
         await token_auth.request("chats/")
 
 

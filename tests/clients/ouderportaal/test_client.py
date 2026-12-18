@@ -9,10 +9,8 @@ from aiohttp import web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.ouderportaal import (
-    OuderportaalClient,
-    OuderportaalConnectionError,
-)
+from custom_components.ouderportalen.clients.errors import PortalConnectionError
+from custom_components.ouderportalen.clients.ouderportaal import OuderportaalClient
 
 from .conftest import add_api, add_auth, envelope, json_handler, token_handler
 
@@ -580,7 +578,7 @@ async def test_truncated_download(
     """A download that breaks off is a connection error."""
     aresponses.add(MEDIA_HOST, "/photo.jpg", "GET", _truncated)
 
-    with pytest.raises(OuderportaalConnectionError, match="Error downloading"):
+    with pytest.raises(PortalConnectionError, match="Error downloading"):
         await client.async_download_media(f"https://{MEDIA_HOST}/photo.jpg")
 
 
@@ -591,7 +589,7 @@ async def test_truncated_stream(
     aresponses.add(MEDIA_HOST, "/video.mp4", "GET", _truncated)
 
     async with client.async_open_media(f"https://{MEDIA_HOST}/video.mp4") as stream:
-        with pytest.raises(OuderportaalConnectionError, match="Error downloading"):
+        with pytest.raises(PortalConnectionError, match="Error downloading"):
             async for _chunk in stream.iter_chunks():
                 pass
 
@@ -602,7 +600,7 @@ async def test_download_media_expired(
     """An expired signature is a connection error."""
     aresponses.add(MEDIA_HOST, "/photo.jpg", "GET", json_handler({}, status=403))
 
-    with pytest.raises(OuderportaalConnectionError, match="403"):
+    with pytest.raises(PortalConnectionError, match="403"):
         await client.async_download_media(f"https://{MEDIA_HOST}/photo.jpg")
 
 
@@ -611,7 +609,7 @@ async def test_unexpected_object(
 ) -> None:
     add_api(aresponses, "/parent", json_handler(envelope([])))
 
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_get_parent()
 
 
@@ -620,5 +618,5 @@ async def test_unexpected_list(
 ) -> None:
     add_api(aresponses, "/v2/albums/overview", json_handler({"oops": 1}))
 
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_get_albums()

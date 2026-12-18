@@ -11,10 +11,10 @@ from aiohttp import ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
+from custom_components.ouderportalen.clients.errors import PortalConnectionError
 from custom_components.ouderportalen.clients.socialschools import (
     SocialSchoolsAuth,
     SocialSchoolsClient,
-    SocialSchoolsConnectionError,
 )
 
 from .conftest import (
@@ -340,7 +340,7 @@ async def test_unexpected_payload(
     add_token(aresponses, json_handler(token_payload()))
     add_api(aresponses, path, json_handler([]))
 
-    with pytest.raises(SocialSchoolsConnectionError, match="JSON object"):
+    with pytest.raises(PortalConnectionError, match="JSON object"):
         await call(client)
 
 
@@ -368,7 +368,7 @@ async def test_unexpected_list_payload(
     add_token(aresponses, json_handler(token_payload()))
     add_api(aresponses, path, json_handler({}))
 
-    with pytest.raises(SocialSchoolsConnectionError, match="JSON array"):
+    with pytest.raises(PortalConnectionError, match="JSON array"):
         await call(client)
 
 
@@ -443,7 +443,7 @@ async def test_truncated_download(
     """A download that breaks off is a connection error."""
     aresponses.add(MEDIA_HOST, "/file.jpg", "GET", _truncated)
 
-    with pytest.raises(SocialSchoolsConnectionError, match="Error downloading"):
+    with pytest.raises(PortalConnectionError, match="Error downloading"):
         await client.async_download_media(f"https://{MEDIA_HOST}/file.jpg")
 
 
@@ -454,7 +454,7 @@ async def test_truncated_stream(
     aresponses.add(MEDIA_HOST, "/video.mp4", "GET", _truncated)
 
     async with client.async_open_media(f"https://{MEDIA_HOST}/video.mp4") as stream:
-        with pytest.raises(SocialSchoolsConnectionError, match="Error downloading"):
+        with pytest.raises(PortalConnectionError, match="Error downloading"):
             async for _chunk in stream.iter_chunks():
                 pass
 
@@ -466,7 +466,7 @@ async def test_open_media_unreachable(client: SocialSchoolsClient) -> None:
         port = sock.getsockname()[1]
     # The port is closed now, so the connection is refused.
 
-    with pytest.raises(SocialSchoolsConnectionError, match="Error downloading"):
+    with pytest.raises(PortalConnectionError, match="Error downloading"):
         async with client.async_open_media(f"http://127.0.0.1:{port}/video.mp4"):
             pass
 
@@ -477,5 +477,5 @@ async def test_download_media_error(
     """An expired or missing file is a connection error."""
     aresponses.add(MEDIA_HOST, "/file.jpg", "GET", status_handler(403))
 
-    with pytest.raises(SocialSchoolsConnectionError, match="403"):
+    with pytest.raises(PortalConnectionError, match="403"):
         await client.async_download_media(f"https://{MEDIA_HOST}/file.jpg")

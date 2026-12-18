@@ -5,12 +5,6 @@ from __future__ import annotations
 from .auth import WeScoreAuth
 from .client import WeScoreClient
 from .enums import PlannedLessonState
-from .exceptions import (
-    WeScoreApiError,
-    WeScoreAuthError,
-    WeScoreConnectionError,
-    WeScoreError,
-)
 from .models import (
     Competency,
     CompetencyScore,
@@ -62,10 +56,6 @@ __all__ = [
     "StaffMember",
     "Subscription",
     "User",
-    "WeScoreApiError",
     "WeScoreAuth",
-    "WeScoreAuthError",
     "WeScoreClient",
-    "WeScoreConnectionError",
-    "WeScoreError",
 ]

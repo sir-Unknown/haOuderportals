@@ -16,12 +16,12 @@ from pathlib import PurePosixPath
 
 from aiohttp import ClientSession
 
+from custom_components.ouderportalen.clients.errors import PortalError
 from custom_components.ouderportalen.clients.socialschools import (
     Media,
     MeetingSet,
     SocialSchoolsAuth,
     SocialSchoolsClient,
-    SocialSchoolsError,
     Topic,
 )
 from custom_components.ouderportalen.clients.socialschools.const import (
@@ -38,7 +38,7 @@ async def check[T](name: str, awaitable: Awaitable[T]) -> T | None:
     """Run one call and print whether it worked."""
     try:
         value = await awaitable
-    except SocialSchoolsError as err:
+    except PortalError as err:
         print(f"FAIL {name}: {err}")
         failures.append(name)
         return None
@@ -70,7 +70,7 @@ async def investigate_message_order(
             messages = await client.async_get_topic_messages(
                 rt, sid, inbox_id, topic.id, limit=50
             )
-        except SocialSchoolsError as err:
+        except PortalError as err:
             print(f"FAIL messages of a topic: {err}")
             failures.append("message order")
             return
@@ -173,7 +173,7 @@ async def main() -> None:
         ):
             try:
                 await auth.request("GET", path, params=params)
-            except SocialSchoolsError as err:
+            except PortalError as err:
                 print(f"INFO {path} without role headers fails: {err}")
             else:
                 print(f"INFO {path} works without role headers")
@@ -341,7 +341,7 @@ async def main() -> None:
                     size = 0
                     async for chunk in stream.iter_chunks():
                         size += len(chunk)
-            except SocialSchoolsError as err:
+            except PortalError as err:
                 print(f"FAIL stream a non-image file: {err}")
                 failures.append("stream")
             else:

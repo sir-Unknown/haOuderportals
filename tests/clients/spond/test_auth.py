@@ -9,12 +9,12 @@ from aiohttp import ClientError, ClientSession
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.spond import (
-    SpondApiError,
-    SpondAuth,
-    SpondAuthError,
-    SpondConnectionError,
+from custom_components.ouderportalen.clients.errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
 )
+from custom_components.ouderportalen.clients.spond import SpondAuth
 
 from .conftest import (
     EMAIL,
@@ -70,18 +70,18 @@ async def test_login_without_token(
     """An answer without a usable token fails the sign-in."""
     add(aresponses, "auth2/login", login_handler(token), method="POST")
 
-    with pytest.raises(SpondAuthError, match="no access token"):
+    with pytest.raises(PortalAuthError, match="no access token"):
         await _auth(session).async_login()
 
 
 @pytest.mark.parametrize(
     ("handler", "error"),
     [
-        (json_handler({"error": "Wrong"}, status=401), SpondAuthError),
-        (json_handler({"error": "Wrong"}, status=400), SpondAuthError),
-        (json_handler({}, status=503), SpondConnectionError),
-        (text_handler("not json"), SpondConnectionError),
-        (json_handler(["list"]), SpondAuthError),
+        (json_handler({"error": "Wrong"}, status=401), PortalAuthError),
+        (json_handler({"error": "Wrong"}, status=400), PortalAuthError),
+        (json_handler({}, status=503), PortalConnectionError),
+        (text_handler("not json"), PortalConnectionError),
+        (json_handler(["list"]), PortalAuthError),
     ],
 )
 async def test_login_errors(
@@ -99,7 +99,7 @@ async def test_login_errors(
 
 async def test_login_without_credentials(session: ClientSession) -> None:
     """Without credentials, there is nothing to sign in with."""
-    with pytest.raises(SpondAuthError, match="No credentials"):
+    with pytest.raises(PortalAuthError, match="No credentials"):
         await SpondAuth(session).async_login()
 
 
@@ -185,7 +185,7 @@ async def test_rejected_token_without_credentials(
     """Without credentials, a rejected token is an auth error."""
     add(aresponses, "sponds", json_handler({}, status=401))
 
-    with pytest.raises(SpondAuthError, match="rejected"):
+    with pytest.raises(PortalAuthError, match="rejected"):
         await SpondAuth(session, access_token=TOKEN).request("GET", "sponds")
 
 
@@ -199,10 +199,10 @@ async def test_token_already_replaced(session: ClientSession) -> None:
 @pytest.mark.parametrize(
     ("status", "write", "error"),
     [
-        (403, False, SpondApiError),
-        (404, False, SpondConnectionError),
-        (404, True, SpondApiError),
-        (500, True, SpondConnectionError),
+        (403, False, PortalApiError),
+        (404, False, PortalConnectionError),
+        (404, True, PortalApiError),
+        (500, True, PortalConnectionError),
     ],
 )
 async def test_request_errors(
@@ -227,7 +227,7 @@ async def test_request_invalid_json(
     """A malformed answer is a connection error."""
     add(aresponses, "sponds", text_handler("{broken"))
 
-    with pytest.raises(SpondConnectionError, match="invalid JSON"):
+    with pytest.raises(PortalConnectionError, match="invalid JSON"):
         await _auth(session, access_token=TOKEN).request("GET", "sponds")
 
 
@@ -244,5 +244,5 @@ async def test_network_errors(
     monkeypatch.setattr(session, "request", fail)
     token = None if path == "auth2/login" else TOKEN
 
-    with pytest.raises(SpondConnectionError, match="down"):
+    with pytest.raises(PortalConnectionError, match="down"):
         await _auth(session, access_token=token).request("GET", "sponds")

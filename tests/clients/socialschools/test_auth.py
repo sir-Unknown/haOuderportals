@@ -11,11 +11,13 @@ from aiohttp import ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
+from custom_components.ouderportalen.clients.errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
+)
 from custom_components.ouderportalen.clients.socialschools import (
-    SocialSchoolsApiError,
     SocialSchoolsAuth,
-    SocialSchoolsAuthError,
-    SocialSchoolsConnectionError,
     auth as auth_module,
 )
 
@@ -189,7 +191,7 @@ async def test_login_rejected(
     flow.add_submit(html_handler(page))
     flow.add_callback(html_handler("<html></html>"))
 
-    with pytest.raises(SocialSchoolsAuthError, match=message):
+    with pytest.raises(PortalAuthError, match=message):
         await _credentials_auth(session).async_get_access_token()
 
 
@@ -210,7 +212,7 @@ async def test_login_error_page(
         html_handler('<div class="alert alert-danger">invalid_scope</div>'),
     )
 
-    with pytest.raises(SocialSchoolsAuthError, match="invalid_scope"):
+    with pytest.raises(PortalAuthError, match="invalid_scope"):
         await _credentials_auth(session).async_get_access_token()
 
 
@@ -226,13 +228,13 @@ async def test_login_error_page_without_message(
     )
     aresponses.add(LOGIN_HOST, "/home/error", "GET", html_handler(""))
 
-    with pytest.raises(SocialSchoolsAuthError, match="error page"):
+    with pytest.raises(PortalAuthError, match="error page"):
         await _credentials_auth(session).async_get_access_token()
 
 
 @pytest.mark.parametrize(
     ("state", "error"),
-    [(None, None), ("forged", SocialSchoolsConnectionError)],
+    [(None, None), ("forged", PortalConnectionError)],
 )
 async def test_login_already_authorized(
     session: ClientSession,
@@ -276,7 +278,7 @@ async def test_login_page_without_return_url(
     )
     aresponses.add(LOGIN_HOST, "/Account/Login", "GET", html_handler("login"))
 
-    with pytest.raises(SocialSchoolsConnectionError, match="ReturnUrl"):
+    with pytest.raises(PortalConnectionError, match="ReturnUrl"):
         await _credentials_auth(session).async_get_access_token()
 
 
@@ -293,13 +295,13 @@ async def test_login_network_error(
         repeat=20,
     )
 
-    with pytest.raises(SocialSchoolsConnectionError, match="authorize"):
+    with pytest.raises(PortalConnectionError, match="authorize"):
         await _credentials_auth(session).async_get_access_token()
 
 
 async def test_no_credentials(session: ClientSession) -> None:
     """Without refresh token or credentials, signing in is an auth error."""
-    with pytest.raises(SocialSchoolsAuthError):
+    with pytest.raises(PortalAuthError):
         await SocialSchoolsAuth(session).async_get_access_token()
 
 
@@ -367,7 +369,7 @@ async def test_rejected_refresh_token_without_credentials(
 
     auth = _refresh_auth(session)
 
-    with pytest.raises(SocialSchoolsAuthError):
+    with pytest.raises(PortalAuthError):
         await auth.async_get_access_token()
     assert auth.refresh_token is None
 
@@ -394,16 +396,16 @@ async def test_rejected_refresh_token_falls_back_to_login(
     [
         (
             json_handler({"error_description": "bad client"}, status=401),
-            SocialSchoolsAuthError,
+            PortalAuthError,
             "401: bad client",
         ),
-        (status_handler(500, "oops"), SocialSchoolsConnectionError, "500$"),
-        (json_handler([], status=503), SocialSchoolsConnectionError, "503$"),
-        (json_handler([]), SocialSchoolsConnectionError, "JSON object"),
-        (json_handler({}), SocialSchoolsConnectionError, "access token"),
+        (status_handler(500, "oops"), PortalConnectionError, "500$"),
+        (json_handler([], status=503), PortalConnectionError, "503$"),
+        (json_handler([]), PortalConnectionError, "JSON object"),
+        (json_handler({}), PortalConnectionError, "access token"),
         (
             json_handler({"access_token": "a", "expires_in": "soon"}),
-            SocialSchoolsConnectionError,
+            PortalConnectionError,
             "expires_in",
         ),
     ],
@@ -438,9 +440,9 @@ async def test_api_rejected_token_is_renewed_once(
 @pytest.mark.parametrize(
     ("statuses", "error"),
     [
-        ([401, 401], SocialSchoolsAuthError),
-        ([403], SocialSchoolsApiError),
-        ([500], SocialSchoolsConnectionError),
+        ([401, 401], PortalAuthError),
+        ([403], PortalApiError),
+        ([500], PortalConnectionError),
     ],
 )
 async def test_api_errors(
@@ -456,9 +458,7 @@ async def test_api_errors(
 
     with pytest.raises(error) as exc_info:
         await _refresh_auth(session).request("GET", USER_PATH)
-    assert isinstance(exc_info.value, SocialSchoolsAuthError) == (
-        error is SocialSchoolsAuthError
-    )
+    assert isinstance(exc_info.value, PortalAuthError) == (error is PortalAuthError)
 
 
 async def test_api_invalid_json(
@@ -472,7 +472,7 @@ async def test_api_invalid_json(
 
     add_api(aresponses, USER_PATH, broken)
 
-    with pytest.raises(SocialSchoolsConnectionError):
+    with pytest.raises(PortalConnectionError):
         await _refresh_auth(session).request("GET", USER_PATH)
 
 
@@ -491,5 +491,5 @@ async def test_api_timeout(
 
     add_api(aresponses, USER_PATH, slow)
 
-    with pytest.raises(SocialSchoolsConnectionError):
+    with pytest.raises(PortalConnectionError):
         await _refresh_auth(session).request("GET", USER_PATH)

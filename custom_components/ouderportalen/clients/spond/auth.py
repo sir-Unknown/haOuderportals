@@ -17,12 +17,12 @@ from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
-from .const import API_BASE, LOGIN_PATH, REQUEST_TIMEOUT
-from .exceptions import (
-    SpondApiError,
-    SpondAuthError,
-    SpondConnectionError,
+from ..errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
 )
+from .const import API_BASE, LOGIN_PATH, REQUEST_TIMEOUT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,7 +109,7 @@ class SpondAuth:
         A token Spond rejects (401) is replaced once by signing in again, when
         the credentials are known; nothing else is retried: after a network
         error, a timeout or a server error, a `write` may have been carried
-        out. A 403, or a 4xx answer to a `write`, raises `SpondApiError`.
+        out. A 403, or a 4xx answer to a `write`, raises `PortalApiError`.
         """
         token = await self._async_token()
         status, data = await self._async_send(method, path, params, json_body, token)
@@ -121,16 +121,16 @@ class SpondAuth:
             )
         if status == 401:
             msg = "Spond rejected the token"
-            raise SpondAuthError(msg)
+            raise PortalAuthError(msg)
         if status == 403:
             msg = f"{path} is not available to this account ({status})"
-            raise SpondApiError(msg, status)
+            raise PortalApiError(msg, status=status)
         if write and _CLIENT_ERROR <= status < _SERVER_ERROR:
             msg = f"Spond refused the request with {status}"
-            raise SpondApiError(msg, status)
+            raise PortalApiError(msg, status=status)
         if not _SUCCESS <= status < _REDIRECT:
             msg = f"Spond returned {status}"
-            raise SpondConnectionError(msg)
+            raise PortalConnectionError(msg)
         return data
 
     @property
@@ -169,7 +169,7 @@ class SpondAuth:
     async def _async_login(self) -> None:
         if not self._has_credentials:
             msg = "No credentials to sign in with"
-            raise SpondAuthError(msg)
+            raise PortalAuthError(msg)
         body = {"email": self._email, "password": self._password}
         try:
             async with self._session.post(
@@ -179,24 +179,24 @@ class SpondAuth:
                 content = await resp.read()
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with Spond: {err!r}"
-            raise SpondConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
         if _CLIENT_ERROR <= status < _SERVER_ERROR:
             msg = f"Spond refused the sign-in ({status})"
-            raise SpondAuthError(msg)
+            raise PortalAuthError(msg)
         if status != _SUCCESS:
             msg = f"Spond sign-in returned {status}"
-            raise SpondConnectionError(msg)
+            raise PortalConnectionError(msg)
         try:
             data = json.loads(content)
         except ValueError as err:
             msg = "Spond returned an invalid sign-in response"
-            raise SpondConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
         parsed = (
             _parse_token(data.get("accessToken")) if isinstance(data, dict) else None
         )
         if parsed is None:
             msg = "Spond returned no access token"
-            raise SpondAuthError(msg)
+            raise PortalAuthError(msg)
         self._token, self._expires_at = parsed
 
     async def _async_send(
@@ -222,11 +222,11 @@ class SpondAuth:
                 content = await resp.read()
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with Spond: {err!r}"
-            raise SpondConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
         if not _SUCCESS <= status < _REDIRECT or not content:
             return status, None
         try:
             return status, json.loads(content)
         except ValueError as err:
             msg = "Spond returned an invalid JSON response"
-            raise SpondConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err

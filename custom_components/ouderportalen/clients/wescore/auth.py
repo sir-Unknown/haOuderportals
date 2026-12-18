@@ -10,6 +10,11 @@ from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
+from ..errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
+)
 from .const import (
     API_URL,
     GUARDIAN_PERMISSION,
@@ -18,11 +23,6 @@ from .const import (
     ME,
     REQUEST_TIMEOUT,
     TOKEN_HEADER,
-)
-from .exceptions import (
-    WeScoreApiError,
-    WeScoreAuthError,
-    WeScoreConnectionError,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,6 +49,11 @@ class _TokenRejectedError(Exception):
         self.category = category
 
 
+def _codes(category: str | None) -> list[str]:
+    """Return the GraphQL error category as the codes of an API error."""
+    return [category] if category else []
+
+
 @dataclass(slots=True, frozen=True)
 class _Response:
     """A decoded GraphQL response and the access token sent along, if any."""
@@ -61,7 +66,7 @@ def _as_object(data: Any, what: str) -> dict[str, Any]:
     """Return a JSON object, or raise for any other JSON value."""
     if not isinstance(data, dict):
         msg = f"Unexpected {what} response: expected a JSON object"
-        raise WeScoreConnectionError(msg)
+        raise PortalConnectionError(msg)
     return data
 
 
@@ -89,7 +94,7 @@ def _error_text(errors: list[dict[str, Any]]) -> str:
     return "; ".join(messages) or "Unknown GraphQL error"
 
 
-def _api_error(errors: list[dict[str, Any]], category: str | None) -> WeScoreApiError:
+def _api_error(errors: list[dict[str, Any]], category: str | None) -> PortalApiError:
     """Return the error for refused GraphQL errors, with their explanation.
 
     Like the web app, take the `reason` and the `validation` messages per
@@ -107,12 +112,16 @@ def _api_error(errors: list[dict[str, Any]], category: str | None) -> WeScoreApi
         for field, messages in (fields.items() if isinstance(fields, dict) else ())
         if isinstance(messages, list)
     }
-    details = [] if reason is None else [reason]
-    details += [f"{field}: {', '.join(m)}" for field, m in validation.items() if m]
+    parts = [] if reason is None else [reason]
+    parts += [f"{field}: {', '.join(m)}" for field, m in validation.items() if m]
     text = _error_text(errors)
-    if details:
-        text = f"{text} ({'; '.join(details)})"
-    return WeScoreApiError(text, category, reason=reason, validation=validation)
+    if parts:
+        text = f"{text} ({'; '.join(parts)})"
+    details: dict[str, Any] = {"validation": validation}
+    if reason is not None:
+        details["reason"] = reason
+    codes = [code for code in (category, reason) if code]
+    return PortalApiError(text, codes=codes, details=details)
 
 
 class WeScoreAuth:
@@ -168,7 +177,7 @@ class WeScoreAuth:
         """Sign in with the email and password, replacing the access token."""
         if not self._has_credentials:
             msg = "No credentials to sign in"
-            raise WeScoreAuthError(msg)
+            raise PortalAuthError(msg)
         await self._async_renew(self._access_token)
 
     async def async_logout(self) -> None:
@@ -199,13 +208,13 @@ class WeScoreAuth:
             # A token that still works for `me` lacks an ability for this
             # query: signing in again would not change that.
             if fresh or await self._async_token_works(token):
-                raise WeScoreApiError(str(err), err.category) from None
+                raise PortalApiError(str(err), codes=_codes(err.category)) from None
             _LOGGER.debug("Access token rejected, signing in again")
         token = await self._async_renew(token)
         try:
             return await self._async_execute(query, variables, token)
         except _TokenRejectedError as err:
-            raise WeScoreApiError(str(err), err.category) from None
+            raise PortalApiError(str(err), codes=_codes(err.category)) from None
 
     @property
     def _has_credentials(self) -> bool:
@@ -230,7 +239,7 @@ class WeScoreAuth:
                     if rejected is None
                     else "Access token rejected and no credentials to sign in again"
                 )
-                raise WeScoreAuthError(msg)
+                raise PortalAuthError(msg)
             self._access_token = await self._async_login()
             return self._access_token
 
@@ -261,12 +270,12 @@ class WeScoreAuth:
                     raise _TokenRejectedError(msg, None)
                 if resp.status != 200:
                     msg = f"API returned {resp.status}"
-                    raise WeScoreConnectionError(msg)
+                    raise PortalConnectionError(msg)
                 payload = await resp.json()
                 new_token = resp.headers.get(TOKEN_HEADER) or None
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with the WeScore API: {err!r}"
-            raise WeScoreConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
         return _Response(_as_object(payload, "GraphQL"), new_token)
 
     async def _async_execute(
@@ -284,7 +293,7 @@ class WeScoreAuth:
             if auth := next((c for c in categories if c in _AUTH_CATEGORIES), None):
                 raise _TokenRejectedError(text, auth)
             if "internal" in categories:
-                raise WeScoreConnectionError(f"API error: {text}")
+                raise PortalConnectionError(f"API error: {text}")
             raise _api_error(errors, categories[0])
         return _as_object(response.payload.get("data"), "GraphQL data")
 
@@ -299,31 +308,31 @@ class WeScoreAuth:
             )
         except _TokenRejectedError as err:
             msg = f"Sign-in failed: {err}"
-            raise WeScoreAuthError(msg) from None
+            raise PortalAuthError(msg) from None
 
         if errors := _errors(response.payload):
             text = _error_text(errors)
             if any(_category(error) == "internal" for error in errors):
-                raise WeScoreConnectionError(f"Sign-in failed: {text}")
-            raise WeScoreAuthError(f"Sign-in failed: {text}")
+                raise PortalConnectionError(f"Sign-in failed: {text}")
+            raise PortalAuthError(f"Sign-in failed: {text}")
 
         data = _as_object(response.payload.get("data"), "sign-in")
         login = _as_object(data.get("loginUser"), "sign-in")
         if next_step := login.get("next_step"):
             msg = f"Sign-in needs a second step ({next_step}), which is not supported"
-            raise WeScoreAuthError(msg)
+            raise PortalAuthError(msg)
 
         user = login.get("user")
         permissions = user.get("permissions") if isinstance(user, dict) else None
         if isinstance(permissions, list) and GUARDIAN_PERMISSION not in permissions:
             msg = "The account has no access to the parent app"
-            raise WeScoreAuthError(msg)
+            raise PortalAuthError(msg)
 
         token = login.get("access_token")
         if not isinstance(token, str) or not token:
             token = response.token
         if token is None:
             msg = "Sign-in response did not contain an access token"
-            raise WeScoreConnectionError(msg)
+            raise PortalConnectionError(msg)
         _LOGGER.debug("Signed in to %s", self._school)
         return token

@@ -11,7 +11,7 @@ import asyncio
 
 from aiohttp import ClientSession
 
-from pykovnet import KOVnetAuth, KOVnetClient, KOVnetTwoFactorRequiredError
+from pykovnet import KOVnetAuth, KOVnetClient, PortalVerificationRequiredError
 
 
 async def main() -> None:
@@ -19,7 +19,7 @@ async def main() -> None:
         auth = KOVnetAuth(session, email="parent@example.com", password="...")
         try:
             await auth.async_login()
-        except KOVnetTwoFactorRequiredError:
+        except PortalVerificationRequiredError:
             await auth.async_login(input("Code from the e-mail: "))
 
         client = KOVnetClient(auth)
@@ -51,18 +51,19 @@ bearer token.
 - The token is valid for about a year (`auth.token_expires_at`). Store
   `auth.token` and pass it as `token=` next time.
 - With `email` and `password`, a missing or rejected token is replaced by
-  signing in again. Without them, a rejected token raises `KOVnetAuthError`.
+  signing in again. Without them, a rejected token raises `PortalAuthError`.
 - Accounts with two-factor sign-in get a code by e-mail:
-  `KOVnetTwoFactorRequiredError` asks for `async_login(code)`. Signing in
+  `PortalVerificationRequiredError` asks for `async_login(code)`. Signing in
   again for a rejected token raises it too, so store the token.
 - One e-mail address can have accounts at several organizations
   (`auth.accounts`). Pass `user_id=` to pick one; by default the first parent
   account is used.
 
-Errors: `KOVnetError` (base), `KOVnetAuthError` (wrong credentials or a
-rejected token), `KOVnetTwoFactorRequiredError` (a code was e-mailed),
-`KOVnetConnectionError` (network errors, unexpected responses) and
-`KOVnetApiError` (other refusals, with the KOVnet `code` and `title`).
+Errors: `PortalError` (base), `PortalAuthError` (wrong credentials or a
+rejected token), `PortalVerificationRequiredError` (a code was e-mailed),
+`PortalConnectionError` (network errors, unexpected responses) and
+`PortalApiError` (other refusals; `codes` holds the KOVnet code). The errors
+are shared by all clients, in `clients/errors.py`.
 
 ## Data models
 

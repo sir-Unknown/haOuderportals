@@ -79,7 +79,7 @@ Downloads time out after 30 seconds without progress, not 30 seconds in total. M
 
 ### Write actions
 
-**Not yet verified against a live account.** The paths and payloads are taken from the web app's JavaScript (`app.socialschools.eu`); none was sent by this library, and the captures hold no examples. The docstrings say what is inferred, like the response of a new report. A write is never retried after a network error, a timeout or a server error, because Social Schools may have carried it out: `SocialSchoolsConnectionError` then means "unknown, check first".
+**Not yet verified against a live account.** The paths and payloads are taken from the web app's JavaScript (`app.socialschools.eu`); none was sent by this library, and the captures hold no examples. The docstrings say what is inferred, like the response of a new report. A write is never retried after a network error, a timeout or a server error, because Social Schools may have carried it out: `PortalConnectionError` then means "unknown, check first".
 
 | Method | What it does |
 | --- | --- |
@@ -96,11 +96,12 @@ Not supported: sending messages (left out on purpose) and requests for leave of 
 
 | Exception | Meaning | What to do |
 | --- | --- | --- |
-| `SocialSchoolsAuthError` | Credentials or refresh token rejected, or the sign-in failed | Ask for the credentials again |
-| `SocialSchoolsConnectionError` | Network error, timeout, server error or unexpected response | Retry later. After a write: check first, it may have been carried out |
-| `SocialSchoolsApiError` | Not allowed for the role (`status` 403), or a write refused with a 4xx status, like 409 or 410 for a time slot another family took | Do not retry or sign in again; skip that data, or read again and choose again |
+| `PortalAuthError` | Credentials or refresh token rejected, or the sign-in failed | Ask for the credentials again |
+| `PortalConnectionError` | Network error, timeout, server error or unexpected response | Retry later. After a write: check first, it may have been carried out |
+| `PortalApiError` | Not allowed for the role (`status` 403), or a write refused with a 4xx status, like 409 or 410 for a time slot another family took | Do not retry or sign in again; skip that data, or read again and choose again |
 
-All derive from `SocialSchoolsError`.
+All derive from `PortalError`; the errors are shared by all clients, in
+`clients/errors.py`.
 
 ## Installation
 

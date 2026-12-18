@@ -5,12 +5,12 @@ from __future__ import annotations
 from aiohttp import ClientSession, web
 import pytest
 
-from custom_components.ouderportalen.clients.wescore import (
-    WeScoreApiError,
-    WeScoreAuth,
-    WeScoreAuthError,
-    WeScoreConnectionError,
+from custom_components.ouderportalen.clients.errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
 )
+from custom_components.ouderportalen.clients.wescore import WeScoreAuth
 from custom_components.ouderportalen.clients.wescore.const import ME
 
 from .conftest import (
@@ -135,7 +135,7 @@ async def test_rejected_token_without_credentials(
 
     auth = _token_auth(session)
 
-    with pytest.raises(WeScoreAuthError, match="no credentials"):
+    with pytest.raises(PortalAuthError, match="no credentials"):
         await auth.request(ME)
     assert auth.access_token is None
 
@@ -149,9 +149,9 @@ async def test_missing_ability_is_api_error(
 
     auth = _token_auth(session)
 
-    with pytest.raises(WeScoreApiError, match="Not allowed") as err:
+    with pytest.raises(PortalApiError, match="Not allowed") as err:
         await auth.request("query Other { other }")
-    assert err.value.category == "authorization"
+    assert err.value.codes == ["authorization"]
     assert auth.access_token == TOKEN
 
 
@@ -162,7 +162,7 @@ async def test_fresh_token_refused_is_api_error(
     graphql.add(login_ok())
     graphql.add(error("authorization"))
 
-    with pytest.raises(WeScoreApiError):
+    with pytest.raises(PortalApiError):
         await _credentials_auth(session).request(ME)
     assert graphql.operations() == ["LoginUser", "Me"]
 
@@ -179,7 +179,7 @@ async def test_refused_after_new_sign_in_is_api_error(
         session, SCHOOL, email=EMAIL, password=PASSWORD, access_token=TOKEN
     )
 
-    with pytest.raises(WeScoreApiError):
+    with pytest.raises(PortalApiError):
         await auth.request(ME)
 
 
@@ -193,13 +193,13 @@ async def test_renew_keeps_token_of_other_request(session: ClientSession) -> Non
 @pytest.mark.parametrize(
     ("handler", "exception", "match"),
     [
-        (error("validation", "Bad input"), WeScoreApiError, "Bad input"),
-        (error(None, "Cannot query field"), WeScoreApiError, "Cannot query"),
-        (error("internal", "Server error"), WeScoreConnectionError, "Server"),
-        (json_handler({"errors": "x", "data": []}), WeScoreConnectionError, "data"),
-        (json_handler({"errors": [{}]}), WeScoreApiError, "Unknown GraphQL error"),
-        (json_handler([]), WeScoreConnectionError, "JSON object"),
-        (json_handler({}, status=500), WeScoreConnectionError, "500"),
+        (error("validation", "Bad input"), PortalApiError, "Bad input"),
+        (error(None, "Cannot query field"), PortalApiError, "Cannot query"),
+        (error("internal", "Server error"), PortalConnectionError, "Server"),
+        (json_handler({"errors": "x", "data": []}), PortalConnectionError, "data"),
+        (json_handler({"errors": [{}]}), PortalApiError, "Unknown GraphQL error"),
+        (json_handler([]), PortalConnectionError, "JSON object"),
+        (json_handler({}, status=500), PortalConnectionError, "500"),
     ],
 )
 async def test_request_errors(
@@ -224,29 +224,29 @@ async def test_invalid_json(session: ClientSession, graphql: GraphQL) -> None:
 
     graphql.add(handler)
 
-    with pytest.raises(WeScoreConnectionError, match="communicating"):
+    with pytest.raises(PortalConnectionError, match="communicating"):
         await _token_auth(session).request(ME)
 
 
 @pytest.mark.parametrize(
     ("handler", "exception", "match"),
     [
-        (error("authentication", "Wrong password"), WeScoreAuthError, "Wrong"),
-        (error(None, "Too many attempts"), WeScoreAuthError, "Too many"),
-        (error("internal"), WeScoreConnectionError, "Sign-in failed"),
-        (json_handler({}, status=401), WeScoreAuthError, "401"),
-        (data({"loginUser": None}), WeScoreConnectionError, "sign-in"),
+        (error("authentication", "Wrong password"), PortalAuthError, "Wrong"),
+        (error(None, "Too many attempts"), PortalAuthError, "Too many"),
+        (error("internal"), PortalConnectionError, "Sign-in failed"),
+        (json_handler({}, status=401), PortalAuthError, "401"),
+        (data({"loginUser": None}), PortalConnectionError, "sign-in"),
         (
             data({"loginUser": {"next_step": "MFA_CODE"}}),
-            WeScoreAuthError,
+            PortalAuthError,
             "MFA_CODE",
         ),
         (
             data({"loginUser": {"user": {"permissions": ["access-admin"]}}}),
-            WeScoreAuthError,
+            PortalAuthError,
             "no access",
         ),
-        (data({"loginUser": {"user": USER}}), WeScoreConnectionError, "token"),
+        (data({"loginUser": {"user": USER}}), PortalConnectionError, "token"),
     ],
 )
 async def test_login_errors(
@@ -270,9 +270,9 @@ async def test_no_token_and_no_credentials(session: ClientSession) -> None:
     """Without a token or credentials nothing can be requested."""
     auth = WeScoreAuth(session, SCHOOL)
 
-    with pytest.raises(WeScoreAuthError, match="No access token"):
+    with pytest.raises(PortalAuthError, match="No access token"):
         await auth.request(ME)
-    with pytest.raises(WeScoreAuthError, match="No credentials"):
+    with pytest.raises(PortalAuthError, match="No credentials"):
         await auth.async_login()
 
 

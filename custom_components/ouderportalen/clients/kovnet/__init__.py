@@ -4,13 +4,6 @@ from __future__ import annotations
 
 from .auth import KOVnetAuth, token_expiry
 from .client import KOVnetClient
-from .exceptions import (
-    KOVnetApiError,
-    KOVnetAuthError,
-    KOVnetConnectionError,
-    KOVnetError,
-    KOVnetTwoFactorRequiredError,
-)
 from .models import (
     Account,
     Chat,
@@ -38,13 +31,8 @@ __all__ = [
     "Closing",
     "ClosingDate",
     "Group",
-    "KOVnetApiError",
     "KOVnetAuth",
-    "KOVnetAuthError",
     "KOVnetClient",
-    "KOVnetConnectionError",
-    "KOVnetError",
-    "KOVnetTwoFactorRequiredError",
     "Location",
     "Message",
     "Newsletter",

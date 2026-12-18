@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from ..errors import PortalConnectionError
 from .auth import SpondAuth
 from .const import RESPONSE_PATH, SPOND_PATH, SPONDS_PATH, UPDATES_PATH
-from .exceptions import SpondConnectionError
 from .models import ResponseStatus, Spond, SpondUpdate, status_of
 
 
@@ -24,14 +24,14 @@ def _api_bool(value: bool) -> str:
 def _as_list(data: Any, what: str) -> list[dict[str, Any]]:
     if not isinstance(data, list):
         msg = f"Unexpected {what} response"
-        raise SpondConnectionError(msg)
+        raise PortalConnectionError(msg)
     return [item for item in data if isinstance(item, dict)]
 
 
 def _as_object(data: Any, what: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         msg = f"Unexpected {what} response"
-        raise SpondConnectionError(msg)
+        raise PortalConnectionError(msg)
     return data
 
 
@@ -97,9 +97,9 @@ class SpondClient:
         yet sent by this library to a live account. Paid events and a reason to
         decline are not supported.
 
-        A `SpondConnectionError`, like a timeout, does not tell whether the
+        A `PortalConnectionError`, like a timeout, does not tell whether the
         response was saved; it is not retried. Raises `ValueError` for a
-        member the user does not answer for, and `SpondApiError` when Spond
+        member the user does not answer for, and `PortalApiError` when Spond
         refuses it, like for an event that is closed.
         """
         if spond.id is None:

@@ -8,10 +8,10 @@ from typing import Any
 from aresponses import ResponsesMockServer
 import pytest
 
+from custom_components.ouderportalen.clients.errors import PortalConnectionError
 from custom_components.ouderportalen.clients.kovnet import (
     KOVnetAuth,
     KOVnetClient,
-    KOVnetConnectionError,
 )
 
 from .conftest import LOCATION, add_api, json_handler, ok
@@ -347,7 +347,7 @@ async def test_chat_messages_unexpected(
 ) -> None:
     add_api(aresponses, "chats/messages", json_handler(ok({})))
 
-    with pytest.raises(KOVnetConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_get_chat_messages(61, 81)
 
 
@@ -392,5 +392,5 @@ async def test_unexpected_body(
 ) -> None:
     add_api(aresponses, path, json_handler(ok(body)))
 
-    with pytest.raises(KOVnetConnectionError, match="Unexpected"):
+    with pytest.raises(PortalConnectionError, match="Unexpected"):
         await call(client)

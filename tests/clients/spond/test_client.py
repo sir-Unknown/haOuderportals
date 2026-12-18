@@ -9,12 +9,14 @@ from typing import Any
 from aresponses import ResponsesMockServer
 import pytest
 
+from custom_components.ouderportalen.clients.errors import (
+    PortalApiError,
+    PortalConnectionError,
+)
 from custom_components.ouderportalen.clients.spond import (
     ResponseStatus,
     Spond,
-    SpondApiError,
     SpondClient,
-    SpondConnectionError,
     SpondTask,
 )
 
@@ -297,7 +299,7 @@ async def test_unexpected_response(
     """An answer of the wrong shape is a connection error."""
     add(aresponses, path, json_handler({} if path != "sponds/S-1" else []))
 
-    with pytest.raises(SpondConnectionError):
+    with pytest.raises(PortalConnectionError):
         await call(client)
 
 
@@ -369,7 +371,7 @@ async def test_respond_refused(
         method="PUT",
     )
 
-    with pytest.raises(SpondApiError) as err:
+    with pytest.raises(PortalApiError) as err:
         await client.async_respond(Spond.from_api(SPOND), CHILD, accepted=False)
 
     assert err.value.status == 409
@@ -387,7 +389,7 @@ async def test_respond_not_retried(
         repeat=2,
     )
 
-    with pytest.raises(SpondConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_respond(Spond.from_api(SPOND), CHILD, accepted=True)
 
     assert len(calls) == 1

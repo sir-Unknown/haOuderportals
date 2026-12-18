@@ -5,13 +5,6 @@ from __future__ import annotations
 from .auth import MediaStream, OuderportaalAuth
 from .client import OuderportaalClient
 from .enums import AbsenceReason
-from .exceptions import (
-    OuderportaalApiError,
-    OuderportaalAuthError,
-    OuderportaalConnectionError,
-    OuderportaalError,
-    OuderportaalVerificationRequiredError,
-)
 from .models import (
     AbsenceDay,
     AbsenceSlot,
@@ -74,13 +67,8 @@ __all__ = [
     "Newsletters",
     "Notifications",
     "OtherParent",
-    "OuderportaalApiError",
     "OuderportaalAuth",
-    "OuderportaalAuthError",
     "OuderportaalClient",
-    "OuderportaalConnectionError",
-    "OuderportaalError",
-    "OuderportaalVerificationRequiredError",
     "Parent",
     "Photo",
     "PlanningPart",

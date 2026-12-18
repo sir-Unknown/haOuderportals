@@ -6,13 +6,13 @@ from aiohttp import ClientError, ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.ouderportaal import (
-    OuderportaalApiError,
-    OuderportaalAuth,
-    OuderportaalAuthError,
-    OuderportaalConnectionError,
-    OuderportaalVerificationRequiredError,
+from custom_components.ouderportalen.clients.errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
+    PortalVerificationRequiredError,
 )
+from custom_components.ouderportalen.clients.ouderportaal import OuderportaalAuth
 
 from .conftest import (
     HOST,
@@ -110,7 +110,7 @@ async def test_renewal_server_error(
     add_api(aresponses, "/parent", json_handler(envelope({})))
 
     await auth.request("GET", "/parent")
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await auth.request("GET", "/parent")
 
 
@@ -129,9 +129,9 @@ async def test_rejected_token_is_renewed_once(
 @pytest.mark.parametrize(
     ("status", "error"),
     [
-        (401, OuderportaalAuthError),
-        (403, OuderportaalApiError),
-        (500, OuderportaalConnectionError),
+        (401, PortalAuthError),
+        (403, PortalApiError),
+        (500, PortalConnectionError),
     ],
 )
 async def test_request_errors(
@@ -154,7 +154,7 @@ async def test_envelope_with_failed_result(
     add_auth(aresponses, "login", token_handler())
     add_api(aresponses, "/parent", json_handler(envelope(None, result=False)))
 
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await auth.request("GET", "/parent")
 
 
@@ -172,9 +172,9 @@ async def test_login_rejected(
 ) -> None:
     add_auth(aresponses, "login", json_handler(error_body("login.result.failed"), 401))
 
-    with pytest.raises(OuderportaalAuthError, match=r"login\.result\.failed") as err:
+    with pytest.raises(PortalAuthError, match=r"login\.result\.failed") as err:
         await auth.async_login()
-    assert not isinstance(err.value, OuderportaalVerificationRequiredError)
+    assert not isinstance(err.value, PortalVerificationRequiredError)
 
 
 @pytest.mark.parametrize(
@@ -186,7 +186,7 @@ async def test_login_needs_verification_code(
 ) -> None:
     add_auth(aresponses, "login", json_handler(error_body(code), 400))
 
-    with pytest.raises(OuderportaalVerificationRequiredError):
+    with pytest.raises(PortalVerificationRequiredError):
         await auth.async_login()
 
 
@@ -196,7 +196,7 @@ async def test_login_needs_verification_flag(
 ) -> None:
     add_auth(aresponses, "login", json_handler({flag: True, "authToken": "jwt-1"}))
 
-    with pytest.raises(OuderportaalVerificationRequiredError):
+    with pytest.raises(PortalVerificationRequiredError):
         await auth.async_login()
 
 
@@ -217,7 +217,7 @@ async def test_login_unexpected_response(
 
     add_auth(aresponses, "login", handler)
 
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await auth.async_login()
 
 
@@ -251,13 +251,13 @@ async def test_transport_errors(session: ClientSession) -> None:
         raise ClientError
 
     auth._session = type("Broken", (), {"put": fail, "request": fail, "get": fail})()
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await auth.async_login()
-    with pytest.raises(OuderportaalConnectionError, match="Error downloading"):
+    with pytest.raises(PortalConnectionError, match="Error downloading"):
         await auth.download("https://media.example.com/photo.jpg")
     auth._token = "jwt-1"  # noqa: S105
     auth._expires_at = float("inf")
-    with pytest.raises(OuderportaalConnectionError):
+    with pytest.raises(PortalConnectionError):
         await auth.request("GET", "/parent")
 
 

@@ -18,11 +18,11 @@ from typing import Any
 from aiohttp import ClientError, ClientResponse, ClientSession, ClientTimeout
 from yarl import URL
 
-from .exceptions import (
-    OuderportaalApiError,
-    OuderportaalAuthError,
-    OuderportaalConnectionError,
-    OuderportaalVerificationRequiredError,
+from ..errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
+    PortalVerificationRequiredError,
 )
 
 REFRESH_COOKIE = "__Host-refresh_token"
@@ -68,16 +68,16 @@ def unwrap(data: Any, path: str, *, write: bool = False) -> Any:
     adds `availableCareTypes`); those are dropped. Responses without the
     envelope are returned as is. An envelope with `result: false` is an
     error: for a `write` the portal refused the request
-    (`OuderportaalApiError`), otherwise the response is unusable.
+    (`PortalApiError`), otherwise the response is unusable.
     """
     if isinstance(data, dict) and {"result", "payload"} <= data.keys():
         if data.get("result") is False:
             codes = _message_codes(data)
             if write:
                 msg = f"{path} was refused: {codes}"
-                raise OuderportaalApiError(msg, message_codes=codes)
+                raise PortalApiError(msg, codes=codes)
             msg = f"{path} returned an error: {codes}"
-            raise OuderportaalConnectionError(msg)
+            raise PortalConnectionError(msg)
         return data["payload"]
     return data
 
@@ -108,7 +108,7 @@ class MediaStream:
                 yield chunk
         except _TRANSPORT_ERRORS as err:
             msg = f"Error downloading media: {err!r}"
-            raise OuderportaalConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
     async def read(self) -> bytes:
         """Return the whole content of the file."""
@@ -116,7 +116,7 @@ class MediaStream:
             return await self._response.read()
         except _TRANSPORT_ERRORS as err:
             msg = f"Error downloading media: {err!r}"
-            raise OuderportaalConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
 
 class OuderportaalAuth:
@@ -153,7 +153,7 @@ class OuderportaalAuth:
     async def async_login(self) -> None:
         """Sign in with username and password.
 
-        Raises `OuderportaalVerificationRequiredError` when the portal asks
+        Raises `PortalVerificationRequiredError` when the portal asks
         for a second factor, a captcha or a password reset.
         """
         body = {
@@ -167,18 +167,18 @@ class OuderportaalAuth:
         if status in (400, 401, 403):
             if _VERIFICATION_CODES.intersection(codes):
                 msg = f"Login needs a step on the website: {codes}"
-                raise OuderportaalVerificationRequiredError(msg)
+                raise PortalVerificationRequiredError(msg)
             msg = f"Login rejected: {codes or status}"
-            raise OuderportaalAuthError(msg)
+            raise PortalAuthError(msg)
         if status != 200 or not isinstance(data, dict):
             msg = f"Login returned {status}"
-            raise OuderportaalConnectionError(msg)
+            raise PortalConnectionError(msg)
         if data.get("secondFactorRequired"):
             msg = "Login needs a second factor; sign in on the website first"
-            raise OuderportaalVerificationRequiredError(msg)
+            raise PortalVerificationRequiredError(msg)
         if data.get("mustResetPassword"):
             msg = "Login needs a password reset; sign in on the website first"
-            raise OuderportaalVerificationRequiredError(msg)
+            raise PortalVerificationRequiredError(msg)
         self._store(data, "login")
 
     async def async_logout(self) -> None:
@@ -213,7 +213,7 @@ class OuderportaalAuth:
         `path` is relative to `/restservices-parent`. A rejected token is
         renewed once before giving up. Nothing else is retried: after a
         network error, a timeout or a server error, a `write` may have been
-        carried out. A write the portal refuses raises `OuderportaalApiError`.
+        carried out. A write the portal refuses raises `PortalApiError`.
         """
         status, data = await self._async_send(method, path, params, json)
         if status == 401:
@@ -221,15 +221,15 @@ class OuderportaalAuth:
             status, data = await self._async_send(method, path, params, json)
         if status == 401:
             msg = f"{path} returned {status}"
-            raise OuderportaalAuthError(msg)
+            raise PortalAuthError(msg)
         if status == 403:
             # A part of the portal the organisation did not enable for the
             # account; signing in again does not help.
             msg = f"{path} is not available to this account ({status})"
-            raise OuderportaalApiError(msg)
+            raise PortalApiError(msg, status=status)
         if status != 200:
             msg = f"{path} returned {status}"
-            raise OuderportaalConnectionError(msg)
+            raise PortalConnectionError(msg)
         return unwrap(data, path, write=write)
 
     @asynccontextmanager
@@ -247,11 +247,11 @@ class OuderportaalAuth:
             )
         except _TRANSPORT_ERRORS as err:
             msg = f"Error downloading media: {err!r}"
-            raise OuderportaalConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
         try:
             if resp.status != 200:
                 msg = f"Media download returned {resp.status}"
-                raise OuderportaalConnectionError(msg)
+                raise PortalConnectionError(msg)
             yield MediaStream(resp)
         finally:
             resp.release()
@@ -281,7 +281,7 @@ class OuderportaalAuth:
                 return resp.status, await resp.json(content_type=None)
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with the portal: {err!r}"
-            raise OuderportaalConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
     async def _async_renew(self) -> bool:
         """Renew the token with the refresh cookie; return whether it worked."""
@@ -292,7 +292,7 @@ class OuderportaalAuth:
             return False
         if status != 200:
             msg = f"Token renewal returned {status}"
-            raise OuderportaalConnectionError(msg)
+            raise PortalConnectionError(msg)
         self._store(unwrap(data, "token"), "token")
         return True
 
@@ -320,7 +320,7 @@ class OuderportaalAuth:
                 return resp.status, data
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with the portal: {err!r}"
-            raise OuderportaalConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
     def _keep_refresh_cookie(self, resp: ClientResponse) -> None:
         if (cookie := resp.cookies.get(REFRESH_COOKIE)) is not None:
@@ -331,7 +331,7 @@ class OuderportaalAuth:
         token = data.get("authToken") if isinstance(data, dict) else None
         if not isinstance(token, str) or not token:
             msg = f"auth-api/{endpoint} returned no token"
-            raise OuderportaalConnectionError(msg)
+            raise PortalConnectionError(msg)
         expiration = data.get("expiration")
         if isinstance(expiration, int | float) and not isinstance(expiration, bool):
             expires_at = expiration / 1000

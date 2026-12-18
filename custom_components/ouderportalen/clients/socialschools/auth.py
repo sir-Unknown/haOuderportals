@@ -24,6 +24,11 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 from yarl import URL
 
+from ..errors import (
+    PortalApiError,
+    PortalAuthError,
+    PortalConnectionError,
+)
 from .const import (
     API_BASE,
     AUTHORIZATION_ENDPOINT,
@@ -33,11 +38,6 @@ from .const import (
     REQUEST_TIMEOUT,
     SCOPE,
     TOKEN_ENDPOINT,
-)
-from .exceptions import (
-    SocialSchoolsApiError,
-    SocialSchoolsAuthError,
-    SocialSchoolsConnectionError,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -120,7 +120,7 @@ def _as_object(data: Any, what: str) -> dict[str, Any]:
     """Return a JSON object, or raise for any other JSON value."""
     if not isinstance(data, dict):
         msg = f"Unexpected {what} response: expected a JSON object"
-        raise SocialSchoolsConnectionError(msg)
+        raise PortalConnectionError(msg)
     return data
 
 
@@ -128,7 +128,7 @@ def _as_list(data: Any, what: str) -> list[dict[str, Any]]:
     """Return the objects of a JSON array, or raise for any other JSON value."""
     if not isinstance(data, list):
         msg = f"Unexpected {what} response: expected a JSON array"
-        raise SocialSchoolsConnectionError(msg)
+        raise PortalConnectionError(msg)
     return [item for item in data if isinstance(item, dict)]
 
 
@@ -230,7 +230,7 @@ class MediaStream:
                 yield chunk
         except _TRANSPORT_ERRORS as err:
             msg = f"Error downloading media: {err!r}"
-            raise SocialSchoolsConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
     async def read(self) -> bytes:
         """Return the whole content of the file."""
@@ -238,7 +238,7 @@ class MediaStream:
             return await self._response.read()
         except _TRANSPORT_ERRORS as err:
             msg = f"Error downloading media: {err!r}"
-            raise SocialSchoolsConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
 
 class SocialSchoolsAuth:
@@ -289,7 +289,7 @@ class SocialSchoolsAuth:
             if self._refresh_token:
                 try:
                     tokens = await self._async_refresh()
-                except SocialSchoolsAuthError:
+                except PortalAuthError:
                     self._refresh_token = None
                     if not has_credentials:
                         raise
@@ -299,7 +299,7 @@ class SocialSchoolsAuth:
 
             if not has_credentials:
                 msg = "No refresh token and no credentials to sign in"
-                raise SocialSchoolsAuthError(msg)
+                raise PortalAuthError(msg)
 
             return self._store(await self._async_login())
 
@@ -319,7 +319,7 @@ class SocialSchoolsAuth:
         is retried: after a network error, a timeout or a server error, a
         `write` may have been carried out. A response without content returns
         `None`. A 403 (not allowed for the role), or a `write` that Social
-        Schools refuses with a 4xx status, raises `SocialSchoolsApiError`.
+        Schools refuses with a 4xx status, raises `PortalApiError`.
         """
         status, data = await self._async_send(method, path, headers, params, json)
         if status == 401:
@@ -327,18 +327,18 @@ class SocialSchoolsAuth:
             status, data = await self._async_send(method, path, headers, params, json)
         if status == 401:
             msg = f"API returned {status}"
-            raise SocialSchoolsAuthError(msg)
+            raise PortalAuthError(msg)
         if status == 403:
             # Not allowed for this role, like a part the school did not
             # enable; signing in again does not help.
             msg = f"{path} is not available to this role ({status})"
-            raise SocialSchoolsApiError(msg, status)
+            raise PortalApiError(msg, status=status)
         if write and _CLIENT_ERROR <= status < _SERVER_ERROR:
             msg = f"API refused the request with {status}"
-            raise SocialSchoolsApiError(msg, status)
+            raise PortalApiError(msg, status=status)
         if not _SUCCESS <= status < _REDIRECT:
             msg = f"API returned {status}"
-            raise SocialSchoolsConnectionError(msg)
+            raise PortalConnectionError(msg)
         return data
 
     @asynccontextmanager
@@ -356,11 +356,11 @@ class SocialSchoolsAuth:
             )
         except _TRANSPORT_ERRORS as err:
             msg = f"Error downloading media: {err!r}"
-            raise SocialSchoolsConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
         try:
             if resp.status != 200:
                 msg = f"Media download returned {resp.status}"
-                raise SocialSchoolsConnectionError(msg)
+                raise PortalConnectionError(msg)
             yield MediaStream(resp)
         finally:
             resp.release()
@@ -401,7 +401,7 @@ class SocialSchoolsAuth:
                 return resp.status, await resp.json(content_type=None)
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with the Social Schools API: {err!r}"
-            raise SocialSchoolsConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
     def _valid_access_token(self) -> str | None:
         """Return the access token if it has not expired yet."""
@@ -443,25 +443,25 @@ class SocialSchoolsAuth:
                     detail = await self._async_error_detail(resp)
                     msg = f"Token endpoint returned {resp.status}{detail}"
                     if resp.status in (400, 401):
-                        raise SocialSchoolsAuthError(msg)
-                    raise SocialSchoolsConnectionError(msg)
+                        raise PortalAuthError(msg)
+                    raise PortalConnectionError(msg)
                 payload = _as_object(await resp.json(), "token endpoint")
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with the token endpoint: {err!r}"
-            raise SocialSchoolsConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
         _LOGGER.debug("Token response keys: %s", sorted(payload))
 
         access_token = payload.get("access_token")
         if not isinstance(access_token, str) or not access_token:
             msg = "Token endpoint response did not contain an access token"
-            raise SocialSchoolsConnectionError(msg)
+            raise PortalConnectionError(msg)
         refresh_token = payload.get("refresh_token")
         try:
             expires_in = int(payload.get("expires_in", 3600))
         except (TypeError, ValueError) as err:
             msg = "Token endpoint returned an invalid expires_in"
-            raise SocialSchoolsConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
         return _Tokens(
             access_token=access_token,
@@ -504,11 +504,11 @@ class SocialSchoolsAuth:
                 html = await resp.text()
         except _TRANSPORT_ERRORS as err:
             msg = f"Error during {step}: {err!r}"
-            raise SocialSchoolsConnectionError(msg) from err
+            raise PortalConnectionError(msg) from err
 
         _LOGGER.debug("%s ended at %s", step, _safe_url(final_url))
         if urlsplit(final_url).path == "/home/error":
-            raise SocialSchoolsAuthError(
+            raise PortalAuthError(
                 _extract_error_text(html) or "Sign-in ended at an error page"
             )
         return final_url, html
@@ -550,7 +550,7 @@ class SocialSchoolsAuth:
 
         if returned_state != state:
             msg = "State mismatch during sign-in"
-            raise SocialSchoolsConnectionError(msg)
+            raise PortalConnectionError(msg)
 
         # 3. Exchange the authorization code for tokens.
         return await self._async_post_tokens(
@@ -575,7 +575,7 @@ class SocialSchoolsAuth:
         )
         if not return_url:
             msg = "Sign-in page did not provide a ReturnUrl"
-            raise SocialSchoolsConnectionError(msg)
+            raise PortalConnectionError(msg)
 
         # 2. Post the login form.
         action_url, params, payload = _build_login_form(
@@ -601,7 +601,7 @@ class SocialSchoolsAuth:
         if code is not None:
             return code, state
 
-        raise SocialSchoolsAuthError(
+        raise PortalAuthError(
             _extract_error_text(post_html)
             or "Sign-in did not complete; check the username and password"
         )

@@ -412,9 +412,9 @@ class SocialSchoolsClient:
         and the end as the day after the last one. Inferred: the response is
         the new report; `None` when Social Schools sends no content.
 
-        A `SocialSchoolsConnectionError`, like a timeout, does not tell
+        A `PortalConnectionError`, like a timeout, does not tell
         whether the absence was reported; it is not retried. Raises
-        `ValueError` for invalid input, and `SocialSchoolsApiError` when
+        `ValueError` for invalid input, and `PortalApiError` when
         Social Schools refuses it, like 409 for a student that is still
         absent without an end.
         """
@@ -526,7 +526,7 @@ class SocialSchoolsClient:
         (parent planner): `PUT /api/v1/meetings/sets/{set}/timeslots/{slot}`
         with the time slot as it was read (`id`, `start`, `end`, `blockId`,
         `timestamp`, `notes`), its `meetingId` and status `ASSIGNED`. A slot
-        that another family took raises `SocialSchoolsApiError` with status
+        that another family took raises `PortalApiError` with status
         409 or 410: read the round again and pick another one.
         """
         if not timeslot.available:

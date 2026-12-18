@@ -9,7 +9,10 @@ from aiohttp import ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.spond import SpondAuth, SpondClient
+from custom_components.ouderportalen.clients.spond import (
+    SpondAuth,
+    SpondClient,
+)
 
 API_HOST = "api.spond.com"
 API_PREFIX = "/core/v1/"

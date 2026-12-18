@@ -7,9 +7,9 @@ from contextlib import AbstractAsyncContextManager
 from datetime import UTC, date, datetime
 from typing import Any
 
+from ..errors import PortalApiError, PortalConnectionError
 from .auth import MediaStream, OuderportaalAuth
 from .enums import AbsenceReason
-from .exceptions import OuderportaalApiError, OuderportaalConnectionError
 from .models import (
     AbsenceDay,
     AbsenceSlot,
@@ -47,14 +47,14 @@ def _api_instant(millis: int) -> str:
 def _as_object(data: Any, what: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         msg = f"Unexpected {what} response"
-        raise OuderportaalConnectionError(msg)
+        raise PortalConnectionError(msg)
     return data
 
 
 def _as_list(data: Any, what: str) -> list[dict[str, Any]]:
     if not isinstance(data, list):
         msg = f"Unexpected {what} response"
-        raise OuderportaalConnectionError(msg)
+        raise PortalConnectionError(msg)
     return [item for item in data if isinstance(item, dict)]
 
 
@@ -64,8 +64,8 @@ class OuderportaalClient:
     The write methods are not yet verified against a live account: their
     paths and payloads are taken from the parent web app. A write is never
     retried after a network error or a timeout, because the portal may have
-    carried it out (`OuderportaalConnectionError`); a request the portal
-    refuses raises `OuderportaalApiError`.
+    carried it out (`PortalConnectionError`); a request the portal
+    refuses raises `PortalApiError`.
     """
 
     def __init__(self, auth: OuderportaalAuth) -> None:
@@ -222,7 +222,7 @@ class OuderportaalClient:
         `{hasValidationMessages, ...}` payload that extra days return.
 
         Raises `ValueError` for no slots or one the parent cannot report,
-        and `OuderportaalApiError` when the portal refuses it.
+        and `PortalApiError` when the portal refuses it.
         """
         reason = AbsenceReason(reason)
         by_child: dict[str, list[dict[str, Any]]] = {}
@@ -308,7 +308,7 @@ class OuderportaalClient:
         )
         if not isinstance(data, list):
             msg = "Unexpected expiry options response"
-            raise OuderportaalConnectionError(msg)
+            raise PortalConnectionError(msg)
         return [
             item
             for item in data
@@ -363,7 +363,7 @@ class OuderportaalClient:
         `paidRemainingOnInvoice` is false.
 
         Raises `ValueError` for no slots or an atomic request that is not for
-        one day with `on_hold_until`, and `OuderportaalApiError` when the
+        one day with `on_hold_until`, and `PortalApiError` when the
         portal refuses it.
         """
         body = _extra_body(slots, remarks, atomic, on_hold_until)
@@ -375,7 +375,9 @@ class OuderportaalClient:
         result = BookingResult(_as_object(data, "booking"))
         if result.has_validation_messages:
             msg = f"{path} was refused: {result.child_validation_messages}"
-            raise OuderportaalApiError(msg, validation=result.child_validation_messages)
+            raise PortalApiError(
+                msg, details={"validation": result.child_validation_messages}
+            )
         return result
 
 

@@ -8,14 +8,16 @@ from typing import Any
 from aiohttp import ClientSession
 import pytest
 
+from custom_components.ouderportalen.clients.errors import (
+    PortalApiError,
+    PortalConnectionError,
+)
 from custom_components.ouderportalen.clients.wescore import (
     LessonSlot,
     ParentAppConfig,
     PlannedLesson,
-    WeScoreApiError,
     WeScoreAuth,
     WeScoreClient,
-    WeScoreConnectionError,
 )
 
 from .conftest import SCHOOL, TOKEN, GraphQL, data, error, json_handler
@@ -94,7 +96,7 @@ async def test_report_absence_not_retried(
     """A server error is not retried: the child may have been signed off."""
     graphql.add(json_handler({}, status=500), repeat=2)
 
-    with pytest.raises(WeScoreConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_report_absence("61", PUPIL_UUID, "Ziek")
 
     assert len(graphql.calls) == 1
@@ -155,12 +157,14 @@ async def test_report_absence_refused(client: WeScoreClient, graphql: GraphQL) -
         )
     )
 
-    with pytest.raises(WeScoreApiError, match="too_late") as err:
+    with pytest.raises(PortalApiError, match="too_late") as err:
         await client.async_report_absence("61", PUPIL_UUID, "Ziek")
 
-    assert err.value.category == "validation"
-    assert err.value.reason == "too_late"
-    assert err.value.validation == {"input.reason": ["reason_required"]}
+    assert err.value.codes == ["validation", "too_late"]
+    assert err.value.details == {
+        "reason": "too_late",
+        "validation": {"input.reason": ["reason_required"]},
+    }
     assert "input.reason: reason_required" in str(err.value)
 
 
@@ -170,12 +174,12 @@ async def test_report_absence_refused_without_extensions(
     """A refusal without an explanation keeps the plain message."""
     graphql.add(error("validation", "Bad input"))
 
-    with pytest.raises(WeScoreApiError) as err:
+    with pytest.raises(PortalApiError) as err:
         await client.async_report_absence("61", PUPIL_UUID, "Ziek")
 
     assert str(err.value) == "Bad input"
-    assert err.value.reason is None
-    assert err.value.validation == {}
+    assert err.value.codes == ["validation"]
+    assert err.value.details == {"validation": {}}
 
 
 async def test_get_reassign_info(client: WeScoreClient, graphql: GraphQL) -> None:
@@ -300,7 +304,7 @@ async def test_write_unexpected_response(
     """A response without the lesson is an unexpected response."""
     graphql.add(data({"plannedLessonCancel": None}))
 
-    with pytest.raises(WeScoreConnectionError):
+    with pytest.raises(PortalConnectionError):
         await client.async_report_absence("61", PUPIL_UUID, "Ziek")
 
 
