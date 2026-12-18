@@ -6,6 +6,12 @@ school (WeScore), childcare (KOVnet and the Konnect ouderportaal), school
 Assistant; what to do with it (like scanning messages for tasks) is up to your
 own automations.
 
+## Installation
+
+Add this repository as a custom repository of type *Integration* in HACS and
+install **Ouderportalen**, or copy `custom_components/ouderportalen/` into the
+`custom_components` folder of your configuration. Restart Home Assistant.
+
 ## Setup
 
 Add the integration once per account: **Settings → Devices & services → Add
@@ -88,6 +94,43 @@ unloaded.
 The integration reads every portal each 15 minutes and stores a renewed token.
 When a portal refuses the session, Home Assistant asks to sign in again;
 **Reconfigure** changes the credentials of an account.
+
+## Known limitations
+
+- Several writes follow the portals' web and mobile apps but are not yet
+  confirmed with a live account (see `todo.md`): signing off for and booking
+  WeScore lessons, extra days in the ouderportaal, booking parent-teacher
+  meetings in Social Schools and answering Spond activities. Check the result
+  in the portal itself.
+- The agenda covers a week back and about two months ahead; WeScore lessons
+  eight weeks ahead.
+- KOVnet offers no absence reports or bookings; Spond has no bookings and no
+  reason for declining.
+- Extra-day options show no cost (the ouderportaal calculates it per
+  selection); requests are billed on the invoice, credit is not used.
+- Spond renews its session with the refresh token, and asks for a code with
+  two-factor authentication; both follow the Android app and are not yet
+  confirmed with a live account.
+- A child added to a portal gets its sensors after the account is reloaded.
+- Files can be downloaded from the last update only: the portals' links
+  expire.
+
+## Troubleshooting
+
+- **Sign in again** is asked when a portal refuses the stored session, like
+  after a password change. KOVnet and Spond can then ask for a code.
+- For errors, turn on debug logging for the integration (its page, ⋮ →
+  *Enable debug logging*), repeat the action and download the log. The
+  **diagnostics** of an account show the counts of what was read, without
+  names, texts or credentials.
+- `invalid_organization`: give only the name before the domain, like
+  `example` for `example.we-score.nl` or `example.ouderportaal.nl`.
+
+## Removal
+
+Remove an account under **Settings → Devices & services → Ouderportalen** (⋮ →
+*Delete*); its cached files are removed with it. Remove the integration in
+HACS, or delete `custom_components/ouderportalen/`, and restart Home Assistant.
 
 ## Layout
 
