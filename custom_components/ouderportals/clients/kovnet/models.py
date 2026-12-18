@@ -147,6 +147,27 @@ class Account(ApiModel):
 
 
 @dataclass(frozen=True, slots=True)
+class ChildContract(_Model):
+    """An active contract of a child: only what the schedule needs.
+
+    `parents_id` is the parent account the contract is of, which a request to
+    the schedule names.
+    """
+
+    FIELDS: ClassVar[Fields] = {"id": None, "location_id": None, "parents_id": None}
+
+    @property
+    def location_id(self) -> int | None:
+        """Return the ID of the location."""
+        return _int(self.raw_data, "location_id")
+
+    @property
+    def parents_id(self) -> int | None:
+        """Return the ID of the parent account of the contract."""
+        return _int(self.raw_data, "parents_id")
+
+
+@dataclass(frozen=True, slots=True)
 class Child(_Model):
     """A child of the user."""
 
@@ -155,7 +176,7 @@ class Child(_Model):
         "location_id": None,
         "firstname": None,
         "normal_name": None,
-        "contract_ids": None,
+        "contracts": ChildContract,
     }
 
     @property
@@ -174,40 +195,47 @@ class Child(_Model):
         return _str(self.raw_data, "normal_name")
 
     @property
+    def contracts(self) -> list[ChildContract]:
+        """Return the active contracts, for the schedule."""
+        return [
+            ChildContract(item)
+            for item in _objects(self.raw_data, "contracts")
+            if _to_int(item.get("id")) is not None
+        ]
+
+    @property
     def contract_ids(self) -> list[int]:
         """Return the IDs of the active contracts, for `async_get_schedule`."""
-        value = self.raw_data.get("contract_ids")
-        if not isinstance(value, list):
-            return []
-        return [number for item in value if (number := _to_int(item)) is not None]
+        return [contract.id for contract in self.contracts if contract.id is not None]
 
 
-def _with_contract_ids(data: dict[str, Any]) -> dict[str, Any]:
-    """Give each child the IDs of its active contracts; drop the contracts.
+def _with_contracts(data: dict[str, Any]) -> dict[str, Any]:
+    """Give each child its active contracts.
 
-    The profile lists contracts next to the children. Only their IDs are
-    needed, to read the schedule; the contracts themselves are not kept.
+    The profile lists contracts next to the children; `Child.FIELDS` keeps
+    only their IDs, the profile drops the rest.
     """
     children = data.get("children")
     contracts = data.get("contracts")
     if not isinstance(children, list) or not isinstance(contracts, list):
         return data
     active = [
-        (_to_int(contract.get("child_id")), contract_id)
+        contract
         for contract in contracts
         if isinstance(contract, dict)
         and contract.get("archive") is not True
-        and (contract_id := _to_int(contract.get("id"))) is not None
+        and _to_int(contract.get("id")) is not None
     ]
     return {
         **data,
         "children": [
             {
                 **child,
-                "contract_ids": [
-                    contract_id
-                    for child_id, contract_id in active
-                    if child_id is not None and child_id == _to_int(child.get("id"))
+                "contracts": [
+                    contract
+                    for contract in active
+                    if (child_id := _to_int(contract.get("child_id"))) is not None
+                    and child_id == _to_int(child.get("id"))
                 ],
             }
             if isinstance(child, dict)
@@ -225,8 +253,8 @@ class Profile(ApiModel):
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Self:
-        """Return the profile; each child gets the IDs of its contracts."""
-        return cls(trim(_with_contract_ids(data), cls.FIELDS))
+        """Return the profile; each child gets its active contracts."""
+        return cls(trim(_with_contracts(data), cls.FIELDS))
 
     @property
     def children(self) -> list[Child]:
@@ -395,7 +423,10 @@ class Schedule(ApiModel):
     nearly every week of the year.
     """
 
-    FIELDS: ClassVar[Fields] = {"workdays": Workday, "meta": {"closings": Closing}}
+    FIELDS: ClassVar[Fields] = {
+        "workdays": Workday,
+        "meta": {"closings": Closing, "absent_request_allowed": None},
+    }
 
     @property
     def workdays(self) -> list[Workday]:
@@ -410,6 +441,11 @@ class Schedule(ApiModel):
     def closings(self) -> list[Closing]:
         """Return the closing days per group."""
         return [Closing(item) for item in _objects(self._meta, "closings")]
+
+    @property
+    def absent_request_allowed(self) -> bool | None:
+        """Return whether the location lets parents sign off in the app."""
+        return _bool(self._meta, "absent_request_allowed")
 
 
 @dataclass(frozen=True, slots=True)

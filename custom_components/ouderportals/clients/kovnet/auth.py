@@ -154,14 +154,21 @@ class KOVnetAuth:
         async with self._lock:
             await self._async_login(code)
 
-    async def request(self, path: str, *, params: dict[str, str] | None = None) -> Any:
-        """GET a path of the API and return the `body` of its answer.
+    async def request(
+        self,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+        json_body: dict[str, Any] | None = None,
+    ) -> Any:
+        """GET a path of the API, or POST `json_body`; return the `body`.
 
         A rejected token is replaced once by signing in again, when the
-        credentials are known.
+        credentials are known: KOVnet carried out nothing then. A network
+        error is not retried, as a POST may have been carried out.
         """
         token = await self._async_valid_token()
-        answer = await self._async_send(path, params, token)
+        answer = await self._async_send(path, params, token, json_body)
         if (
             not answer.get("success")
             and answer.get("code") == CODE_ACCESS_DENIED
@@ -169,7 +176,7 @@ class KOVnetAuth:
         ):
             _LOGGER.debug("Token rejected, signing in again")
             token = await self._async_replace_token(token)
-            answer = await self._async_send(path, params, token)
+            answer = await self._async_send(path, params, token, json_body)
         if not answer.get("success"):
             raise _error(answer)
         return answer.get("body")
@@ -214,13 +221,22 @@ class KOVnetAuth:
         return self._token
 
     async def _async_send(
-        self, path: str, params: dict[str, str] | None, token: str
+        self,
+        path: str,
+        params: dict[str, str] | None,
+        token: str,
+        json_body: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Send an authenticated GET request and decode its answer."""
+        """Send an authenticated GET, or POST of `json_body`; decode the answer."""
         headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
         try:
-            async with self._session.get(
-                API_BASE + path, params=params, headers=headers, timeout=self._timeout
+            async with self._session.request(
+                "GET" if json_body is None else "POST",
+                API_BASE + path,
+                params=params,
+                json=json_body,
+                headers=headers,
+                timeout=self._timeout,
             ) as resp:
                 status = resp.status
                 content = await resp.read()

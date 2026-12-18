@@ -66,6 +66,7 @@ All paths are under `/restservices-parent`.
 | `async_get_parent()` | `GET /parent` | `Parent` |
 | `async_get_children()` | `GET /children` | `list[Child]` (active children) |
 | `async_get_locations()` | `GET /location/locations` | `list[Location]` |
+| `async_get_system_functions()` | `GET /parent/authorizations` | the codes of the modules the organization turned on, like `WEB_PARENT_LOGBOOK`; the OuderApp reads no module that is missing |
 | `async_get_notifications()` | `GET /notification/notifications` | `Notifications` |
 | `async_get_timeline(offset=0)` | `GET /timeline/cards/v2/{offset}` | `list[TimelineCard]` |
 | `async_get_logbook(start, end)` | `GET /logbook/overview?from=&to=` | `list[LogbookConversation]` |

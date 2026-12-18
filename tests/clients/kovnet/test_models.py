@@ -28,9 +28,11 @@ def test_missing_fields_read_as_none() -> None:
     assert (newsletter.attachment_file_name, newsletter.attachment_url) == (None, None)
     assert Location({}).groups == []
     assert Child({}).contract_ids == []
-    assert Child({"contract_ids": [1, "2", "x"]}).contract_ids == [1, 2]
+    contracts = [{"id": 1}, {"id": "2"}, {"id": "x"}, "invalid"]
+    assert Child({"contracts": contracts}).contract_ids == [1, 2]
     schedule = Schedule.from_api({})
     assert (schedule.workdays, schedule.closings) == ([], [])
+    assert schedule.absent_request_allowed is None
 
 
 def test_ids_sent_as_strings() -> None:

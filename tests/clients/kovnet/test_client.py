@@ -9,13 +9,18 @@ from aiohttp import web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportals.clients.errors import PortalConnectionError
+from custom_components.ouderportals.clients.errors import (
+    PortalApiError,
+    PortalConnectionError,
+)
 from custom_components.ouderportals.clients.kovnet import (
+    ChildContract,
     KOVnetAuth,
     KOVnetClient,
+    Occupation,
 )
 
-from .conftest import LOCATION, TOKEN, add_api, json_handler, ok
+from .conftest import LOCATION, TOKEN, add_api, failed, json_handler, ok
 
 CET = timezone(timedelta(hours=1))
 
@@ -138,7 +143,7 @@ async def test_profile_keeps_only_exposed_fields(
                 "location_id": 31,
                 "firstname": "Kind",
                 "normal_name": "Kind Een",
-                "contract_ids": [81],
+                "contracts": [{"id": 81, "location_id": 31, "parents_id": 91}],
             }
         ],
         "locations": [
@@ -149,6 +154,82 @@ async def test_profile_keeps_only_exposed_fields(
             }
         ],
     }
+
+
+CONTRACT = ChildContract({"id": 81, "location_id": 31, "parents_id": 91})
+BLOCK = Occupation(
+    {
+        "location_id": 31,
+        "contract_id": 81,
+        "group_id": 61,
+        "starttime_hours": 7,
+        "starttime_minutes": 30,
+        "endtime_hours": 13,
+        "endtime_minutes": 0,
+    }
+)
+
+
+async def test_report_absence(
+    aresponses: ResponsesMockServer, client: KOVnetClient
+) -> None:
+    """A block is signed off with the request of the app."""
+    calls = add_api(
+        aresponses, "contracts/81/schedule", json_handler(ok(None)), method="POST"
+    )
+
+    await client.async_report_absence(CONTRACT, date(2027, 1, 5), BLOCK, "Ziek")
+
+    assert calls[0]["json"] == {
+        "contract_id": 81,
+        "occupation": {
+            "choice": "free",
+            "group_id": 61,
+            "flex_date": "05-01-2027",
+            "day": "5",
+            "month": "1",
+            "year": "2027",
+            "switch_date": "05-01-2027",
+            "timeblock": "",
+            "starttime_hours": "7",
+            "starttime_minutes": "30",
+            "endtime_hours": "13",
+            "endtime_minutes": "0",
+            "absence_reason": "Ziek",
+            "remarks": "",
+            "location_id": "31",
+            "contract_id": "81",
+            "parents_id": "91",
+            "form_title": "Afmelding: ",
+            "destroy": False,
+        },
+        "use_hours_bucket": False,
+    }
+
+
+async def test_report_absence_refused(
+    aresponses: ResponsesMockServer, client: KOVnetClient
+) -> None:
+    add_api(
+        aresponses,
+        "contracts/81/schedule",
+        json_handler(failed(9, "Te laat")),
+        method="POST",
+    )
+
+    with pytest.raises(PortalApiError, match="Te laat"):
+        await client.async_report_absence(CONTRACT, date(2027, 1, 5), BLOCK, None)
+
+
+async def test_report_absence_incomplete(client: KOVnetClient) -> None:
+    """Nothing is sent without the parent account or the times of the block."""
+    without_parent = ChildContract({"id": 81, "location_id": 31})
+    without_times = Occupation({"location_id": 31, "group_id": 61})
+
+    with pytest.raises(ValueError, match="incomplete"):
+        await client.async_report_absence(without_parent, date(2027, 1, 5), BLOCK)
+    with pytest.raises(ValueError, match="incomplete"):
+        await client.async_report_absence(CONTRACT, date(2027, 1, 5), without_times)
 
 
 async def test_profile_contract_ids(
@@ -223,7 +304,8 @@ async def test_schedule(aresponses: ResponsesMockServer, client: KOVnetClient) -
     schedule = await client.async_get_schedule(81, 2026, 12)
 
     assert calls[0]["query"] == {"month": "12", "year": "2026"}
-    assert set(schedule.raw_data["meta"]) == {"closings"}
+    assert set(schedule.raw_data["meta"]) == {"closings", "absent_request_allowed"}
+    assert schedule.absent_request_allowed is True
 
     [closing] = schedule.closings
     assert closing.group_id == 61

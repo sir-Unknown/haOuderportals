@@ -98,6 +98,21 @@ class OuderportaalClient:
             for item in _as_list(data.get("locations"), "locations")
         ]
 
+    async def async_get_system_functions(self) -> frozenset[str]:
+        """Return the modules the organization turned on for the parent.
+
+        Codes like `WEB_PARENT_LOGBOOK`; the app leaves out what is missing.
+        From the OuderApp: `GET /parent/authorizations`, `systemFunctions`.
+        """
+        data = _as_object(
+            await self._async_get("/parent/authorizations"), "authorizations"
+        )
+        functions = data.get("systemFunctions")
+        if not isinstance(functions, list):
+            msg = "Unexpected authorizations response"
+            raise PortalConnectionError(msg)
+        return frozenset(item for item in functions if isinstance(item, str))
+
     async def async_get_notifications(self) -> Notifications:
         """Return the counts of unread items."""
         data = await self._async_get("/notification/notifications")

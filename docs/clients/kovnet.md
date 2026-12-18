@@ -79,14 +79,15 @@ The profile is limited to what the schedule and chats need:
 
 - No `user`: the user ID is `auth.user_id`; no name or e-mail address.
 - `children`: `id`, `location_id`, `firstname`, `normal_name` and
-  `contract_ids`, the IDs of the child's contracts that are not archived. No
-  date of birth, gender or photo.
+  `contracts`, the child's contracts that are not archived, with only `id`,
+  `location_id` and `parents_id` (`contract_ids` lists their IDs). No date of
+  birth, gender or photo.
 - `locations`: `id`, `name` and `groups` (`id`, `name`).
 
 Contracts themselves (number, dates, state, signing date) are not kept: only
-their IDs, to read the schedule. The schedule keeps the planned blocks,
-closing days and closed weeks, not the settings for requests (time blocks,
-hours buckets, flexible contract).
+the IDs that reading the schedule and signing off need. The schedule keeps the
+planned blocks, the closing days and `absent_request_allowed`, not the other
+settings for requests (time blocks, hours buckets, flexible contract).
 
 `Occupation.start_time` and `end_time` are `datetime.time`s; KOVnet's 24:00
 (end of day) reads as `time.max`. `Occupation.authorized` is `False` while a
@@ -96,8 +97,9 @@ requested block waits for approval.
 
 | Method | Endpoint | Returns |
 | --- | --- | --- |
-| `async_get_profile()` | `user/profile/` | `Profile`: `children` (with `contract_ids`), `locations` (with `groups`) |
-| `async_get_schedule(contract_id, year, month)` | `contracts/{id}/schedule` | `Schedule`: `workdays` with `occupations`, `closings` (per group of the location) |
+| `async_get_profile()` | `user/profile/` | `Profile`: `children` (with their `contracts`), `locations` (with `groups`) |
+| `async_get_schedule(contract_id, year, month)` | `contracts/{id}/schedule` | `Schedule`: `workdays` with `occupations`, `closings` (per group of the location), `absent_request_allowed` |
+| `async_report_absence(contract, day, occupation, reason=None)` | `POST contracts/{id}/schedule` | signs a child off for one block of care, like "Afmelden" in the app; `reason` is free text |
 | `async_get_messages()` | `messages/` | `list[Message]`, the message list of the app |
 | `async_get_chats()` | `chats/` | `list[Chat]`, with the `last_message` and unread count per group |
 | `async_get_chat_messages(group_id, contract_id)` | `chats/messages?group_id=&contract_id=` | `list[ChatMessage]` of a chat; may mark them as read |
@@ -110,6 +112,14 @@ The fields were checked against the answers of a live account, except those of
 shape is taken from `Chat.last_message`, and whether the list covers only
 today is not known yet. The meaning of
 the `Message.type` values is not documented by KOVnet.
+
+`async_report_absence` follows the KOVnet Ouderapp 2.7.7 (Android): it sends
+the block as an occupation of choice `free`, with the day, the times of the
+block, the group, location, contract and parent account, as text where the
+app sends text. It is not yet confirmed with a live account. A network error
+is not retried, as the request may have been carried out. The same request
+with choice `new`, `change` or `switch` asks for extra care, other times or
+another day in the app; this library does not send those.
 
 The API also has a `children/` endpoint with the full child record (citizen
 service number, medical notes, insurance, bank details of the parents). This

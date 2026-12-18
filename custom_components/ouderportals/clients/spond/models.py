@@ -386,6 +386,94 @@ class SpondGroup(ApiModel):
 
 
 @dataclass(frozen=True, slots=True)
+class SpondPostMedia(ApiModel):
+    """A photo or video of a post."""
+
+    FIELDS: ClassVar[Fields] = {"type": None, "url": None, "thumbnailUrl": None}
+
+    @property
+    def type(self) -> str | None:
+        """Return the kind of file, as Spond names it."""
+        return _str(self.raw_data, "type")
+
+    @property
+    def url(self) -> str | None:
+        """Return where to download the file."""
+        return _str(self.raw_data, "url")
+
+    @property
+    def thumbnail_url(self) -> str | None:
+        """Return where to download a small version, if any."""
+        return _str(self.raw_data, "thumbnailUrl")
+
+
+@dataclass(frozen=True, slots=True)
+class SpondPost(ApiModel):
+    """A post in a group, like an announcement of a trainer.
+
+    The fields follow `ApiPost` of the Android app. Its comments, reactions,
+    poll, payment and who wrote it are not kept.
+    """
+
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "type": None,
+        "timestamp": None,
+        "groupId": None,
+        "spondId": None,
+        "title": None,
+        "body": None,
+        "media": SpondPostMedia,
+        "unread": None,
+    }
+
+    @property
+    def id(self) -> str | None:
+        """Return the ID of the post."""
+        return _str(self.raw_data, "id")
+
+    @property
+    def type(self) -> str | None:
+        """Return the kind of post, as Spond names it."""
+        return _str(self.raw_data, "type")
+
+    @property
+    def timestamp(self) -> datetime | None:
+        """Return when it was posted."""
+        return parse_datetime(self.raw_data.get("timestamp"))
+
+    @property
+    def group_id(self) -> str | None:
+        """Return the ID of the group."""
+        return _str(self.raw_data, "groupId")
+
+    @property
+    def spond_id(self) -> str | None:
+        """Return the ID of the event it is about, if any."""
+        return _str(self.raw_data, "spondId")
+
+    @property
+    def title(self) -> str | None:
+        """Return the title."""
+        return _str(self.raw_data, "title")
+
+    @property
+    def body(self) -> str | None:
+        """Return the text."""
+        return _str(self.raw_data, "body")
+
+    @property
+    def media(self) -> list[SpondPostMedia]:
+        """Return the photos and videos."""
+        return [SpondPostMedia(item) for item in _objects(self.raw_data, "media")]
+
+    @property
+    def unread(self) -> bool | None:
+        """Return whether the user has not read it yet."""
+        return _bool(self.raw_data, "unread")
+
+
+@dataclass(frozen=True, slots=True)
 class SpondUpdate(ApiModel):
     """A notification about an event, like a cancellation or a change."""
 

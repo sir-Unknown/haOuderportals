@@ -2,13 +2,29 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime
 from typing import Any
 
 from ..errors import PortalConnectionError
+from ..media import MediaStream
 from .auth import SpondAuth
-from .const import GROUPS_PATH, RESPONSE_PATH, SPOND_PATH, SPONDS_PATH, UPDATES_PATH
-from .models import ResponseStatus, Spond, SpondGroup, SpondUpdate, status_of
+from .const import (
+    GROUPS_PATH,
+    POSTS_PATH,
+    RESPONSE_PATH,
+    SPOND_PATH,
+    SPONDS_PATH,
+    UPDATES_PATH,
+)
+from .models import (
+    ResponseStatus,
+    Spond,
+    SpondGroup,
+    SpondPost,
+    SpondUpdate,
+    status_of,
+)
 
 
 def _api_time(value: datetime) -> str:
@@ -83,6 +99,25 @@ class SpondClient:
         """Return the notifications about events, like cancellations."""
         data = await self.auth.request("GET", UPDATES_PATH, params={"lang": lang})
         return [SpondUpdate.from_api(item) for item in _as_list(data, "updates")]
+
+    async def async_get_posts(self, max_posts: int = 20) -> list[SpondPost]:
+        """Return the latest posts in the user's groups, with their read state.
+
+        Seen in a capture of the web app: `GET posts` with `includeComments`,
+        `includeReadStatus` and `max`; the fields follow the Android app.
+        Not yet seen with posts in it.
+        """
+        params = {
+            "includeComments": "false",
+            "includeReadStatus": "true",
+            "max": str(max_posts),
+        }
+        data = await self.auth.request("GET", POSTS_PATH, params=params)
+        return [SpondPost.from_api(item) for item in _as_list(data, "posts")]
+
+    def async_open_media(self, url: str) -> AbstractAsyncContextManager[MediaStream]:
+        """Stream a photo or video of a post."""
+        return self.auth.open_media(url)
 
     async def async_get_groups(self) -> list[SpondGroup]:
         """Return the groups of the user, like the teams of a club.

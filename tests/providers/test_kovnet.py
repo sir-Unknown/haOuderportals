@@ -22,7 +22,6 @@ from custom_components.ouderportals.providers.kovnet import KOVnetProvider
 from custom_components.ouderportals.providers.model import (
     ItemKind,
     MessageKind,
-    NotSupportedError,
 )
 
 from .conftest import NOW, session, stub_client
@@ -32,7 +31,7 @@ PROFILE = {
     "locations": [
         {"id": 31, "name": "De Test", "groups": [{"id": 61, "name": "Dolfijnen"}]}
     ],
-    "contracts": [{"id": 81, "child_id": 71}],
+    "contracts": [{"id": 81, "child_id": 71, "location_id": 31, "parents_id": 91}],
 }
 SCHEDULE = {
     "meta": {
@@ -284,9 +283,67 @@ async def test_title_is_organization() -> None:
     assert (account.id, account.title) == ("900", "Sportcentrum Test")
 
 
-async def test_no_absence() -> None:
-    """KOVnet has no absence reports in the app."""
-    provider, _ = _provider()
+def _care(day: str, hours: int, **extra: Any) -> dict[str, Any]:
+    """Return a workday with one block of care of contract 81."""
+    block = {
+        "location_id": 31,
+        "contract_id": 81,
+        "group_id": 61,
+        "starttime_hours": hours,
+        "starttime_minutes": 30,
+        "endtime_hours": hours + 5,
+        "endtime_minutes": 0,
+    }
+    return {"date": day, "occupations": [block | extra]}
 
-    with pytest.raises(NotSupportedError):
-        await provider.async_report_absence("71", NOW.date(), NOW.date(), None)
+
+async def test_report_absence() -> None:
+    """Each block of care in the period is signed off; cancelled ones not."""
+    schedule = Schedule.from_api(
+        {
+            "meta": {"absent_request_allowed": True},
+            "workdays": [
+                _care("2026-12-21", 7),
+                _care("2026-12-22", 7),
+                _care("2026-12-22", 13, cancelled=True),
+                _care("2026-12-23", 7),
+            ],
+        }
+    )
+    provider, client = _provider(async_get_schedule=schedule)
+
+    uids = await provider.async_report_absence(
+        "71", date(2026, 12, 21), date(2026, 12, 22), "Ziek"
+    )
+
+    assert uids == ["care-71-2026-12-21-0730", "care-71-2026-12-22-0730"]
+    assert client.async_get_schedule.await_args.args == (81, 2026, 12)
+    sent = [call.args for call in client.async_report_absence.await_args_list]
+    assert [(c.id, c.parents_id, day, reason) for c, day, _, reason in sent] == [
+        (81, 91, date(2026, 12, 21), "Ziek"),
+        (81, 91, date(2026, 12, 22), "Ziek"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("child_id", "workdays", "allowed", "error"),
+    [
+        ("72", [_care("2026-12-21", 7)], True, "Unknown child"),
+        ("71", [_care("2026-12-28", 7)], True, "No care"),
+        ("71", [_care("2026-12-21", 7)], False, "does not allow"),
+    ],
+)
+async def test_report_absence_refused(
+    child_id: str, workdays: list[dict[str, Any]], allowed: bool, error: str
+) -> None:
+    """Nothing is sent for another child, without care, or when not allowed."""
+    schedule = Schedule.from_api(
+        {"meta": {"absent_request_allowed": allowed}, "workdays": workdays}
+    )
+    provider, client = _provider(async_get_schedule=schedule)
+
+    with pytest.raises(ValueError, match=error):
+        await provider.async_report_absence(
+            child_id, date(2026, 12, 21), date(2026, 12, 22), None
+        )
+    client.async_report_absence.assert_not_awaited()

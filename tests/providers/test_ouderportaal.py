@@ -135,6 +135,13 @@ def _provider(**results: Any) -> tuple[OuderportaalProvider, Any]:
             {"nrOfNewMessages": None, "nrOfNewNewsletters": 1}
         ),
         "async_get_parent": Parent.from_api({"id": "p1", "fullname": "Ouder Een"}),
+        "async_get_system_functions": frozenset(
+            {
+                "WEB_PARENT_LOGBOOK",
+                "WEB_ONLY_HTML_NEWSLETTER_ARCHIVE",
+                "WEB_PHOTOS_RECENT",
+            }
+        ),
     }
     return provider, stub_client(provider, OuderportaalClient, **(defaults | results))
 
@@ -204,6 +211,21 @@ async def test_messages_and_photos() -> None:
         ("c1",),
     )
     assert snapshot.counters == {"unread_newsletters": 1}
+
+
+async def test_modules_turned_off() -> None:
+    """Modules the organization turned off are not read; the list is read once."""
+    provider, client = _provider(async_get_system_functions=frozenset())
+
+    snapshot = await provider.async_update(NOW)
+    await provider.async_update(NOW)
+
+    assert (snapshot.messages, snapshot.photos) == ((), ())
+    assert snapshot.agenda
+    client.async_get_newsletters.assert_not_awaited()
+    client.async_get_logbook.assert_not_awaited()
+    client.async_get_timeline.assert_not_awaited()
+    assert client.async_get_system_functions.await_count == 1
 
 
 async def test_whole_messages() -> None:

@@ -15,8 +15,12 @@ weer terugdraait.
 
 ## KOVnet
 
-- [ ] Jnator-capture op `app.kovnet.nl` waarin je een kind afmeldt en een
-      extra dag aanvraagt; daarna de schrijfacties bouwen.
+- [ ] Een kind één keer afmelden voor een dag in de toekomst
+      (`report_absence`), gebouwd naar de Android-app; controleer in de app of
+      het goed staat.
+- [ ] Testscript draaien (`uv run python -m scripts.live_check kovnet`) voor
+      de vorm van `meta.timeblocks`; daarna kan extra opvang (`book`) gebouwd
+      worden.
 
 ## Spond
 
@@ -24,6 +28,8 @@ weer terugdraait.
       staat.
 - [ ] Sessie hervatten met het bewaarde refresh-token na meer dan een dag
       (`auth2/login/refresh`), en, als je 2FA aanzet, inloggen met de code.
+- [ ] Groepsberichten (`GET posts`) zien zodra er een bericht in een groep
+      staat; het testscript telt ze en hun media.
 
 ## Integratie
 

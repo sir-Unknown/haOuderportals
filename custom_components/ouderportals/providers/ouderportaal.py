@@ -50,6 +50,11 @@ from .model import (
 )
 from .text import conversation, html_to_text
 
+# The modules of the portal that the reads need, as the OuderApp checks them.
+_LOGBOOK = "WEB_PARENT_LOGBOOK"
+_NEWSLETTERS = "WEB_ONLY_HTML_NEWSLETTER_ARCHIVE"
+_TIMELINE = frozenset({"WEB_PHOTOS_RECENT", "WEB_JOURNAL_PARENT_VIEW"})
+
 # The subdomain of the portal: `<tenant>.ouderportaal.nl`.
 CONF_TENANT = "tenant"
 
@@ -79,6 +84,8 @@ class OuderportaalProvider(Provider):
             token=config.get(CONF_TOKEN),
         )
         self._client = OuderportaalClient(self._auth)
+        # The modules the organization turned on, read at the first update.
+        self._functions: frozenset[str] | None = None
 
     @property
     def token(self) -> str | None:
@@ -93,19 +100,33 @@ class OuderportaalProvider(Provider):
         return Account(id=str(parent.id), title=self._auth.tenant.capitalize())
 
     async def _async_update(self, now: datetime) -> Snapshot:
-        """Read the children, the calendar, the timeline, logbook and newsletters."""
+        """Read the children, the calendar, the timeline, logbook and newsletters.
+
+        Like the OuderApp, a module the organization turned off is not read.
+        """
+        if self._functions is None:
+            self._functions = await self._client.async_get_system_functions()
+        functions = self._functions
         today = now.astimezone(TIME_ZONE).date()
         children = [c for c in await self._client.async_get_children() if c.id]
         days = await self._client.async_get_calendar(
             today - AGENDA_PAST, today + AGENDA_AHEAD
         )
         since = today - MESSAGE_DAYS
-        newsletters = await self._client.async_get_newsletters(since, today)
-        logbook = await self._client.async_get_logbook(since, today)
-        cards = await self._client.async_get_timeline()
+        newsletters = (
+            (await self._client.async_get_newsletters(since, today)).items
+            if _NEWSLETTERS in functions
+            else []
+        )
+        logbook = (
+            await self._client.async_get_logbook(since, today)
+            if _LOGBOOK in functions
+            else []
+        )
+        cards = await self._client.async_get_timeline() if _TIMELINE & functions else []
         notifications = await self._client.async_get_notifications()
         messages = [
-            *(_newsletter(n) for n in newsletters.items),
+            *(_newsletter(n) for n in newsletters),
             *(_conversation(c) for c in logbook),
             *(_journal(card.journal) for card in cards if card.journal),
         ]

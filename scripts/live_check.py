@@ -33,6 +33,7 @@ from datetime import date, datetime, timedelta
 import getpass
 import json
 from pathlib import Path
+import re
 import sys
 import traceback
 from typing import Any, TextIO
@@ -61,6 +62,8 @@ from custom_components.ouderportals.clients.wescore import (
 from scripts import socialschools_check
 
 MAX_DEPTH = 8
+# A time block of extra care, like `07:00-13:00`: shown, as opening hours.
+TIME_RANGE = re.compile(r"\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}")
 
 
 class _Tee:
@@ -272,8 +275,10 @@ async def check_kovnet(session: ClientSession) -> None:
                 blocks = [b for d in schedule.workdays for b in d.occupations]
                 print(
                     f"days: {len(schedule.workdays)}, blocks: {len(blocks)}, "
-                    f"with start time: {sum(b.start_time is not None for b in blocks)}"
+                    f"with start time: {sum(b.start_time is not None for b in blocks)}, "
+                    f"signing off allowed: {schedule.absent_request_allowed}"
                 )
+        await show_kovnet_timeblocks(auth, profile, contract_id, today)
     messages = await check("messages", client.async_get_messages())
     if not isinstance(messages, Failed):
         print(f"message types: {sorted({m.type or '-' for m in messages})}")
@@ -293,6 +298,38 @@ async def check_kovnet(session: ClientSession) -> None:
             )
         if PROBE and chats:
             await probe_kovnet_chat(auth, chats[0])
+
+
+async def show_kovnet_timeblocks(
+    auth: Any, profile: Any, contract_id: int, today: date
+) -> None:
+    """Show the time blocks of extra care in the schedule, for booking it.
+
+    Shows the keys of `meta.timeblocks`, whether they are group or location
+    IDs, and the blocks when they look like `07:00-13:00`: opening hours.
+    """
+    path = f"contracts/{contract_id}/schedule"
+    params = {"month": str(today.month), "year": str(today.year)}
+    data = await auth.request(path, params=params)
+    meta = data.get("meta") if isinstance(data, dict) else None
+    if not isinstance(meta, dict):
+        print("schedule meta: missing")
+        return
+    print(f"schedule meta keys: {sorted(meta)}")
+    blocks = meta.get("timeblocks")
+    print(f"timeblocks: {json.dumps(shape(blocks))}")
+    if not isinstance(blocks, dict):
+        return
+    groups = {str(g.id) for loc in profile.locations for g in loc.groups}
+    locations = {str(loc.id) for loc in profile.locations}
+    for key, value in blocks.items():
+        kind = "group" if key in groups else "location" if key in locations else "?"
+        items = value if isinstance(value, list) else [value]
+        times = [
+            item if isinstance(item, str) and TIME_RANGE.fullmatch(item) else "?"
+            for item in items
+        ]
+        print(f"  key is a {kind} id: {times}")
 
 
 async def probe_kovnet_chat(auth: Any, chat: Any) -> None:
@@ -339,6 +376,7 @@ async def check_ouderportaal(session: ClientSession) -> None:
         ("children", client.async_get_children),
         ("locations", client.async_get_locations),
         ("notifications", client.async_get_notifications),
+        ("modules", client.async_get_system_functions),
         (
             "calendar",
             lambda: client.async_get_calendar(today, today + timedelta(days=14)),
@@ -346,7 +384,9 @@ async def check_ouderportaal(session: ClientSession) -> None:
         ("bookings", client.async_get_bookings),
     ]
     for label, call in calls:
-        await check(label, call())
+        result = await check(label, call(), show=label != "modules")
+        if label == "modules" and not isinstance(result, Failed):
+            print(f"modules: {sorted(result)}")
 
     timeline = await check("timeline", client.async_get_timeline())
     albums = await check("albums", client.async_get_albums())
@@ -470,6 +510,14 @@ async def check_spond(session: ClientSession) -> None:
         days = [days_from_now(s.start_timestamp) for s in past]
         print(f"events from 90 days ago: {len(past)}, start in days from now: {days}")
         summarize_sponds(past)
+    posts = await check("posts", client.async_get_posts())
+    if not isinstance(posts, Failed):
+        print(
+            f"posts: {len(posts)}, types: {sorted({p.type or '-' for p in posts})}, "
+            f"unread: {sum(p.unread is True for p in posts)}, "
+            f"with media: {sum(bool(p.media) for p in posts)}, "
+            f"media types: {sorted({m.type or '-' for p in posts for m in p.media})}"
+        )
     updates = await check("updates", client.async_get_updates())
     if not isinstance(updates, Failed):
         print(f"update types: {sorted({u.type or '-' for u in updates})}")

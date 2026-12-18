@@ -276,6 +276,60 @@ async def test_get_groups(aresponses: ResponsesMockServer, client: SpondClient) 
     assert set(item.raw_data) == {"id", "name", "clubName"}
 
 
+async def test_get_posts(aresponses: ResponsesMockServer, client: SpondClient) -> None:
+    """Posts keep their text and media, not their comments or who wrote them."""
+    post = {
+        "id": "P-1",
+        "type": "PLAIN",
+        "timestamp": "2026-12-17T18:00:00.000Z",
+        "ownerId": "M-9",
+        "groupId": "G-1",
+        "title": "Kersttraining",
+        "body": "Neem een muts mee",
+        "unread": True,
+        "media": [{"type": "IMAGE", "url": "https://img.example.com/1.jpg", "x": 1}],
+        "comments": [{"fromProfileId": "M-8", "text": "Top"}],
+        "reactions": {"M-7": "👍"},
+    }
+    calls = add(aresponses, "posts", json_handler([post, "invalid"]))
+
+    (item,) = await client.async_get_posts()
+
+    assert calls[0]["query"] == {
+        "includeComments": "false",
+        "includeReadStatus": "true",
+        "max": "20",
+    }
+    assert set(item.raw_data) == {
+        "id",
+        "type",
+        "timestamp",
+        "groupId",
+        "title",
+        "body",
+        "unread",
+        "media",
+    }
+    assert (item.id, item.type, item.group_id, item.spond_id) == (
+        "P-1",
+        "PLAIN",
+        "G-1",
+        None,
+    )
+    assert (item.title, item.body, item.unread) == (
+        "Kersttraining",
+        "Neem een muts mee",
+        True,
+    )
+    assert item.timestamp == datetime(2026, 12, 17, 18, tzinfo=UTC)
+    [media] = item.media
+    assert (media.type, media.url, media.thumbnail_url) == (
+        "IMAGE",
+        "https://img.example.com/1.jpg",
+        None,
+    )
+
+
 async def test_get_updates(
     aresponses: ResponsesMockServer, client: SpondClient
 ) -> None:

@@ -12,6 +12,7 @@ from custom_components.ouderportals.clients.spond import (
     Spond,
     SpondClient,
     SpondGroup,
+    SpondPost,
     SpondUpdate,
 )
 from custom_components.ouderportals.providers.model import (
@@ -85,6 +86,8 @@ def _provider(**results: Any) -> tuple[SpondProvider, Any]:
     defaults: dict[str, Any] = {
         "async_get_sponds": [Spond.from_api(MATCH), Spond.from_api(TRAINING)],
         "async_get_updates": [SpondUpdate.from_api(UPDATE)],
+        "async_get_groups": [],
+        "async_get_posts": [],
     }
     return provider, stub_client(provider, SpondClient, **(defaults | results))
 
@@ -170,6 +173,43 @@ async def test_update() -> None:
     )
     assert update.extra["activity"] == "spond-S-1"
     assert snapshot.counters == {"unread_updates": 1}
+
+
+async def test_posts() -> None:
+    """Posts of the last 30 days are messages of their group, with their photos."""
+    posts: list[dict[str, Any]] = [
+        {
+            "id": "P-1",
+            "timestamp": "2026-12-17T18:00:00.000Z",
+            "groupId": "G-1",
+            "title": "Kerst",
+            "body": "Neem een muts mee",
+            "unread": True,
+            "media": [{"url": "https://img.example.com/1.jpg"}, {"type": "VIDEO"}],
+        },
+        {"id": "P-2", "timestamp": "2026-11-01T18:00:00.000Z", "body": "Oud"},
+        {"timestamp": "2026-12-17T18:00:00.000Z", "body": "Zonder id"},
+    ]
+    provider, client = _provider(
+        async_get_updates=[],
+        async_get_groups=[SpondGroup.from_api({"id": "G-1", "name": "JO11-1"})],
+        async_get_posts=[SpondPost.from_api(post) for post in posts],
+    )
+
+    snapshot = await provider.async_update(NOW)
+    await provider.async_update(NOW)
+
+    [post] = snapshot.messages
+    assert (post.uid, post.kind, post.title, post.text) == (
+        "post-P-1",
+        MessageKind.POST,
+        "Kerst",
+        "Neem een muts mee",
+    )
+    assert (post.sender, post.unread) == ("JO11-1", True)
+    [photo] = post.attachments
+    assert photo.id == "post-P-1/0"
+    assert client.async_get_groups.await_count == 1
 
 
 async def test_activity_without_end_or_id() -> None:

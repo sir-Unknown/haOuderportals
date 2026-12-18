@@ -119,8 +119,11 @@ When a portal refuses the session, Home Assistant asks to sign in again;
   in the portal itself.
 - The agenda covers a week back and about two months ahead; WeScore lessons
   eight weeks ahead.
-- KOVnet offers no absence reports or bookings; Spond has no bookings and no
-  reason for declining.
+- KOVnet signs a child off for its care (`report_absence`) like its app, but
+  not yet confirmed with a live account; it offers no bookings yet. Spond has
+  no bookings and no reason for declining.
+- The ouderportaal reads only the modules the organization turned on (logbook,
+  newsletters, timeline); a module turned on later is read after a reload.
 - Extra-day options show no cost (the ouderportaal calculates it per
   selection); requests are billed on the invoice, credit is not used.
 - Spond renews its session with the refresh token, and asks for a code with
@@ -156,10 +159,10 @@ Assistant.
 | `custom_components/ouderportals/brand/` | The icon Home Assistant shows for the integration |
 | `custom_components/ouderportals/providers/` | One shape of children, agenda, messages and actions for all portals |
 | `custom_components/ouderportals/clients/wescore/` | WeScore parent app (GraphQL): lessons, progress, sign-off, rescheduling |
-| `custom_components/ouderportals/clients/kovnet/` | KOVnet Ouderapp API: schedule, messages, chats, newsletters |
+| `custom_components/ouderportals/clients/kovnet/` | KOVnet Ouderapp API: schedule, messages, chats, newsletters; signing off |
 | `custom_components/ouderportals/clients/ouderportaal/` | Konnect ouderportaal: calendar, timeline, logbook, photos, newsletters, absence, extra days |
 | `custom_components/ouderportals/clients/socialschools/` | Social Schools: posts, events, messages, absence reports, parent-teacher meetings |
-| `custom_components/ouderportals/clients/spond/` | Spond: trainings and matches, responses, tasks, cancellations; accept or decline |
+| `custom_components/ouderportals/clients/spond/` | Spond: trainings and matches, responses, tasks, cancellations, group posts; accept or decline |
 | `docs/clients/` | The documentation of each client |
 | `tests/clients/` | The tests of each client, with synthetic data |
 | `tests/providers/`, `tests/integration/` | The tests of the providers and of the integration |

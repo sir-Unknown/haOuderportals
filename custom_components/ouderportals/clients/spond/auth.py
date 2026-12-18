@@ -16,12 +16,15 @@ from a live account.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 import json
 import logging
 from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
+from yarl import URL
 
 from ..errors import (
     PortalApiError,
@@ -29,6 +32,7 @@ from ..errors import (
     PortalConnectionError,
     PortalVerificationRequiredError,
 )
+from ..media import MediaStream, open_media
 from .const import API_BASE, LOGIN_PATH, REFRESH_PATH, REQUEST_TIMEOUT, VERIFY_PATH
 
 _LOGGER = logging.getLogger(__name__)
@@ -168,6 +172,19 @@ class SpondAuth:
     @property
     def _has_credentials(self) -> bool:
         return self._username is not None and self._password is not None
+
+    @asynccontextmanager
+    async def open_media(self, url: str) -> AsyncIterator[MediaStream]:
+        """Start downloading a file, like a photo of a post.
+
+        A URL of the API gets the token, as an API request does; other hosts,
+        like Spond's image servers, get none. Inferred, not yet seen.
+        """
+        headers = None
+        if URL(url).host == URL(API_BASE).host:
+            headers = {"Authorization": f"Bearer {await self._async_token()}"}
+        async with open_media(self._session, url, headers) as stream:
+            yield stream
 
     async def _async_token(self) -> str:
         """Return the access token, renewed first when missing or expiring."""

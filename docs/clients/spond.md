@@ -52,7 +52,13 @@ Inferred: the refresh and two-factor requests come from the Android app
 | `async_get_spond(spond_id)` | `GET sponds/{id}` | `Spond` |
 | `async_get_groups()` | `GET groups` | `list[SpondGroup]`: the groups of the user with their `name` and `club_name`; members are not kept |
 | `async_get_updates(lang="nl")` | `GET activities/summary` | `list[SpondUpdate]`: `cancelled_spond`, `update_spond`, … |
+| `async_get_posts(max_posts=20)` | `GET posts` | `list[SpondPost]`: posts in the user's groups, with `title`, `body`, `media` and `unread`; comments, reactions, polls and who wrote them are not kept |
+| `async_open_media(url)` | `GET <url>` | async context manager with a `MediaStream`, for a photo or video of a post |
 | `async_respond(spond, member_id, *, accepted)` | `PUT sponds/{id}/responses/{member}` | the new `ResponseStatus` of the member |
+
+The parameters of `GET posts` come from a capture of the web app, which had no
+posts; the fields of a post (`ApiPost`, `ApiPostMedia`) come from the Android
+app 4.68.1. Neither is confirmed with a live account that has posts.
 
 A `Spond` has its title, description, start and end, location (with
 `location_text` for a calendar and `coordinates`), whether it is

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import AbstractAsyncContextManager
+from datetime import date
 from typing import Any
 
 from ..errors import PortalConnectionError
@@ -16,7 +17,24 @@ from .const import (
     PROFILE_PATH,
     SCHEDULE_PATH,
 )
-from .models import Chat, ChatMessage, Message, Newsletter, Profile, Schedule
+from .models import (
+    Chat,
+    ChatMessage,
+    ChildContract,
+    Message,
+    Newsletter,
+    Occupation,
+    Profile,
+    Schedule,
+)
+
+# The fields of an occupation that hold its times, sent as text like the app.
+_TIME_FIELDS = (
+    "starttime_hours",
+    "starttime_minutes",
+    "endtime_hours",
+    "endtime_minutes",
+)
 
 
 def _as_object(data: Any, what: str) -> dict[str, Any]:
@@ -57,6 +75,65 @@ class KOVnetClient:
             params={"month": str(month), "year": str(year)},
         )
         return Schedule.from_api(_as_object(data, "schedule"))
+
+    async def async_report_absence(
+        self,
+        contract: ChildContract,
+        day: date,
+        occupation: Occupation,
+        reason: str | None = None,
+    ) -> None:
+        """Sign a child off for a block of care, like "Afmelden" in the app.
+
+        `occupation` is a block of `day` in the schedule of `contract`; the
+        app sends one request per block. `reason` is free text.
+
+        From the KOVnet Ouderapp 2.7.7: `POST contracts/{id}/schedule` with
+        the block as an occupation of choice `free`. Not yet sent to a live
+        account. A network error is not retried, as the request may have
+        been carried out. Raises `ValueError` for a contract or block without
+        the IDs and times the request needs, and `PortalApiError` when KOVnet
+        refuses it.
+        """
+        times = [occupation.raw_data.get(key) for key in _TIME_FIELDS]
+        if (
+            contract.id is None
+            or contract.parents_id is None
+            or occupation.group_id is None
+            or occupation.location_id is None
+            or not all(isinstance(value, int) for value in times)
+        ):
+            msg = "the contract or the block of care is incomplete"
+            raise ValueError(msg)
+        flex_date = f"{day:%d-%m-%Y}"
+        body = {
+            "contract_id": contract.id,
+            "occupation": {
+                "choice": "free",
+                "group_id": occupation.group_id,
+                "flex_date": flex_date,
+                "day": str(day.day),
+                "month": str(day.month),
+                "year": str(day.year),
+                "switch_date": flex_date,
+                "timeblock": "",
+                **{
+                    key: str(value)
+                    for key, value in zip(_TIME_FIELDS, times, strict=True)
+                },
+                "absence_reason": reason or "",
+                "remarks": "",
+                "location_id": str(occupation.location_id),
+                "contract_id": str(contract.id),
+                "parents_id": str(contract.parents_id),
+                "form_title": "Afmelding: ",
+                "destroy": False,
+            },
+            "use_hours_bucket": False,
+        }
+        await self._auth.request(
+            SCHEDULE_PATH.format(contract_id=contract.id), json_body=body
+        )
 
     async def async_get_messages(self) -> list[Message]:
         """Return the notifications of the message list of the app."""

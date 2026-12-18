@@ -9,6 +9,8 @@ from .models import (
     Spond,
     SpondGroup,
     SpondMember,
+    SpondPost,
+    SpondPostMedia,
     SpondTask,
     SpondUpdate,
 )
@@ -20,6 +22,8 @@ __all__ = [
     "SpondClient",
     "SpondGroup",
     "SpondMember",
+    "SpondPost",
+    "SpondPostMedia",
     "SpondTask",
     "SpondUpdate",
 ]

@@ -13,10 +13,12 @@ from aiohttp import ClientSession
 from ..clients.kovnet import (
     Account as KOVnetAccount,
     Chat,
+    ChildContract,
     KOVnetAuth,
     KOVnetClient,
     Message as KOVnetMessage,
     Newsletter,
+    Occupation,
     Profile,
     Schedule,
 )
@@ -160,6 +162,50 @@ class KOVnetProvider(Provider):
 
     def _open_media(self, url: str) -> AbstractAsyncContextManager[MediaStream]:
         return self._client.async_open_media(url)
+
+    async def async_report_absence(
+        self, child_id: str, start: date, end: date, reason: str | None
+    ) -> list[str]:
+        """Sign a child off for its care from `start` to `end`, like the app.
+
+        Each block of care gets its own request, as in the app; blocks that
+        are cancelled already are left out. Nothing is sent when the location
+        does not allow signing off, or when the period has no care.
+        """
+        profile = await self._client.async_get_profile()
+        child = next((c for c in profile.children if str(c.id) == child_id), None)
+        if child is None:
+            msg = "Unknown child"
+            raise ValueError(msg)
+        blocks: list[tuple[ChildContract, date, Occupation]] = []
+        for contract in child.contracts:
+            if (contract_id := contract.id) is None:
+                continue
+            for year, month in _months(start, end):
+                schedule = await self._client.async_get_schedule(
+                    contract_id, year, month
+                )
+                found = [
+                    (workday.date, occupation)
+                    for workday in schedule.workdays
+                    if workday.date is not None and start <= workday.date <= end
+                    for occupation in workday.occupations
+                    if occupation.contract_id in (None, contract_id)
+                    and not occupation.cancelled
+                    and occupation.start_time is not None
+                ]
+                if found and schedule.absent_request_allowed is False:
+                    msg = "The location does not allow signing off in the app"
+                    raise ValueError(msg)
+                blocks.extend((contract, day, occ) for day, occ in found)
+        if not blocks:
+            msg = "No care of the child in that period"
+            raise ValueError(msg)
+        uids = []
+        for contract, day, occupation in blocks:
+            await self._client.async_report_absence(contract, day, occupation, reason)
+            uids.append(f"care-{child_id}-{day}-{occupation.start_time:%H%M}")
+        return uids
 
     async def _async_agenda(self, profile: Profile, today: date) -> list[AgendaItem]:
         """Return the care days and closing days of the months around today.
