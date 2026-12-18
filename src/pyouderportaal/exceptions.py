@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 
 class OuderportaalError(Exception):
     """Base class for all ouderportaal errors."""
@@ -23,5 +25,29 @@ class OuderportaalVerificationRequiredError(OuderportaalAuthError):
 class OuderportaalConnectionError(OuderportaalError):
     """The portal could not be reached or returned an unexpected response.
 
-    Retrying later can recover from this error.
+    Retrying later can recover from this error. When it interrupts a write,
+    like sending a message, the portal may have carried the write out anyway:
+    check before trying again.
     """
+
+
+class OuderportaalApiError(OuderportaalError):
+    """The portal refused a write request.
+
+    For example, an absence for a day that is too close, or an appointment
+    that was taken. Retrying the same request does not help. `message_codes`
+    holds the codes of the portal's messages, like `booking.error.too_late`,
+    and `validation` the raw validation messages per child and day.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        message_codes: list[str] | None = None,
+        validation: list[dict[str, Any]] | None = None,
+    ) -> None:
+        """Initialize the error with the message codes of the portal."""
+        super().__init__(message)
+        self.message_codes = message_codes or []
+        self.validation = validation or []

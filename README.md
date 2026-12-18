@@ -1,7 +1,9 @@
 # pyOuderportaal
 
 Async Python client for the unofficial parent API of Konnect / KidsKonnect
-childcare portals (`https://<tenant>.ouderportaal.nl`). Read-only.
+childcare portals (`https://<tenant>.ouderportaal.nl`). Reads the parent's data
+and makes the requests of the parent web app: report a child absent, request
+extra days, send messages and sign up for parent meetings.
 
 ## Usage
 
@@ -93,6 +95,48 @@ async with client.async_open_media(photo.full_size_url) as stream:
             file.write(chunk)
 ```
 
+## Write actions
+
+**Not yet verified against a live account.** The paths and payloads are taken
+from the parent web app's JavaScript (and, where there is one, from a capture of
+its responses); none was sent by this library. The docstrings say what is
+inferred. A write is never retried after a network error, a timeout or a server
+error, because the portal may have carried it out: `OuderportaalConnectionError`
+then means "unknown, check first". A request the portal refuses raises
+`OuderportaalApiError`, with `message_codes` and, for a booking, `validation`
+(the problems per child and day).
+
+| Method | Endpoint | Notes |
+| --- | --- | --- |
+| `async_get_absence_planning(child_ids, start, end)` | `GET /booking/parent/absent/children/{ids}/planning/{start}/{end}` | `list[AbsenceDay]`; `AbsenceDay.slots` are `AbsenceSlot`s, each with `can_report` |
+| `async_report_absence(slots, reason, *, remarks)` | `POST /booking/parent/absent/multiple` | `reason` is an `AbsenceReason` (`illness`, `vacation`, `unknown`); returns `BookingResult` |
+| `async_get_extra_day_slots(child_ids, start, end)` | `GET /booking/parent/extra/children/{ids}/planning/availableslots/{start}/{end}` | `list[ExtraDay]`; `ExtraDay.slots` are `ExtraDaySlot`s |
+| `async_get_extra_day_costs(slots)` | `POST /booking/parent/calculate/costs` | Only calculates; one `ExtraDayCosts` per child and day |
+| `async_get_extra_day_expiry_options(start)` | `GET /booking/parent/extra/expiryoptions/{start}` | Hold dates in epoch milliseconds, for an atomic request |
+| `async_validate_extra_days(slots, ...)` | `POST /booking/parent/extra/validate` | Checks a request without making it; returns the problems in `BookingResult` |
+| `async_request_extra_days(slots, *, remarks, atomic, on_hold_until)` | `POST /booking/parent/extra/process` | Billed on the invoice; no credit. `BookingResult.directly_approved` tells whether it is approved right away |
+| `async_send_logbook_message(message, reply_to)` | `POST /logbook/logmessage` | Replies in a conversation; pass `LogbookDetails.summary` |
+| `async_start_logbook_conversation(subject, message, children, *, included_parent_ids)` | `POST /logbook/logmessage` | `children` are `(child id, group id)` pairs |
+| `async_get_parent_meetings()` | `GET /parentmeetings/cards` | `list[ParentMeeting]` |
+| `async_get_parent_meeting(id)` | `GET /parentmeetings/{id}` | `ParentMeeting` with its appointments |
+| `async_get_parent_meeting_slots(id)` | `GET /parentmeetings/{id}/relevantslots` | `list[MeetingTimeSlot]`: free ones have `schedule_slots` to book |
+| `async_book_parent_meeting(schedule_slot_id, child_id)` | `PUT /parentmeetingscheduleslots/{id}/appointment` | Raises `OuderportaalApiError` for a slot that was taken |
+| `async_cancel_parent_meeting(schedule_slot_id, child_id)` | `DELETE /parentmeetingscheduleslots/{id}/appointment?childId=` | `schedule_slot_id` is `MeetingAppointment.schedule_slot_id` |
+
+```python
+days = await client.async_get_absence_planning(
+    [child.id for child in children], date(2026, 12, 21), date(2026, 12, 21)
+)
+slots = [slot for day in days for slot in day.slots if slot.can_report]
+await client.async_report_absence(slots, AbsenceReason.ILLNESS, remarks="Koorts")
+```
+
+Not supported, because the captures and the app code do not show them:
+activities (extras the organisation plans) and manual times in absences and
+extra days, paying an extra day with credit, and attachments in messages.
+`async_validate_extra_days` is the safe way to check against a live account that
+the extra day payload is accepted.
+
 ## What is inferred
 
 The sign-in (`authToken`, `expiration`, the `__Host-refresh_token` cookie) and
@@ -106,6 +150,8 @@ verified yet:
 - The `from`/`to` dates of the newsletters (`yyyyMMdd`, from prior art), the
   meaning of the timeline `offset` (card number) and the booking `index`
   (page number), and the answer of `async_get_logbook_details`.
+- The parent meeting calls and models: they are not in the captures, and come
+  from the web app's adapters.
 - `async_get_newsletter`, `async_get_album` and the media downloads. Their
   paths and answers come from a capture of the website, and the paging of the
   album and the `video` media type from its web app; none were called by this

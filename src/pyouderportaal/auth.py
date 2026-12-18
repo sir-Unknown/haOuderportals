@@ -19,6 +19,7 @@ from aiohttp import ClientError, ClientResponse, ClientSession, ClientTimeout
 from yarl import URL
 
 from .exceptions import (
+    OuderportaalApiError,
     OuderportaalAuthError,
     OuderportaalConnectionError,
     OuderportaalVerificationRequiredError,
@@ -60,16 +61,28 @@ def _message_codes(data: Any) -> list[str]:
     ]
 
 
-def unwrap(data: Any, path: str) -> Any:
+def unwrap(data: Any, path: str, *, write: bool = False) -> Any:
     """Return the payload of a `{result, payload, messages}` envelope.
 
     Some envelopes carry extra keys next to the payload (the booking overview
     adds `availableCareTypes`); those are dropped. Responses without the
-    envelope are returned as is.
+    envelope are returned as is. An envelope with `result: false` is an
+    error: for a `write` the portal refused the request
+    (`OuderportaalApiError`), otherwise the response is unusable.
     """
     if isinstance(data, dict) and {"result", "payload"} <= data.keys():
         if data.get("result") is False:
-            msg = f"{path} returned an error: {_message_codes(data)}"
+            codes = _message_codes(data)
+            payload = data["payload"]
+            if write:
+                # Appointments explain a refusal in the payload.
+                if isinstance(payload, dict) and isinstance(
+                    code := payload.get("messageCode"), str
+                ):
+                    codes.append(code)
+                msg = f"{path} was refused: {codes}"
+                raise OuderportaalApiError(msg, message_codes=codes)
+            msg = f"{path} returned an error: {codes}"
             raise OuderportaalConnectionError(msg)
         return data["payload"]
     return data
@@ -193,24 +206,32 @@ class OuderportaalAuth:
             return self._token
 
     async def request(
-        self, method: str, path: str, *, params: dict[str, str] | None = None
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+        json: Any = None,
+        write: bool = False,
     ) -> Any:
         """Make an authenticated parent API request and return its payload.
 
         `path` is relative to `/restservices-parent`. A rejected token is
-        renewed once before giving up.
+        renewed once before giving up. Nothing else is retried: after a
+        network error, a timeout or a server error, a `write` may have been
+        carried out. A write the portal refuses raises `OuderportaalApiError`.
         """
-        status, data = await self._async_send(method, path, params)
+        status, data = await self._async_send(method, path, params, json)
         if status == 401:
             self._expires_at = 0.0
-            status, data = await self._async_send(method, path, params)
+            status, data = await self._async_send(method, path, params, json)
         if status in (401, 403):
             msg = f"{path} returned {status}"
             raise OuderportaalAuthError(msg)
         if status != 200:
             msg = f"{path} returned {status}"
             raise OuderportaalConnectionError(msg)
-        return unwrap(data, path)
+        return unwrap(data, path, write=write)
 
     @asynccontextmanager
     async def open_media(self, url: str) -> AsyncIterator[MediaStream]:
@@ -242,7 +263,7 @@ class OuderportaalAuth:
             return await media.read()
 
     async def _async_send(
-        self, method: str, path: str, params: dict[str, str] | None
+        self, method: str, path: str, params: dict[str, str] | None, json: Any
     ) -> tuple[int, Any]:
         """Send an API request; return the status and, on success, the JSON."""
         token = await self.async_get_access_token()
@@ -253,6 +274,7 @@ class OuderportaalAuth:
                 f"{self.base_url}{API_PREFIX}{path}",
                 headers=headers,
                 params=params,
+                json=json,
                 timeout=self._timeout,
             ) as resp:
                 if resp.status != 200:

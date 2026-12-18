@@ -92,14 +92,18 @@ def add_auth(
 
 
 def add_api(
-    aresponses: ResponsesMockServer, path: str, handler: Handler, repeat: int = 1
+    aresponses: ResponsesMockServer,
+    path: str,
+    handler: Handler,
+    repeat: int = 1,
+    method: str = "GET",
 ) -> Calls:
     """Mock a parent API endpoint and return its recorded calls."""
     calls: Calls = []
     aresponses.add(
         HOST,
         f"{API}{path}",
-        "GET",
+        method,
         recorder(calls, handler),
         repeat=repeat,
         match_querystring=False,
