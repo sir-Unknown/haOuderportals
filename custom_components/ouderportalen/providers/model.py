@@ -68,6 +68,14 @@ class MessageKind(StrEnum):
     UPDATE = "update"  # A change or cancellation of an activity.
 
 
+class BookingKind(StrEnum):
+    """What a booking option books."""
+
+    MAKEUP_LESSON = "makeup_lesson"  # A lesson to make up a missed one with.
+    EXTRA_DAY = "extra_day"  # An extra day (or part) of childcare.
+    MEETING = "meeting"  # A time slot of a parent-teacher meeting.
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Child:
     """A child as the portal knows it; `id` is the portal's ID."""
@@ -151,6 +159,23 @@ class SwimProgress:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class BookingOption:
+    """Something a child can be booked into.
+
+    Book it with `Provider.async_book(id)`, until options are asked again.
+    `start` and `end` are like those of an `AgendaItem`.
+    """
+
+    id: str
+    kind: BookingKind
+    child_id: str
+    summary: str
+    start: datetime | date
+    end: datetime | date
+    extra: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Snapshot:
     """What a provider read in one update.
 
@@ -225,6 +250,8 @@ class Provider(ABC):
         self._downloads: dict[str, tuple[str, str | None]] = {}
         # The messages of the last update, by UID.
         self._messages: dict[str, Message] = {}
+        # The options of the last options call and what booking needs, by ID.
+        self._options: dict[str, tuple[BookingOption, Any]] = {}
 
     @property
     @abstractmethod
@@ -304,6 +331,40 @@ class Provider(ABC):
 
     async def async_respond(self, uid: str, child_id: str, *, accepted: bool) -> None:
         """Accept or decline an agenda item for a child."""
+        raise NotSupportedError
+
+    async def async_get_booking_options(
+        self, child_id: str, start: date, end: date
+    ) -> list[BookingOption]:
+        """Return what a child can be booked into from `start` to `end`.
+
+        The options of an earlier call can no longer be booked.
+        """
+        self._options.clear()
+        found = await self._async_booking_options(child_id, start, end)
+        self._options = {option.id: (option, payload) for option, payload in found}
+        return [option for option, _payload in found]
+
+    async def async_book(self, option_id: str, remarks: str | None = None) -> list[str]:
+        """Book an option of the last options call.
+
+        Return the UIDs of the agenda items it booked, as far as known.
+        """
+        if (known := self._options.pop(option_id, None)) is None:
+            raise UnknownItemError(option_id)
+        option, payload = known
+        return await self._async_book(option, payload, remarks)
+
+    async def _async_booking_options(
+        self, child_id: str, start: date, end: date
+    ) -> list[tuple[BookingOption, Any]]:
+        """Return the options, each with what booking it needs."""
+        raise NotSupportedError
+
+    async def _async_book(
+        self, option: BookingOption, payload: Any, remarks: str | None
+    ) -> list[str]:
+        """Book an option."""
         raise NotSupportedError
 
     def _attachment(

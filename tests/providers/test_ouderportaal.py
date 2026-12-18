@@ -13,6 +13,7 @@ from custom_components.ouderportalen.clients.ouderportaal import (
     BookingResult,
     CalendarDay,
     Child,
+    ExtraDay,
     LogbookConversation,
     LogbookDetails,
     Newsletter,
@@ -23,7 +24,11 @@ from custom_components.ouderportalen.clients.ouderportaal import (
     TimelineCard,
 )
 from custom_components.ouderportalen.clients.times import TIME_ZONE
-from custom_components.ouderportalen.providers.model import ItemKind, MessageKind
+from custom_components.ouderportalen.providers.model import (
+    BookingKind,
+    ItemKind,
+    MessageKind,
+)
 from custom_components.ouderportalen.providers.ouderportaal import (
     OuderportaalProvider,
 )
@@ -310,3 +315,91 @@ async def test_report_absence_without_planning() -> None:
             "c1", date(2026, 12, 21), date(2026, 12, 21), None
         )
     client.async_report_absence.assert_not_awaited()
+
+
+EXTRA_DAY = {
+    "date": ms(2026, 12, 21),
+    "localDateString": "2026-12-21",
+    "childPlanningAndAvailableSlots": [
+        {
+            "child": {"childId": child_id},
+            "childGroupPlanningAndAvailableSlots": [
+                {
+                    "dayType": "holiday",
+                    "availableSlotsInfo": {
+                        "bookableSlots": [
+                            {
+                                "childGroup": {
+                                    "name": "Groep A",
+                                    "location": {"name": "Locatie A"},
+                                },
+                                "startTime": ms(2026, 12, 21, 8),
+                                "endTime": ms(2026, 12, 21, 18),
+                                "label": "Hele dag",
+                                "description": "Een dag",
+                            }
+                        ]
+                    },
+                }
+            ],
+        }
+        for child_id in ("c1", "c2")
+    ],
+}
+
+
+def _result(**fields: Any) -> BookingResult:
+    return BookingResult.from_api({"hasValidationMessages": False, **fields})
+
+
+async def test_extra_day() -> None:
+    """The slots of the child are offered; booking checks, then requests."""
+    provider, client = _provider(
+        async_get_extra_day_slots=[ExtraDay.from_api(EXTRA_DAY)],
+        async_validate_extra_days=_result(),
+        async_request_extra_days=_result(directlyApproved=True),
+    )
+
+    [option] = await provider.async_get_booking_options(
+        "c1", date(2026, 12, 21), date(2026, 12, 23)
+    )
+
+    client.async_get_extra_day_slots.assert_awaited_once_with(
+        ["c1"], date(2026, 12, 21), date(2026, 12, 23)
+    )
+    assert (option.kind, option.summary, option.child_id) == (
+        BookingKind.EXTRA_DAY,
+        "Hele dag",
+        "c1",
+    )
+    assert option.start == datetime(2026, 12, 21, 8, tzinfo=TIME_ZONE)
+    assert option.extra == {
+        "group": "Groep A",
+        "location": "Locatie A",
+        "description": "Een dag",
+        "day_type": "holiday",
+    }
+
+    assert await provider.async_book(option.id, "Opa ziek") == []
+    for method in (client.async_validate_extra_days, client.async_request_extra_days):
+        [slot] = method.await_args.args[0]
+        assert slot.child_id == "c1"
+        assert method.await_args.kwargs == {"remarks": "Opa ziek"}
+
+
+async def test_extra_day_refused() -> None:
+    """Problems the portal finds refuse the request before it is made."""
+    problems = [{"childId": "c1", "validationMessages": ["Groep vol"]}]
+    provider, client = _provider(
+        async_get_extra_day_slots=[ExtraDay.from_api(EXTRA_DAY)],
+        async_validate_extra_days=_result(
+            hasValidationMessages=True, childValidationMessages=problems
+        ),
+    )
+    [option] = await provider.async_get_booking_options(
+        "c1", date(2026, 12, 21), date(2026, 12, 21)
+    )
+
+    with pytest.raises(ValueError, match="Groep vol"):
+        await provider.async_book(option.id)
+    client.async_request_extra_days.assert_not_awaited()

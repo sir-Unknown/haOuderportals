@@ -13,7 +13,9 @@ from aiohttp import ClientSession
 from ..clients.media import MediaStream
 from ..clients.ouderportaal import (
     AbsenceReason,
+    BookingResult,
     CalendarDay,
+    ExtraDaySlot,
     Journal,
     LogbookConversation,
     LogbookDetails,
@@ -33,6 +35,8 @@ from .model import (
     Account,
     AgendaItem,
     Attachment,
+    BookingKind,
+    BookingOption,
     Child,
     ItemKind,
     Message,
@@ -165,6 +169,52 @@ class OuderportaalProvider(Provider):
             for slot in slots
             if slot.start_time is not None
         ]
+
+    async def _async_booking_options(
+        self, child_id: str, start: date, end: date
+    ) -> list[tuple[BookingOption, Any]]:
+        """Return the slots a child can get an extra day in.
+
+        Without their cost: the portal calculates it per selection.
+        """
+        options: list[tuple[BookingOption, Any]] = []
+        for day in await self._client.async_get_extra_day_slots([child_id], start, end):
+            for slot in day.slots:
+                slot_day = slot.day or day.date
+                if slot.child_id != child_id or slot_day is None:
+                    continue
+                option = BookingOption(
+                    id=f"extra-{child_id}-{slot_day:%Y%m%d}-{len(options)}",
+                    kind=BookingKind.EXTRA_DAY,
+                    child_id=child_id,
+                    summary=slot.label or "Extra dag",
+                    start=slot.start_time or slot_day,
+                    end=slot.end_time or slot_day + timedelta(days=1),
+                    extra={
+                        "group": slot.child_group_name,
+                        "location": slot.location_name,
+                        "description": slot.description,
+                        "day_type": slot.day_type,
+                    },
+                )
+                options.append((option, slot))
+        return options
+
+    async def _async_book(
+        self, option: BookingOption, payload: Any, remarks: str | None
+    ) -> list[str]:
+        """Check the request, then make it; the organization may approve it later.
+
+        It is billed on the invoice.
+        """
+        slots: list[ExtraDaySlot] = [payload]
+        _raise_problems(
+            await self._client.async_validate_extra_days(slots, remarks=remarks)
+        )
+        _raise_problems(
+            await self._client.async_request_extra_days(slots, remarks=remarks)
+        )
+        return []
 
     def _open_media(self, url: str) -> AbstractAsyncContextManager[MediaStream]:
         return self._client.async_open_media(url)
@@ -309,3 +359,16 @@ def _logbook_text(details: LogbookDetails) -> str | None:
         (message.date, message.written_by, html_to_text(message.message))
         for message in details.messages
     )
+
+
+def _raise_problems(result: BookingResult) -> None:
+    """Refuse a request the portal finds problems with, naming them."""
+    if not result.has_validation_messages:
+        return
+    problems = [
+        str(problem)
+        for child in result.child_validation_messages
+        for problem in child.get("validationMessages") or []
+    ]
+    msg = "The portal refused the request: " + ("; ".join(problems) or "no reason")
+    raise ValueError(msg)

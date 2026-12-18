@@ -71,7 +71,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["D103", "PLC2701"]
+# Fixtures are positional parameters.
+"tests/*" = ["D103", "PLC2701", "PLR0917"]
 # Interactive scripts: prompts in async code, long report lines, CLI flags.
 "scripts/*" = ["ASYNC250", "E501", "PLR0911", "PLW0603"]
 

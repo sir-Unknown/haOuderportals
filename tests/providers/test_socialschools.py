@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Any
 
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 
 from custom_components.ouderportalen.clients.socialschools import (
@@ -14,6 +15,7 @@ from custom_components.ouderportalen.clients.socialschools import (
     CommunityPosts,
     Event,
     Inboxes,
+    MeetingLocationType,
     MeetingSet,
     Messages,
     NotificationStats,
@@ -21,7 +23,12 @@ from custom_components.ouderportalen.clients.socialschools import (
     Topics,
     User,
 )
-from custom_components.ouderportalen.providers.model import ItemKind, MessageKind
+from custom_components.ouderportalen.providers.model import (
+    BookingKind,
+    ItemKind,
+    MessageKind,
+    UnknownItemError,
+)
 from custom_components.ouderportalen.providers.socialschools import (
     SocialSchoolsProvider,
 )
@@ -277,3 +284,117 @@ async def test_report_absence_errors() -> None:
     with pytest.raises(ValueError, match="Ziek, Bezoek arts"):
         await provider.async_report_absence("13", NOW.date(), NOW.date(), None)
     client.async_report_absence.assert_not_awaited()
+
+
+def _round(**extra: Any) -> MeetingSet:
+    """Return a round with a free slot in the period and one after it."""
+    return MeetingSet.from_api(
+        {
+            "id": 60,
+            "title": "Voortgangsgesprekken",
+            "description": "<p>10 minuten</p>",
+            "registerStart": "2026-12-01T00:00:00Z",
+            "registerEnd": "2027-01-10T00:00:00Z",
+            "blocks": [
+                {
+                    "id": 61,
+                    "timeslots": [
+                        {
+                            "id": 62,
+                            "start": "2027-01-12T15:00:00Z",
+                            "end": "2027-01-12T15:10:00Z",
+                            "available": True,
+                        },
+                        {"id": 63, "start": "2027-01-12T15:10:00Z", "available": False},
+                        {"id": 64, "start": "2027-02-01T15:00:00Z", "available": True},
+                    ],
+                }
+            ],
+            "meetings": [{"id": 65, "studentId": 13}, {"id": 66, "studentId": 99}],
+            **extra,
+        }
+    )
+
+
+async def test_meeting_options(freezer: FrozenDateTimeFactory) -> None:
+    """Free slots of open rounds with a meeting about the child are offered."""
+    freezer.move_to(NOW)
+    closed = _round(registerEnd="2026-12-10T00:00:00Z")
+    provider, client = _provider(async_get_parent_meetings=[_round(), closed])
+    await provider.async_update(NOW)
+
+    [option] = await provider.async_get_booking_options(
+        "13", date(2027, 1, 1), date(2027, 1, 31)
+    )
+
+    assert (option.id, option.kind, option.summary) == (
+        "meeting-60-62",
+        BookingKind.MEETING,
+        "Voortgangsgesprekken",
+    )
+    assert (option.start, option.end) == (
+        datetime(2027, 1, 12, 15, tzinfo=UTC),
+        datetime(2027, 1, 12, 15, 10, tzinfo=UTC),
+    )
+    assert option.extra == {"description": "10 minuten"}
+
+    assert await provider.async_book(option.id) == ["meeting-60-65"]
+    args = client.async_book_parent_meeting.await_args
+    assert args.args[:2] == (1, 2)
+    assert (args.args[3].id, args.args[4].id) == (62, 65)
+    assert args.kwargs == {"location_type": None}
+
+
+async def test_meeting_options_location(freezer: FrozenDateTimeFactory) -> None:
+    """Where parents choose, each slot is offered on premises and by video."""
+    freezer.move_to(NOW)
+    chosen = _round(meetingLocationType=int(MeetingLocationType.PARENTS_CHOOSE))
+    provider, client = _provider(async_get_parent_meetings=[chosen])
+    await provider.async_update(NOW)
+
+    options = await provider.async_get_booking_options(
+        "13", date(2027, 1, 1), date(2027, 1, 31)
+    )
+
+    assert [(o.id, o.summary) for o in options] == [
+        ("meeting-60-62-school", "Voortgangsgesprekken (op school)"),
+        ("meeting-60-62-video", "Voortgangsgesprekken (video)"),
+    ]
+    await provider.async_book("meeting-60-62-video")
+    assert client.async_book_parent_meeting.await_args.kwargs == {
+        "location_type": MeetingLocationType.VIDEO
+    }
+
+
+async def test_cancel_meeting() -> None:
+    """Declining a booked meeting frees its time slot."""
+    provider, client = _provider()
+    await provider.async_update(NOW)
+
+    await provider.async_respond("meeting-50-53", "13", accepted=False)
+
+    [call] = client.async_cancel_parent_meeting.await_args_list
+    assert call.args[:2] == (1, 2)
+    assert call.args[3].id == 52
+
+
+@pytest.mark.parametrize(
+    ("uid", "child", "accepted", "error"),
+    [
+        ("meeting-50-53", "13", True, ValueError),
+        ("meeting-50-99", "13", False, UnknownItemError),
+        ("meeting-51-53", "13", False, UnknownItemError),
+        ("absence-30", "13", False, UnknownItemError),
+        ("meeting-50-53", "99", False, ValueError),
+    ],
+)
+async def test_respond_errors(
+    uid: str, child: str, accepted: bool, error: type[Exception]
+) -> None:
+    """Only a booked meeting of the child can be declined."""
+    provider, client = _provider()
+    await provider.async_update(NOW)
+
+    with pytest.raises(error):
+        await provider.async_respond(uid, child, accepted=accepted)
+    client.async_cancel_parent_meeting.assert_not_awaited()

@@ -193,6 +193,162 @@
     },
     "update_failed": {
       "message": "Het portaal kon niet gelezen worden: {error}"
+    },
+    "unknown_item": {
+      "message": "Niet gevonden: {item}. Het kan van voor de laatste update of het laatste optieverzoek zijn."
+    },
+    "not_supported": {
+      "message": "Dit portaal ondersteunt {action} niet."
+    },
+    "invalid_request": {
+      "message": "{error}"
+    },
+    "request_failed": {
+      "message": "Het portaal gaf een fout: {error}"
+    },
+    "unknown_entry": {
+      "message": "Geen Ouderportalen-account met ID {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "{title} is niet geladen."
+    },
+    "unknown_child": {
+      "message": "Geen enkel kind met de naam {child}; de kinderen zijn: {children}."
+    },
+    "end_before_start": {
+      "message": "De einddatum ligt voor de begindatum."
+    }
+  },
+  "selector": {
+    "message_kind": {
+      "options": {
+        "message": "Bericht",
+        "chat": "Chat",
+        "newsletter": "Nieuwsbrief",
+        "post": "Groepsbericht",
+        "conversation": "Gesprek",
+        "logbook": "Logboek",
+        "journal": "Dagverslag",
+        "update": "Wijziging"
+      }
+    }
+  },
+  "services": {
+    "get_messages": {
+      "name": "Berichten ophalen",
+      "description": "Geeft de berichten van de laatste update, nieuwste eerst, met een voorproefje van de tekst.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Het account van het portaal."
+        },
+        "kind": {
+          "name": "Soorten",
+          "description": "Alleen berichten van deze soorten."
+        }
+      }
+    },
+    "get_message": {
+      "name": "Bericht ophalen",
+      "description": "Geeft een bericht met de hele tekst en de bijlagen, zoals een gesprek met al zijn berichten.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Het account van het portaal."
+        },
+        "uid": {
+          "name": "UID",
+          "description": "De UID van het bericht, uit het event of uit Berichten ophalen."
+        }
+      }
+    },
+    "report_absence": {
+      "name": "Afwezigheid melden",
+      "description": "Meldt een kind afwezig van begin- tot einddatum: afmelden voor lessen, opvang of activiteiten, of een melding bij school.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Het account van het portaal."
+        },
+        "child": {
+          "name": "Kind",
+          "description": "Het kind, met de voornaam of het ID van het portaal."
+        },
+        "start_date": {
+          "name": "Begindatum",
+          "description": "De eerste dag."
+        },
+        "end_date": {
+          "name": "Einddatum",
+          "description": "De laatste dag; standaard de begindatum."
+        },
+        "reason": {
+          "name": "Reden",
+          "description": "Zoals Ziek. Social Schools heeft een van de redenen van de school nodig."
+        }
+      }
+    },
+    "respond": {
+      "name": "Reageren",
+      "description": "Accepteert of weigert een agenda-item voor een kind: een Spond-activiteit, een zwemles (afmelden of weer aanmelden) of een geboekt oudergesprek (weigeren annuleert het).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Het account van het portaal."
+        },
+        "uid": {
+          "name": "UID",
+          "description": "De UID van het agenda-item, zoals de agenda die geeft."
+        },
+        "child": {
+          "name": "Kind",
+          "description": "Het kind, met de voornaam of het ID van het portaal."
+        },
+        "accepted": {
+          "name": "Geaccepteerd",
+          "description": "Accepteren (aanmelden) of weigeren (afmelden)."
+        }
+      }
+    },
+    "get_booking_options": {
+      "name": "Boekingsopties ophalen",
+      "description": "Geeft waarvoor een kind van begin- tot einddatum geboekt kan worden: inhaallessen (WeScore), extra dagen (ouderportaal) of tijdsloten van oudergesprekken (Social Schools).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Het account van het portaal."
+        },
+        "child": {
+          "name": "Kind",
+          "description": "Het kind, met de voornaam of het ID van het portaal."
+        },
+        "start_date": {
+          "name": "Begindatum",
+          "description": "De eerste dag."
+        },
+        "end_date": {
+          "name": "Einddatum",
+          "description": "De laatste dag; standaard de begindatum."
+        }
+      }
+    },
+    "book": {
+      "name": "Boeken",
+      "description": "Boekt een optie van de laatste Boekingsopties ophalen van het account.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Het account van het portaal."
+        },
+        "option_id": {
+          "name": "Optie",
+          "description": "Het ID van de optie."
+        },
+        "remarks": {
+          "name": "Opmerkingen",
+          "description": "Voor de organisatie, waar het portaal ze meestuurt."
+        }
+      }
     }
   }
 }

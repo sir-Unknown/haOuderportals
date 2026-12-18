@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -21,6 +21,8 @@ from custom_components.ouderportalen.providers.model import (
     CONF_TOKEN,
     Account,
     AgendaItem,
+    BookingKind,
+    BookingOption,
     Child,
     ItemKind,
     Provider,
@@ -54,6 +56,9 @@ class Portal:
     token: str | None = "token-1"  # noqa: S105
     codes: list[str | None] = field(default_factory=list)
     configs: list[Mapping[str, Any]] = field(default_factory=list)
+    # The writes and booking calls, and an error they raise if set.
+    calls: list[tuple[Any, ...]] = field(default_factory=list)
+    error: Exception | None = None
 
 
 class FakeProvider(Provider):
@@ -93,6 +98,43 @@ class FakeProvider(Provider):
         """Choose one of the accounts."""
         self._selected = next(a for a in self.portal.choices if a.id == account_id)
         return self._selected
+
+    async def async_report_absence(
+        self, child_id: str, start: date, end: date, reason: str | None
+    ) -> list[str]:
+        """Record the report."""
+        self._record("report_absence", child_id, start, end, reason)
+        return ["lesson-1"]
+
+    async def async_respond(self, uid: str, child_id: str, *, accepted: bool) -> None:
+        """Record the response."""
+        self._record("respond", uid, child_id, accepted)
+
+    async def _async_booking_options(
+        self, child_id: str, start: date, end: date
+    ) -> list[tuple[BookingOption, Any]]:
+        self._record("options", child_id, start, end)
+        option = BookingOption(
+            id="option-1",
+            kind=BookingKind.MAKEUP_LESSON,
+            child_id=child_id,
+            summary="Inhaalles",
+            start=datetime.combine(start, time(10), dt_util.DEFAULT_TIME_ZONE),
+            end=datetime.combine(start, time(11), dt_util.DEFAULT_TIME_ZONE),
+            extra={"pool": "Bad 2"},
+        )
+        return [(option, "slot-1")]
+
+    async def _async_book(
+        self, option: BookingOption, payload: Any, remarks: str | None
+    ) -> list[str]:
+        self._record("book", option.id, payload, remarks)
+        return ["lesson-2"]
+
+    def _record(self, *call: Any) -> None:
+        self.portal.calls.append(call)
+        if self.portal.error is not None:
+            raise self.portal.error
 
     async def _async_update(self, now: datetime) -> Snapshot:
         result = (

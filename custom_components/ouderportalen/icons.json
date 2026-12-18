@@ -1,0 +1,29 @@
+{
+  "entity": {
+    "calendar": {
+      "agenda": { "default": "mdi:calendar-account" }
+    },
+    "event": {
+      "message": { "default": "mdi:email-outline" }
+    },
+    "sensor": {
+      "progress": { "default": "mdi:swim" },
+      "unread_chat_messages": { "default": "mdi:chat-outline" },
+      "unread_messages": { "default": "mdi:email-outline" },
+      "unread_news": { "default": "mdi:newspaper-variant-outline" },
+      "unread_newsletters": { "default": "mdi:newspaper-variant-outline" },
+      "unread_notifications": { "default": "mdi:bell-outline" },
+      "new_posts": { "default": "mdi:post-outline" },
+      "unread_conversations": { "default": "mdi:forum-outline" },
+      "unread_updates": { "default": "mdi:update" }
+    }
+  },
+  "services": {
+    "get_messages": { "service": "mdi:email-multiple-outline" },
+    "get_message": { "service": "mdi:email-open-outline" },
+    "report_absence": { "service": "mdi:account-cancel-outline" },
+    "respond": { "service": "mdi:reply-outline" },
+    "get_booking_options": { "service": "mdi:calendar-search" },
+    "book": { "service": "mdi:calendar-plus" }
+  }
+}

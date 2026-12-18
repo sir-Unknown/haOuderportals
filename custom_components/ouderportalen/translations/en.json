@@ -193,6 +193,162 @@
     },
     "update_failed": {
       "message": "Could not read the portal: {error}"
+    },
+    "unknown_item": {
+      "message": "Not found: {item}. It may be from before the last update or options call."
+    },
+    "not_supported": {
+      "message": "This portal does not support {action}."
+    },
+    "invalid_request": {
+      "message": "{error}"
+    },
+    "request_failed": {
+      "message": "The portal failed: {error}"
+    },
+    "unknown_entry": {
+      "message": "No Ouderportalen account with ID {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "{title} is not loaded."
+    },
+    "unknown_child": {
+      "message": "No single child named {child}; the children are: {children}."
+    },
+    "end_before_start": {
+      "message": "The end date is before the start date."
+    }
+  },
+  "selector": {
+    "message_kind": {
+      "options": {
+        "message": "Message",
+        "chat": "Chat",
+        "newsletter": "Newsletter",
+        "post": "Post",
+        "conversation": "Conversation",
+        "logbook": "Logbook",
+        "journal": "Day report",
+        "update": "Update"
+      }
+    }
+  },
+  "services": {
+    "get_messages": {
+      "name": "Get messages",
+      "description": "Returns the messages of the last update, newest first, with a preview of their text.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The portal account."
+        },
+        "kind": {
+          "name": "Kinds",
+          "description": "Only messages of these kinds."
+        }
+      }
+    },
+    "get_message": {
+      "name": "Get message",
+      "description": "Returns a message with its whole text and its attachments, like a conversation with all its messages.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The portal account."
+        },
+        "uid": {
+          "name": "UID",
+          "description": "The UID of the message, from its event or from Get messages."
+        }
+      }
+    },
+    "report_absence": {
+      "name": "Report absence",
+      "description": "Reports a child absent from the start to the end date: signs it off for lessons, care or activities, or reports it to the school.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The portal account."
+        },
+        "child": {
+          "name": "Child",
+          "description": "The child, by first name or by the ID the portal uses."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "The first day."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "The last day; by default the start date."
+        },
+        "reason": {
+          "name": "Reason",
+          "description": "Like Ziek. Social Schools needs one of the reasons of the school."
+        }
+      }
+    },
+    "respond": {
+      "name": "Respond",
+      "description": "Accepts or declines an agenda item for a child: a Spond activity, a swimming lesson (sign off or up again) or a booked parent-teacher meeting (decline to cancel).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The portal account."
+        },
+        "uid": {
+          "name": "UID",
+          "description": "The UID of the agenda item, as the calendar gives it."
+        },
+        "child": {
+          "name": "Child",
+          "description": "The child, by first name or by the ID the portal uses."
+        },
+        "accepted": {
+          "name": "Accepted",
+          "description": "Accept (sign up) or decline (sign off)."
+        }
+      }
+    },
+    "get_booking_options": {
+      "name": "Get booking options",
+      "description": "Returns what a child can be booked into from the start to the end date: makeup lessons (WeScore), extra days (ouderportaal) or time slots of parent-teacher meetings (Social Schools).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The portal account."
+        },
+        "child": {
+          "name": "Child",
+          "description": "The child, by first name or by the ID the portal uses."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "The first day."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "The last day; by default the start date."
+        }
+      }
+    },
+    "book": {
+      "name": "Book",
+      "description": "Books an option of the last Get booking options of the account.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The portal account."
+        },
+        "option_id": {
+          "name": "Option",
+          "description": "The ID of the option."
+        },
+        "remarks": {
+          "name": "Remarks",
+          "description": "For the organization, where the portal takes them."
+        }
+      }
     }
   }
 }

@@ -16,6 +16,7 @@ from ..clients.socialschools import (
     CommunityPost,
     Event,
     Media,
+    MeetingLocationType,
     MeetingSet,
     Person,
     RoleType,
@@ -24,6 +25,7 @@ from ..clients.socialschools import (
     Topic,
     User,
 )
+from ..clients.times import TIME_ZONE
 from .model import (
     AGENDA_AHEAD,
     AGENDA_PAST,
@@ -33,6 +35,8 @@ from .model import (
     Account,
     AgendaItem,
     Attachment,
+    BookingKind,
+    BookingOption,
     Child,
     ItemKind,
     Message,
@@ -40,6 +44,7 @@ from .model import (
     Provider,
     Service,
     Snapshot,
+    UnknownItemError,
     newest_first,
     sort_agenda,
 )
@@ -156,13 +161,7 @@ class SocialSchoolsProvider(Provider):
         self, child_id: str, start: date, end: date, reason: str | None
     ) -> list[str]:
         """Report a child absent, for a type of absence that `reason` names."""
-        role = next(
-            (r for r in self._roles for p in r.children if str(p.id) == child_id),
-            None,
-        )
-        if role is None:
-            msg = f"Unknown child {child_id}"
-            raise ValueError(msg)
+        role = self._role_of(child_id)
         types = await self._client.async_get_absence_report_types(
             role.role_type_id, role.school_id
         )
@@ -184,6 +183,106 @@ class SocialSchoolsProvider(Provider):
             end=end,
         )
         return [f"absence-{report.id}"] if report and report.id is not None else []
+
+    async def async_respond(self, uid: str, child_id: str, *, accepted: bool) -> None:
+        """Cancel a booked parent-teacher meeting; book one with the options."""
+        prefix, _, ids = uid.partition("-")
+        set_id, _, meeting_id = ids.partition("-")
+        if prefix != "meeting" or not set_id.isdigit() or not meeting_id.isdigit():
+            raise UnknownItemError(uid)
+        if accepted:
+            msg = "Book a time slot of the booking options instead"
+            raise ValueError(msg)
+        role = self._role_of(child_id)
+        rt, school = role.role_type_id, role.school_id
+        for meeting_set in await self._client.async_get_parent_meetings(rt, school):
+            if meeting_set.id != int(set_id):
+                continue
+            for meeting in meeting_set.meetings:
+                if (
+                    meeting.id == int(meeting_id)
+                    and str(meeting.student_id) == child_id
+                ):
+                    for slot in meeting_set.timeslots_of(meeting):
+                        await self._client.async_cancel_parent_meeting(
+                            rt, school, meeting_set, slot
+                        )
+                    return
+        raise UnknownItemError(uid)
+
+    async def _async_booking_options(
+        self, child_id: str, start: date, end: date
+    ) -> list[tuple[BookingOption, Any]]:
+        """Return the free time slots of the open meeting rounds of a child.
+
+        Where parents choose the location, each slot is offered on premises
+        and by video.
+        """
+        role = self._role_of(child_id)
+        now = datetime.now(UTC)
+        options: list[tuple[BookingOption, Any]] = []
+        for meeting_set in await self._client.async_get_parent_meetings(
+            role.role_type_id, role.school_id
+        ):
+            meeting = next(
+                (m for m in meeting_set.meetings if str(m.student_id) == child_id), None
+            )
+            if meeting is None or not _open(meeting_set, now):
+                continue
+            locations: tuple[MeetingLocationType | None, ...] = (
+                (MeetingLocationType.ON_PREMISES, MeetingLocationType.VIDEO)
+                if meeting_set.meeting_location_type
+                == MeetingLocationType.PARENTS_CHOOSE
+                else (None,)
+            )
+            for block in meeting_set.blocks:
+                for slot in block.timeslots:
+                    slot_start = slot.start
+                    if (
+                        not slot.available
+                        or slot.id is None
+                        or slot_start is None
+                        or not start <= slot_start.astimezone(TIME_ZONE).date() <= end
+                    ):
+                        continue
+                    for location in locations:
+                        option = _meeting_option(
+                            meeting_set,
+                            slot.id,
+                            start=slot_start,
+                            end=slot.end,
+                            child_id=child_id,
+                            location=location,
+                        )
+                        payload = (role, meeting_set, slot, meeting, location)
+                        options.append((option, payload))
+        return options
+
+    async def _async_book(
+        self, option: BookingOption, payload: Any, remarks: str | None
+    ) -> list[str]:
+        """Book the time slot; a meeting that has one moves to it."""
+        role, meeting_set, slot, meeting, location = payload
+        await self._client.async_book_parent_meeting(
+            role.role_type_id,
+            role.school_id,
+            meeting_set,
+            slot,
+            meeting,
+            location_type=location,
+        )
+        return [f"meeting-{meeting_set.id}-{meeting.id}"]
+
+    def _role_of(self, child_id: str) -> _Role:
+        """Return the parent role of a child of the last update."""
+        role = next(
+            (r for r in self._roles for p in r.children if str(p.id) == child_id),
+            None,
+        )
+        if role is None:
+            msg = f"Unknown child {child_id}"
+            raise ValueError(msg)
+        return role
 
     def _open_media(self, url: str) -> AbstractAsyncContextManager[MediaStream]:
         return self._client.async_open_media(url)
@@ -324,6 +423,40 @@ def _absence(report: AbsenceReport) -> AgendaItem | None:
         end=end,
         child_ids=tuple(child_ids),
         extra={"reason": reason, "open_ended": report.end is None},
+    )
+
+
+# The option ID suffix and summary suffix of a location parents choose.
+_LOCATIONS = {
+    MeetingLocationType.ON_PREMISES: ("-school", " (op school)"),
+    MeetingLocationType.VIDEO: ("-video", " (video)"),
+}
+
+
+def _open(meeting_set: MeetingSet, now: datetime) -> bool:
+    """Return whether parents can book in the round now, as far as known."""
+    opens, closes = meeting_set.register_start, meeting_set.register_end
+    return (opens is None or opens <= now) and (closes is None or now <= closes)
+
+
+def _meeting_option(
+    meeting_set: MeetingSet,
+    slot_id: int,
+    *,
+    start: datetime,
+    end: datetime | None,
+    child_id: str,
+    location: MeetingLocationType | None,
+) -> BookingOption:
+    key, label = _LOCATIONS.get(location, ("", "")) if location else ("", "")
+    return BookingOption(
+        id=f"meeting-{meeting_set.id}-{slot_id}{key}",
+        kind=BookingKind.MEETING,
+        child_id=child_id,
+        summary=f"{meeting_set.title or 'Oudergesprek'}{label}",
+        start=start,
+        end=end or start,
+        extra={"description": html_to_text(meeting_set.description)},
     )
 
 

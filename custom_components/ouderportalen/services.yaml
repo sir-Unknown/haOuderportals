@@ -1,0 +1,110 @@
+get_messages:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ouderportalen
+    kind:
+      selector:
+        select:
+          multiple: true
+          translation_key: message_kind
+          options:
+            - message
+            - chat
+            - newsletter
+            - post
+            - conversation
+            - logbook
+            - journal
+            - update
+
+get_message:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ouderportalen
+    uid:
+      required: true
+      selector:
+        text:
+
+report_absence:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ouderportalen
+    child:
+      required: true
+      selector:
+        text:
+    start_date:
+      required: true
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+    reason:
+      selector:
+        text:
+
+respond:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ouderportalen
+    uid:
+      required: true
+      selector:
+        text:
+    child:
+      required: true
+      selector:
+        text:
+    accepted:
+      required: true
+      selector:
+        boolean:
+
+get_booking_options:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ouderportalen
+    child:
+      required: true
+      selector:
+        text:
+    start_date:
+      required: true
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+
+book:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ouderportalen
+    option_id:
+      required: true
+      selector:
+        text:
+    remarks:
+      selector:
+        text:
+          multiline: true

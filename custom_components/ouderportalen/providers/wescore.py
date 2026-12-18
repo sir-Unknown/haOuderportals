@@ -9,6 +9,7 @@ from typing import Any
 from aiohttp import ClientSession
 
 from ..clients.wescore import (
+    LessonSlot,
     PlannedLesson,
     Pupil,
     WeScoreAuth,
@@ -20,12 +21,15 @@ from .model import (
     CONF_USERNAME,
     Account,
     AgendaItem,
+    BookingKind,
+    BookingOption,
     Child,
     ItemKind,
     Provider,
     Service,
     Snapshot,
     SwimProgress,
+    UnknownItemError,
 )
 
 CONF_SCHOOL = "school"
@@ -118,6 +122,96 @@ class WeScoreProvider(Provider):
             raise ValueError(msg)
         return done
 
+    async def async_respond(self, uid: str, child_id: str, *, accepted: bool) -> None:
+        """Sign a child off for one lesson, or up again after signing off."""
+        lesson_id = uid.removeprefix("lesson-")
+        lesson = next(
+            (
+                lesson
+                for lesson in await self._async_lessons([child_id])
+                if lesson.id == lesson_id and uid.startswith("lesson-")
+            ),
+            None,
+        )
+        if lesson is None or lesson.id is None:
+            raise UnknownItemError(uid)
+        config = await self._client.async_get_parent_app_config()
+        now = datetime.now().astimezone()
+        if not accepted:
+            uuid = _registration_uuid(lesson, child_id)
+            if uuid is None:
+                msg = "The child is not signed up for the lesson"
+                raise ValueError(msg)
+            if not lesson.can_report_absence(config, now):
+                msg = "The lesson cannot be signed off"
+                raise ValueError(msg)
+            await self._client.async_report_absence(lesson.id, uuid, DEFAULT_REASON)
+            return
+        uuid = _registration_uuid(lesson, child_id, cancelled=True)
+        if uuid is None:
+            msg = "The child is not signed off for the lesson"
+            raise ValueError(msg)
+        info = await self._client.async_get_reassign_info(lesson.id, uuid)
+        selector = info.provider_selector
+        if (
+            not lesson.can_reassign(config, now)
+            or not info.can_reassign
+            or not selector
+        ):
+            msg = "The child cannot be signed up for the lesson again"
+            raise ValueError(msg)
+        await self._client.async_reassign_lesson(lesson.id, uuid, selector)
+
+    async def _async_booking_options(
+        self, child_id: str, start: date, end: date
+    ) -> list[tuple[BookingOption, Any]]:
+        """Return the lessons a child can make up a missed one in.
+
+        With the first credit that allows it, as the web app offers first.
+        """
+        pupil = next(
+            (p for p in await self._client.async_get_pupils() if p.id == child_id),
+            None,
+        )
+        if pupil is None or pupil.uuid is None:
+            msg = f"Unknown child: {child_id}"
+            raise ValueError(msg)
+        credit = next(
+            (
+                (provider, selector)
+                for provider in pupil.reschedule_providers
+                if provider.can_reschedule
+                and (selector := provider.provider_selector) is not None
+            ),
+            None,
+        )
+        if credit is None:
+            return []
+        _provider, selector = credit
+        slots = await self._client.async_get_available_lesson_slots(
+            pupil.uuid, selector, include_staff=True
+        )
+        return [
+            (
+                _makeup_option(f"makeup-{child_id}-{index}", child_id, slot, starts),
+                (
+                    pupil.uuid,
+                    selector,
+                    slot,
+                ),
+            )
+            for index, slot in enumerate(slots)
+            if (starts := slot.starts_at) is not None and start <= starts.date() <= end
+        ]
+
+    async def _async_book(
+        self, option: BookingOption, payload: Any, remarks: str | None
+    ) -> list[str]:
+        """Book the lesson with the credit; it takes one credit."""
+        uuid, selector, slot = payload
+        lesson = await self._client.async_reschedule_lesson(uuid, selector, slot)
+        return [_uid(lesson)] if lesson.id is not None else []
+
     async def _async_lessons(self, pupil_ids: list[str]) -> list[PlannedLesson]:
         """Return the lessons of the coming weeks, of the given children."""
         if not pupil_ids:
@@ -207,10 +301,37 @@ def _lesson(lesson: PlannedLesson) -> AgendaItem | None:
     )
 
 
-def _registration_uuid(lesson: PlannedLesson, child_id: str) -> str | None:
-    """Return the child's UUID in a lesson it is still registered for."""
+def _registration_uuid(
+    lesson: PlannedLesson, child_id: str, *, cancelled: bool = False
+) -> str | None:
+    """Return the child's UUID in a lesson it is registered (or signed off) for."""
     for registration in lesson.registered_pupils:
         pupil = registration.pupil
-        if pupil and pupil.id == child_id and not registration.is_cancelled:
+        if pupil and pupil.id == child_id and registration.is_cancelled is cancelled:
             return pupil.uuid
     return None
+
+
+def _makeup_option(
+    option_id: str, child_id: str, slot: LessonSlot, starts: datetime
+) -> BookingOption:
+    """Return the option of an available lesson."""
+    section = slot.section
+    return BookingOption(
+        id=option_id,
+        kind=BookingKind.MAKEUP_LESSON,
+        child_id=child_id,
+        summary="Inhaalles",
+        start=starts,
+        end=slot.ends_at or starts,
+        extra={
+            "location": section.location.name if section and section.location else None,
+            "pool": section.name if section else None,
+            "available_places": slot.available_places,
+            "instructors": [
+                s.public_display_name
+                for s in slot.staff_members
+                if s.public_display_name
+            ],
+        },
+    )

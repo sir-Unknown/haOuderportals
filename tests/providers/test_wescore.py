@@ -5,10 +5,13 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 
 from custom_components.ouderportalen.clients.times import TIME_ZONE
 from custom_components.ouderportalen.clients.wescore import (
+    LessonReassignInfo,
+    LessonSlot,
     ParentAppConfig,
     PlannedLesson,
     PlannedLessons,
@@ -17,7 +20,12 @@ from custom_components.ouderportalen.clients.wescore import (
     User,
     WeScoreClient,
 )
-from custom_components.ouderportalen.providers.model import ItemKind, SwimProgress
+from custom_components.ouderportalen.providers.model import (
+    BookingKind,
+    ItemKind,
+    SwimProgress,
+    UnknownItemError,
+)
 from custom_components.ouderportalen.providers.wescore import WeScoreProvider
 
 from .conftest import NOW, session, stub_client
@@ -264,3 +272,121 @@ async def test_report_absence_errors() -> None:
             "p1", date(2026, 12, 19), date(2026, 12, 19), None
         )
     client.async_report_absence.assert_not_awaited()
+
+
+async def test_respond_sign_off(freezer: FrozenDateTimeFactory) -> None:
+    """Declining a lesson signs the child off for it."""
+    freezer.move_to(NOW)
+    provider, client = _provider()
+
+    await provider.async_respond("lesson-l1", "p1", accepted=False)
+
+    client.async_report_absence.assert_awaited_once_with("l1", "u1", "Afwezig")
+
+
+async def test_respond_sign_up_again(freezer: FrozenDateTimeFactory) -> None:
+    """Accepting a lesson the child is signed off for signs it up again."""
+    freezer.move_to(NOW)
+    info = {"can_reassign": True, "provider_selector": "lesson_credit_type:t1"}
+    provider, client = _provider(
+        async_get_reassign_info=LessonReassignInfo.from_api(info)
+    )
+
+    await provider.async_respond("lesson-l2", "p1", accepted=True)
+
+    client.async_get_reassign_info.assert_awaited_once_with("l2", "u1")
+    client.async_reassign_lesson.assert_awaited_once_with(
+        "l2", "u1", "lesson_credit_type:t1"
+    )
+
+
+@pytest.mark.parametrize(
+    ("uid", "accepted", "error", "match"),
+    [
+        ("lesson-l9", True, UnknownItemError, "lesson-l9"),
+        ("spond-l1", False, UnknownItemError, "spond-l1"),
+        ("lesson-l2", False, ValueError, "not signed up"),
+        ("lesson-l1", True, ValueError, "not signed off"),
+        ("lesson-l2", True, ValueError, "cannot be signed up"),
+    ],
+)
+async def test_respond_errors(
+    freezer: FrozenDateTimeFactory,
+    uid: str,
+    accepted: bool,
+    error: type[Exception],
+    match: str,
+) -> None:
+    """Unknown lessons and impossible changes are refused before any write."""
+    freezer.move_to(NOW)
+    provider, client = _provider(
+        async_get_reassign_info=LessonReassignInfo.from_api({"can_reassign": False})
+    )
+
+    with pytest.raises(error, match=match):
+        await provider.async_respond(uid, "p1", accepted=accepted)
+    client.async_report_absence.assert_not_awaited()
+    client.async_reassign_lesson.assert_not_awaited()
+
+
+SLOTS = [
+    LessonSlot.from_api(
+        {
+            "starts_at": "2026-12-23 10:00:00",
+            "ends_at": "2026-12-23 10:45:00",
+            "availablePlaces": 2,
+            "lessonTemplate": {
+                "id": "t5",
+                "section": {"name": "Bad 2", "location": {"name": "De Vijver"}},
+                "staffMembers": [{"staffMember": {"public_display_name": "Juf"}}],
+            },
+        }
+    ),
+    LessonSlot.from_api({"starts_at": "2027-02-01 10:00:00"}),
+]
+
+
+async def test_makeup_lessons() -> None:
+    """Lessons in the period are offered with the first usable credit."""
+    provider, client = _provider(
+        async_get_available_lesson_slots=SLOTS,
+        async_reschedule_lesson=PlannedLesson.from_api({"id": "l9"}),
+    )
+
+    [option] = await provider.async_get_booking_options(
+        "p1", date(2026, 12, 20), date(2026, 12, 31)
+    )
+
+    client.async_get_available_lesson_slots.assert_awaited_once_with(
+        "u1", "lesson_credit_type:t1", include_staff=True
+    )
+    assert (option.kind, option.child_id, option.summary) == (
+        BookingKind.MAKEUP_LESSON,
+        "p1",
+        "Inhaalles",
+    )
+    assert option.start == datetime(2026, 12, 23, 10, tzinfo=TIME_ZONE)
+    assert option.extra == {
+        "location": "De Vijver",
+        "pool": "Bad 2",
+        "available_places": 2,
+        "instructors": ["Juf"],
+    }
+
+    assert await provider.async_book(option.id) == ["lesson-l9"]
+    client.async_reschedule_lesson.assert_awaited_once_with(
+        "u1", "lesson_credit_type:t1", SLOTS[0]
+    )
+    # An option is booked once.
+    with pytest.raises(UnknownItemError):
+        await provider.async_book(option.id)
+
+
+async def test_makeup_lessons_without_credit() -> None:
+    """Without credit there is nothing to offer; an unknown child is refused."""
+    provider, client = _provider()
+
+    assert await provider.async_get_booking_options("p2", NOW.date(), NOW.date()) == []
+    with pytest.raises(ValueError, match="Unknown child"):
+        await provider.async_get_booking_options("p9", NOW.date(), NOW.date())
+    client.async_get_available_lesson_slots.assert_not_awaited()
