@@ -19,7 +19,7 @@
           "password": "Password"
         },
         "data_description": {
-          "school": "The name in the address of the swim school's parent app: `<school>` in `<school>.we-score.nl`.",
+          "school": "The part before `.we-score.nl` in the address of the swim school's parent app, like `zwembad` for `zwembad.we-score.nl`.",
           "username": "The e-mail address you sign in to the parent app with.",
           "password": "The password of the account."
         }
@@ -43,7 +43,7 @@
           "password": "Password"
         },
         "data_description": {
-          "tenant": "The name in the address of the ouderportaal: `<name>` in `<name>.ouderportaal.nl`.",
+          "tenant": "The part before `.ouderportaal.nl` in the address of the ouderportaal, like `opvang` for `opvang.ouderportaal.nl`.",
           "username": "The username you sign in to the ouderportaal with.",
           "password": "The password of the account."
         }
