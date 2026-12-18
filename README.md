@@ -2,14 +2,39 @@
 
 Home Assistant integration for the Dutch parent portals of a family: the swim
 school (WeScore), childcare (KOVnet and the Konnect ouderportaal), school
-(Social Schools) and sports (Spond). The integration itself is still to come;
-this repository holds its clients.
+(Social Schools) and sports (Spond). It makes their data available in Home
+Assistant; what to do with it (like scanning messages for tasks) is up to your
+own automations.
+
+## Setup
+
+Add the integration once per account: **Settings → Devices & services → Add
+integration → Ouderportalen**, then choose the portal. WeScore asks for the
+swim school (`<school>` in `<school>.we-score.nl`), the ouderportaal for the
+organization (`<name>` in `<name>.ouderportaal.nl`). When the portal sends a
+code (KOVnet by e-mail, Spond with two-factor authentication), the flow asks
+for it. An e-mail address with several KOVnet parent accounts chooses one; add
+the others separately.
+
+Each account is a device with:
+
+- an **Agenda** calendar: lessons, care days, closing days, school events,
+  activities, absences and booked meetings, from a week back to two months
+  ahead; cancelled items start with "Afgelast:";
+- a sensor per **unread count** the portal keeps (like unread newsletters);
+- for WeScore, the **swimming progress** of each child, with the course,
+  lessons, diplomas, credits and scores as attributes.
+
+The integration reads every portal each 15 minutes and stores a renewed token.
+When a portal refuses the session, Home Assistant asks to sign in again;
+**Reconfigure** changes the credentials of an account.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
 | `custom_components/ouderportalen/` | The integration, for HACS or a manual install |
+| `custom_components/ouderportalen/providers/` | One shape of children, agenda, messages and actions for all portals |
 | `custom_components/ouderportalen/clients/wescore/` | WeScore parent app (GraphQL): lessons, progress, sign-off, rescheduling |
 | `custom_components/ouderportalen/clients/kovnet/` | KOVnet Ouderapp API: schedule, messages, chats, newsletters |
 | `custom_components/ouderportalen/clients/ouderportaal/` | Konnect ouderportaal: calendar, timeline, logbook, photos, newsletters, absence, extra days |
@@ -17,6 +42,7 @@ this repository holds its clients.
 | `custom_components/ouderportalen/clients/spond/` | Spond: trainings and matches, responses, tasks, cancellations; accept or decline |
 | `docs/clients/` | The documentation of each client |
 | `tests/clients/` | The tests of each client, with synthetic data |
+| `tests/providers/`, `tests/integration/` | The tests of the providers and of the integration |
 | `scripts/live_check.py` | Checks a client against your own account |
 
 The clients only need aiohttp (Social Schools also BeautifulSoup) and do not
