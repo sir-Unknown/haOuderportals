@@ -3,17 +3,17 @@
 Each model wraps the JSON object of the API in `raw_data` and exposes its
 fields as typed properties, with the API's field names in snake case. A field
 that is missing or has an unexpected type reads as `None` (or an empty list).
-IDs are strings, as GraphQL sends them. Dates and timestamps are returned as
-sent by the API.
+IDs are strings, as GraphQL sends them. Times are aware `datetime`s and days
+`date`s; WeScore sends local times, like `2026-12-19 09:00:00`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
-from .const import LESSON_TIME_FORMAT
+from ..times import TIME_ZONE, parse_date, parse_datetime
 from .enums import PlannedLessonState
 
 # The permission the web app requires to reschedule lessons.
@@ -74,21 +74,16 @@ def _object(data: dict[str, Any], key: str) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
+def _aware(moment: datetime) -> datetime:
+    """Return a moment with a time zone; a naive one is local time."""
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=TIME_ZONE)
+
+
 def _objects(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
     value = data.get(key)
     if not isinstance(value, list):
         return []
     return [item for item in value if isinstance(item, dict)]
-
-
-def parse_lesson_time(value: str | None) -> datetime | None:
-    """Return a lesson time like `2026-12-19 09:00:00` as a naive datetime."""
-    if value is None:
-        return None
-    try:
-        return datetime.strptime(value, LESSON_TIME_FORMAT)
-    except ValueError:
-        return None
 
 
 def _path(data: dict[str, Any], *keys: str) -> dict[str, Any] | None:
@@ -211,9 +206,9 @@ class PupilCourse:
         return _int(self.raw_data, "progress")
 
     @property
-    def completed_at(self) -> str | None:
+    def completed_at(self) -> datetime | None:
         """Return when the child completed the course, if it did."""
-        return _str(self.raw_data, "completed_at")
+        return parse_datetime(self.raw_data.get("completed_at"))
 
     @property
     def course(self) -> Reference | None:
@@ -297,14 +292,14 @@ class PupilSubscription:
         return _id(self.raw_data, "id")
 
     @property
-    def valid_from(self) -> str | None:
-        """Return the first day of the subscription, like `2026-09-01`."""
-        return _str(self.raw_data, "valid_from")
+    def valid_from(self) -> date | None:
+        """Return the first day of the subscription."""
+        return parse_date(self.raw_data.get("valid_from"))
 
     @property
-    def valid_till(self) -> str | None:
+    def valid_till(self) -> date | None:
         """Return the last day of the subscription, if it ends."""
-        return _str(self.raw_data, "valid_till")
+        return parse_date(self.raw_data.get("valid_till"))
 
     @property
     def reschedule_credit(self) -> float | None:
@@ -366,9 +361,9 @@ class ExpiringCredits:
     raw_data: dict[str, Any]
 
     @property
-    def date(self) -> str | None:
+    def date(self) -> date | None:
         """Return the date the credits expire, like `2027-03-01`."""
-        return _str(self.raw_data, "date")
+        return parse_date(self.raw_data.get("date"))
 
     @property
     def nr_expiring(self) -> int | None:
@@ -394,9 +389,9 @@ class LessonCredits:
         return _int(self.raw_data, "available_credits")
 
     @property
-    def first_expire_date(self) -> str | None:
+    def first_expire_date(self) -> date | None:
         """Return when the first of the credits expires, if they expire."""
-        return _str(self.raw_data, "firstExpireDate")
+        return parse_date(self.raw_data.get("firstExpireDate"))
 
     @property
     def expiring_per_date(self) -> list[ExpiringCredits]:
@@ -594,10 +589,12 @@ class LessonRegistration:
         return _bool(self.raw_data, "is_rescheduled")
 
     @property
-    def cancellation_date(self) -> str | None:
+    def cancellation_date(self) -> datetime | None:
         """Return when the child was signed off, if it was."""
         cancellation = _object(self.raw_data, "cancellation")
-        return _str(cancellation, "date") if cancellation is not None else None
+        return parse_datetime(
+            _str(cancellation, "date") if cancellation is not None else None
+        )
 
     @property
     def cancellation_reason(self) -> str | None:
@@ -651,14 +648,14 @@ class PlannedLesson:
         return self.state == PlannedLessonState.CANCELLED
 
     @property
-    def starts_at(self) -> str | None:
-        """Return the start, like `2026-12-19 09:00:00` in local time."""
-        return _str(self.raw_data, "starts_at")
+    def starts_at(self) -> datetime | None:
+        """Return the start."""
+        return parse_datetime(self.raw_data.get("starts_at"))
 
     @property
-    def ends_at(self) -> str | None:
-        """Return the end, like `2026-12-19 09:45:00` in local time."""
-        return _str(self.raw_data, "ends_at")
+    def ends_at(self) -> datetime | None:
+        """Return the end."""
+        return parse_datetime(self.raw_data.get("ends_at"))
 
     @property
     def cancellation_reason(self) -> str | None:
@@ -683,14 +680,13 @@ class PlannedLesson:
 
         Like the web app: the lesson is planned, its type allows parents to
         sign off, and `now` is within `cancel_days_ahead` days and more than
-        `allowed_minutes_before_cancel` minutes before the start. The start
-        is taken in the time zone of `now`; pass the local time of the swim
-        school. It applies to the registrations that are not `is_cancelled`;
-        the user needs `User.has_customer_access`.
+        `allowed_minutes_before_cancel` minutes before the start; a naive
+        `now` is local time. It applies to the registrations that are not
+        `is_cancelled`; the user needs `User.has_customer_access`.
         """
         if not self._allows_parent_changes():
             return False
-        starts = self._starts(now)
+        starts, now = self.starts_at, _aware(now)
         return (
             starts is not None
             and starts - timedelta(days=config.cancel_days_ahead) < now
@@ -702,13 +698,13 @@ class PlannedLesson:
 
         Like the web app: the lesson is planned, its type allows parents to
         sign off, and `now` is more than `allowed_minutes_before_reassign`
-        minutes before the start, taken in the time zone of `now`. It
-        applies to the registrations that are `is_cancelled`; the user needs
+        minutes before the start; a naive `now` is local time. It applies to
+        the registrations that are `is_cancelled`; the user needs
         `User.has_customer_access`.
         """
         if not self._allows_parent_changes():
             return False
-        starts = self._starts(now)
+        starts, now = self.starts_at, _aware(now)
         return starts is not None and (
             starts - timedelta(minutes=config.allowed_minutes_before_reassign) > now
         )
@@ -718,10 +714,6 @@ class PlannedLesson:
             self.state == PlannedLessonState.PLANNED
             and self.blocks_parent_cancellation is False
         )
-
-    def _starts(self, now: datetime) -> datetime | None:
-        starts = parse_lesson_time(self.starts_at)
-        return starts.replace(tzinfo=now.tzinfo) if starts is not None else None
 
     @property
     def section(self) -> Section | None:
@@ -769,14 +761,14 @@ class LessonSlot:
         return _id(self.raw_data, "id")
 
     @property
-    def starts_at(self) -> str | None:
-        """Return the start, like `2026-12-19 09:00:00` in local time."""
-        return _str(self.raw_data, "starts_at")
+    def starts_at(self) -> datetime | None:
+        """Return the start."""
+        return parse_datetime(self.raw_data.get("starts_at"))
 
     @property
-    def ends_at(self) -> str | None:
-        """Return the end, like `2026-12-19 09:45:00` in local time."""
-        return _str(self.raw_data, "ends_at")
+    def ends_at(self) -> datetime | None:
+        """Return the end."""
+        return parse_datetime(self.raw_data.get("ends_at"))
 
     @property
     def available_places(self) -> int | None:
@@ -892,14 +884,14 @@ class LessonReassignInfo:
         return _id(self.raw_data, "id")
 
     @property
-    def starts_at(self) -> str | None:
-        """Return the start, like `2026-12-19 09:00:00` in local time."""
-        return _str(self.raw_data, "starts_at")
+    def starts_at(self) -> datetime | None:
+        """Return the start."""
+        return parse_datetime(self.raw_data.get("starts_at"))
 
     @property
-    def ends_at(self) -> str | None:
-        """Return the end, like `2026-12-19 09:45:00` in local time."""
-        return _str(self.raw_data, "ends_at")
+    def ends_at(self) -> datetime | None:
+        """Return the end."""
+        return parse_datetime(self.raw_data.get("ends_at"))
 
     @property
     def can_reassign(self) -> bool:
@@ -989,7 +981,8 @@ class PupilCourseScores:
         return _int(stats, "progress") if stats is not None else None
 
     @property
-    def lesson_dates(self) -> list[str]:
-        """Return the dates of the scored lessons."""
+    def lesson_dates(self) -> list[datetime]:
+        """Return the starts of the scored lessons."""
         stats = _object(self.raw_data, "stats")
-        return _strs(stats, "lesson_dates") if stats is not None else []
+        dates = _strs(stats, "lesson_dates") if stats is not None else []
+        return [moment for value in dates if (moment := parse_datetime(value))]

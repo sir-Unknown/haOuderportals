@@ -6,14 +6,20 @@ keeps only the fields a model exposes: an event never keeps the member list of
 its group (names, e-mail addresses, phone numbers of other members and their
 guardians), its comments, or the responses and tasks of members the user does
 not answer for. A field that is missing or has an unexpected type reads as `None`
-(or an empty list). Timestamps are the strings sent by the API.
+(or an empty list). Moments are aware `datetime`s; the strings sent by the
+API stay in `raw_data`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, ClassVar, Self
+
+from ..times import (
+    parse_datetime,
+)
 
 # The fields to keep of a JSON object: `None` keeps a value as is, a nested
 # spec trims an object (or each object of a list).
@@ -230,14 +236,14 @@ class Spond:
         return _str(self.raw_data, "description")
 
     @property
-    def start_timestamp(self) -> str | None:
-        """Return the start, as sent by Spond."""
-        return _str(self.raw_data, "startTimestamp")
+    def start_timestamp(self) -> datetime | None:
+        """Return the start."""
+        return parse_datetime(self.raw_data.get("startTimestamp"))
 
     @property
-    def end_timestamp(self) -> str | None:
-        """Return the end, as sent by Spond."""
-        return _str(self.raw_data, "endTimestamp")
+    def end_timestamp(self) -> datetime | None:
+        """Return the end."""
+        return parse_datetime(self.raw_data.get("endTimestamp"))
 
     @property
     def open_ended(self) -> bool | None:
@@ -396,9 +402,9 @@ class SpondUpdate:
         return _str(self.raw_data, "text")
 
     @property
-    def timestamp(self) -> str | None:
-        """Return when it happened, as sent by Spond."""
-        return _str(self.raw_data, "timestamp")
+    def timestamp(self) -> datetime | None:
+        """Return when it happened."""
+        return parse_datetime(self.raw_data.get("timestamp"))
 
     @property
     def read(self) -> bool | None:

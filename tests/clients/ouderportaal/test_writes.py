@@ -21,6 +21,7 @@ from custom_components.ouderportalen.clients.ouderportaal import (
     ExtraDaySlot,
     OuderportaalClient,
 )
+from custom_components.ouderportalen.clients.times import from_millis
 
 from .conftest import (
     add_api,
@@ -154,11 +155,14 @@ async def test_absence_planning(
     )
 
     assert len(calls) == 1
-    assert day.date == DAY
-    assert day.local_date_string == "2026-12-21"
+    assert day.date == date(2026, 12, 21)
     first, second, third = day.slots
     assert [s.child_id for s in day.slots] == ["c1", "c1", "c2"]
-    assert (first.planned_date, first.start_time, first.end_time) == (DAY, START, END)
+    assert (first.planned_date, first.start_time, first.end_time) == (
+        date(2026, 12, 21),
+        from_millis(START),
+        from_millis(END),
+    )
     assert first.child_group_id == "g1"
     assert first.child_group_name == "Group A"
     assert first.location_name == "Location A"
@@ -350,12 +354,11 @@ async def test_extra_day_slots(
     )
 
     assert len(calls) == 1
-    assert day.date == DAY
-    assert day.local_date_string == "2026-12-21"
+    assert day.date == date(2026, 12, 21)
     (slot,) = day.slots
-    assert (slot.child_id, slot.day) == ("c1", DAY)
+    assert (slot.child_id, slot.day, slot.day_millis) == ("c1", date(2026, 12, 21), DAY)
     assert slot.day_type == "calendar.period.type.holiday_nso"
-    assert (slot.start_time, slot.end_time) == (START, END)
+    assert (slot.start_time, slot.end_time) == (from_millis(START), from_millis(END))
     assert (slot.label, slot.description, slot.metadata) == (
         "Hele dag",
         "Een dag",
@@ -428,7 +431,9 @@ async def test_request_extra_days_atomic(
         aresponses, f"{BOOKING}/extra/process", json_handler(_result()), method="POST"
     )
 
-    await client.async_request_extra_days([_slot()], atomic=True, on_hold_until=START)
+    await client.async_request_extra_days(
+        [_slot()], atomic=True, on_hold_until=from_millis(START)
+    )
 
     assert calls[0]["body"]["atomicTransaction"] is True
     assert calls[0]["body"]["onHoldUntil"] == START
@@ -442,7 +447,7 @@ async def test_request_extra_days_atomic(
         ([_slot()], {"atomic": True}, "atomic request"),
         (
             [_slot(), _slot(day=DAY + 1)],
-            {"atomic": True, "on_hold_until": 1},
+            {"atomic": True, "on_hold_until": from_millis(1)},
             "atomic request",
         ),
         ([_slot(child_id=None)], {}, "no child or day"),
@@ -558,7 +563,8 @@ async def test_extra_day_costs(
 
     assert [call["body"][0]["childId"] for call in calls] == ["c1", "c1"]
     assert calls[0]["body"][0]["selectedSlots"][0]["selectedDate"] == DAY_ISO
-    assert [c.day for c in costs] == [DAY, DAY + 86_400_000]
+    assert [c.day_millis for c in costs] == [DAY, DAY + 86_400_000]
+    assert [c.day for c in costs] == [date(2026, 12, 21), date(2026, 12, 22)]
     assert costs[0].child_id == "c1"
     (day_cost,) = costs[0].costs
     assert day_cost.day_type == "calendar.period.type.holiday_nso"
@@ -587,7 +593,7 @@ async def test_extra_day_expiry_options(
 
     options = await client.async_get_extra_day_expiry_options(date(2026, 12, 21))
 
-    assert options == [START, END]
+    assert options == [from_millis(START), from_millis(END)]
 
 
 async def test_extra_day_expiry_options_unexpected(

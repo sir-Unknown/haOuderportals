@@ -35,8 +35,9 @@ asyncio.run(main())
 ```
 
 Each model wraps the JSON object in `raw_data` and exposes snake-case
-properties; missing fields read as `None` or `[]`. Dates and times are epoch
-milliseconds, as sent by the API.
+properties; missing fields read as `None` or `[]`. Moments are time-zone aware
+`datetime`s and days `date`s (see `clients/times.py`); the epoch milliseconds
+the API sends stay in `raw_data`.
 
 ## Authentication
 
@@ -126,7 +127,7 @@ booking, the problems per child and day in `details["validation"]`.
 | `async_report_absence(slots, reason, *, remarks)` | `POST /booking/parent/absent/multiple` | `reason` is an `AbsenceReason` (`illness`, `vacation`, `unknown`); returns `BookingResult` |
 | `async_get_extra_day_slots(child_ids, start, end)` | `GET /booking/parent/extra/children/{ids}/planning/availableslots/{start}/{end}` | `list[ExtraDay]`; `ExtraDay.slots` are `ExtraDaySlot`s |
 | `async_get_extra_day_costs(slots)` | `POST /booking/parent/calculate/costs` | Only calculates; one `ExtraDayCosts` per child and day |
-| `async_get_extra_day_expiry_options(start)` | `GET /booking/parent/extra/expiryoptions/{start}` | Hold dates in epoch milliseconds, for an atomic request |
+| `async_get_extra_day_expiry_options(start)` | `GET /booking/parent/extra/expiryoptions/{start}` | Hold dates (`datetime`s), for `on_hold_until` of an atomic request |
 | `async_validate_extra_days(slots, ...)` | `POST /booking/parent/extra/validate` | Checks a request without making it; returns the problems in `BookingResult` |
 | `async_request_extra_days(slots, *, remarks, atomic, on_hold_until)` | `POST /booking/parent/extra/process` | Billed on the invoice; no credit. `BookingResult.directly_approved` tells whether it is approved right away |
 

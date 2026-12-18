@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..times import TIME_ZONE
 from .auth import WeScoreAuth, _as_object
 from .const import (
     AVAILABLE_LESSON_SLOTS,
@@ -27,7 +28,6 @@ from .models import (
     Pupil,
     PupilCourseScores,
     User,
-    parse_lesson_time,
 )
 
 
@@ -273,14 +273,14 @@ class WeScoreClient:
         """
         _required(pupil_uuid, "pupil_uuid")
         _required(provider_selector, "provider_selector")
-        starts = parse_lesson_time(slot.starts_at)
+        starts = slot.starts_at
         if slot.lesson_template_id is None or starts is None:
             msg = "slot has no weekly lesson or no valid start"
             raise ValueError(msg)
         lesson_input: dict[str, Any] = {
             "pupil_uuid": pupil_uuid,
             "provider_selector": provider_selector,
-            "starts_at": starts.strftime(LESSON_TIME_FORMAT),
+            "starts_at": starts.astimezone(TIME_ZONE).strftime(LESSON_TIME_FORMAT),
             "lesson_template_id": slot.lesson_template_id,
         }
         if slot.planned_lesson_id is not None:

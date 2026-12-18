@@ -505,13 +505,9 @@ def summarize_sponds(sponds: list[Any]) -> None:
     )
 
 
-def days_from_now(timestamp: str | None) -> int | None:
-    """Return in how many days a Spond timestamp is, without showing it."""
-    if timestamp is None:
-        return None
-    try:
-        moment = datetime.fromisoformat(timestamp)
-    except ValueError:
+def days_from_now(moment: datetime | None) -> int | None:
+    """Return in how many days a moment is, without showing it."""
+    if moment is None:
         return None
     return (moment - datetime.now(moment.tzinfo)).days
 

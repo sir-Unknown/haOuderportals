@@ -3,14 +3,20 @@
 Each model wraps the JSON object of the API in `raw_data` and exposes its
 fields as typed properties, with the API's field names in snake case. A field
 that is missing or has an unexpected type reads as `None` (or an empty list).
-Timestamps are returned as sent by the API, as ISO 8601 strings in UTC.
+Moments are aware `datetime`s; the API sends ISO 8601 strings in UTC, which
+stay in `raw_data`. An all-day event or absence starts at midnight UTC of its
+first day; see its `all_day`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
+from ..times import (
+    parse_datetime,
+)
 from .enums import MediaType
 
 
@@ -251,9 +257,9 @@ class Community:
         return _str(color, "hex") if color is not None else None
 
     @property
-    def created(self) -> str | None:
+    def created(self) -> datetime | None:
         """Return the creation timestamp."""
-        return _str(self.raw_data, "created")
+        return parse_datetime(self.raw_data.get("created"))
 
     @property
     def archived(self) -> str | None:
@@ -288,14 +294,14 @@ class CommunityPost:
         return _str(self.raw_data, "title")
 
     @property
-    def created(self) -> str | None:
+    def created(self) -> datetime | None:
         """Return the creation timestamp."""
-        return _str(self.raw_data, "created")
+        return parse_datetime(self.raw_data.get("created"))
 
     @property
-    def modified(self) -> str | None:
+    def modified(self) -> datetime | None:
         """Return when the post was last changed, if it was."""
-        return _str(self.raw_data, "modified")
+        return parse_datetime(self.raw_data.get("modified"))
 
     @property
     def body(self) -> str | None:
@@ -356,14 +362,14 @@ class PostSummary:
         return _str(self.raw_data, "title")
 
     @property
-    def created(self) -> str | None:
+    def created(self) -> datetime | None:
         """Return the creation timestamp."""
-        return _str(self.raw_data, "created")
+        return parse_datetime(self.raw_data.get("created"))
 
     @property
-    def modified(self) -> str | None:
+    def modified(self) -> datetime | None:
         """Return when the post was last changed, if it was."""
-        return _str(self.raw_data, "modified")
+        return parse_datetime(self.raw_data.get("modified"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -470,9 +476,9 @@ class Notification:
         return _str(self.raw_data, "icon")
 
     @property
-    def created(self) -> str | None:
+    def created(self) -> datetime | None:
         """Return the creation timestamp."""
-        return _str(self.raw_data, "created")
+        return parse_datetime(self.raw_data.get("created"))
 
     @property
     def route(self) -> str | None:
@@ -524,9 +530,9 @@ class NotificationStats:
         return _int(self.raw_data, "unseenCount")
 
     @property
-    def last_seen(self) -> str | None:
+    def last_seen(self) -> datetime | None:
         """Return when the notifications were last seen."""
-        return _str(self.raw_data, "lastSeen")
+        return parse_datetime(self.raw_data.get("lastSeen"))
 
     @property
     def new_post_count(self) -> int | None:
@@ -576,14 +582,14 @@ class Event:
         return _str(self.raw_data, "description")
 
     @property
-    def start(self) -> str | None:
+    def start(self) -> datetime | None:
         """Return the start timestamp."""
-        return _str(self.raw_data, "start")
+        return parse_datetime(self.raw_data.get("start"))
 
     @property
-    def end(self) -> str | None:
+    def end(self) -> datetime | None:
         """Return the end timestamp; exclusive midnight for all-day events."""
-        return _str(self.raw_data, "end")
+        return parse_datetime(self.raw_data.get("end"))
 
     @property
     def all_day(self) -> bool | None:
@@ -670,9 +676,9 @@ class Message:
         return _str(self.raw_data, "body")
 
     @property
-    def created(self) -> str | None:
+    def created(self) -> datetime | None:
         """Return the creation timestamp."""
-        return _str(self.raw_data, "created")
+        return parse_datetime(self.raw_data.get("created"))
 
     @property
     def created_by(self) -> Person | None:
@@ -728,9 +734,9 @@ class Topic:
         return _int(self.raw_data, "topicType")
 
     @property
-    def created(self) -> str | None:
+    def created(self) -> datetime | None:
         """Return the creation timestamp."""
-        return _str(self.raw_data, "created")
+        return parse_datetime(self.raw_data.get("created"))
 
     @property
     def created_by(self) -> Person | None:
@@ -805,14 +811,14 @@ class AbsenceReport:
         return AbsenceReportType(report_type) if report_type is not None else None
 
     @property
-    def start(self) -> str | None:
+    def start(self) -> datetime | None:
         """Return the start timestamp."""
-        return _str(self.raw_data, "start")
+        return parse_datetime(self.raw_data.get("start"))
 
     @property
-    def end(self) -> str | None:
+    def end(self) -> datetime | None:
         """Return the end timestamp."""
-        return _str(self.raw_data, "end")
+        return parse_datetime(self.raw_data.get("end"))
 
     @property
     def all_day(self) -> bool | None:
@@ -820,9 +826,9 @@ class AbsenceReport:
         return _bool(self.raw_data, "allDay")
 
     @property
-    def created(self) -> str | None:
+    def created(self) -> datetime | None:
         """Return when the absence was reported."""
-        return _str(self.raw_data, "created")
+        return parse_datetime(self.raw_data.get("created"))
 
     @property
     def student(self) -> Person | None:
@@ -869,19 +875,19 @@ class LeaveReport:
         return _int(self.raw_data, "reportType")
 
     @property
-    def created(self) -> str | None:
+    def created(self) -> datetime | None:
         """Return when the request was made."""
-        return _str(self.raw_data, "created")
+        return parse_datetime(self.raw_data.get("created"))
 
     @property
-    def start(self) -> str | None:
+    def start(self) -> datetime | None:
         """Return the start timestamp."""
-        return _str(self.raw_data, "start")
+        return parse_datetime(self.raw_data.get("start"))
 
     @property
-    def end(self) -> str | None:
+    def end(self) -> datetime | None:
         """Return the end timestamp."""
-        return _str(self.raw_data, "end")
+        return parse_datetime(self.raw_data.get("end"))
 
     @property
     def explanation(self) -> str | None:
@@ -894,9 +900,9 @@ class LeaveReport:
         return _int(self.raw_data, "status")
 
     @property
-    def status_date(self) -> str | None:
+    def status_date(self) -> datetime | None:
         """Return when the status was last changed."""
-        return _str(self.raw_data, "statusDate")
+        return parse_datetime(self.raw_data.get("statusDate"))
 
     @property
     def status_explanation(self) -> str | None:
@@ -927,14 +933,14 @@ class Timeslot:
         return _int(self.raw_data, "id")
 
     @property
-    def start(self) -> str | None:
+    def start(self) -> datetime | None:
         """Return the start timestamp."""
-        return _str(self.raw_data, "start")
+        return parse_datetime(self.raw_data.get("start"))
 
     @property
-    def end(self) -> str | None:
+    def end(self) -> datetime | None:
         """Return the end timestamp."""
-        return _str(self.raw_data, "end")
+        return parse_datetime(self.raw_data.get("end"))
 
     @property
     def status(self) -> int | None:
@@ -1039,14 +1045,14 @@ class MeetingSet:
         return _str(self.raw_data, "description")
 
     @property
-    def register_start(self) -> str | None:
+    def register_start(self) -> datetime | None:
         """Return when booking opens."""
-        return _str(self.raw_data, "registerStart")
+        return parse_datetime(self.raw_data.get("registerStart"))
 
     @property
-    def register_end(self) -> str | None:
+    def register_end(self) -> datetime | None:
         """Return when booking closes."""
-        return _str(self.raw_data, "registerEnd")
+        return parse_datetime(self.raw_data.get("registerEnd"))
 
     @property
     def duration(self) -> int | None:

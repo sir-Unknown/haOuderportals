@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from aiohttp import ClientSession
 import pytest
 
 from custom_components.ouderportalen.clients.errors import PortalConnectionError
+from custom_components.ouderportalen.clients.times import TIME_ZONE
 from custom_components.ouderportalen.clients.wescore import (
     PlannedLessonState,
     WeScoreAuth,
@@ -15,6 +17,8 @@ from custom_components.ouderportalen.clients.wescore import (
 )
 
 from .conftest import SCHOOL, TOKEN, USER, GraphQL, data
+
+CET = timezone(timedelta(hours=1))
 
 PAGE_INFO = {"currentPage": 1, "lastPage": 3, "total": 25}
 PUPIL: dict[str, Any] = {
@@ -193,7 +197,7 @@ async def test_get_pupils(client: WeScoreClient, graphql: GraphQL) -> None:
     assert pupil.full_name == "Kind Een"
     assert pupil.status == "active"
     done, active = pupil.pupil_courses
-    assert done.completed_at == "2026-06-01 10:00:00"
+    assert done.completed_at == datetime(2026, 6, 1, 10, 0, tzinfo=TIME_ZONE)
     assert done.state == 5
     assert pupil.active_course == active
     assert active.id == "32"
@@ -221,7 +225,7 @@ async def test_get_pupils_reschedule_credits(
     with_credit, without_credit, not_allowed = pupil.subscriptions
     assert with_credit.id == "151"
     assert with_credit.reschedule_credit == 1.5
-    assert (with_credit.valid_from, with_credit.valid_till) == ("2026-09-01", None)
+    assert (with_credit.valid_from, with_credit.valid_till) == (date(2026, 9, 1), None)
     assert with_credit.subscription is not None
     assert with_credit.subscription.id == "161"
     assert with_credit.subscription.name == "Abonnement"
@@ -232,9 +236,9 @@ async def test_get_pupils_reschedule_credits(
     assert not without_credit.can_reschedule
     (credits,) = pupil.lesson_credits
     assert credits.available_credits == 3
-    assert credits.first_expire_date == "2027-03-01"
+    assert credits.first_expire_date == date(2027, 3, 1)
     (expiring,) = credits.expiring_per_date
-    assert (expiring.date, expiring.nr_expiring) == ("2027-03-01", 2)
+    assert (expiring.date, expiring.nr_expiring) == (date(2027, 3, 1), 2)
     credit_type = credits.lesson_credit_type
     assert credit_type is not None
     assert credit_type.id == "171"
@@ -280,8 +284,8 @@ async def test_get_planned_lessons(client: WeScoreClient, graphql: GraphQL) -> N
     assert lesson.id == "61"
     assert lesson.state == PlannedLessonState.PLANNED
     assert not lesson.is_cancelled
-    assert lesson.starts_at == "2026-12-19 09:00:00"
-    assert lesson.ends_at == "2026-12-19 09:45:00"
+    assert lesson.starts_at == datetime(2026, 12, 19, 9, 0, tzinfo=TIME_ZONE)
+    assert lesson.ends_at == datetime(2026, 12, 19, 9, 45, tzinfo=TIME_ZONE)
     assert lesson.cancellation_reason is None
     assert lesson.lesson_type is not None
     assert lesson.lesson_type.name == "Les"
@@ -294,7 +298,7 @@ async def test_get_planned_lessons(client: WeScoreClient, graphql: GraphQL) -> N
     assert cancelled.id == "101"
     assert cancelled.is_cancelled
     assert cancelled.state == -2
-    assert cancelled.cancellation_date == "2026-12-18T10:00:00+01:00"
+    assert cancelled.cancellation_date == datetime(2026, 12, 18, 10, 0, tzinfo=CET)
     assert cancelled.cancellation_reason == "Ziek"
     assert cancelled.pupil is not None
     assert cancelled.pupil.id == "21"
@@ -356,7 +360,7 @@ async def test_get_pupil_course_scores(client: WeScoreClient, graphql: GraphQL) 
     (current,) = scores.current
     assert (current.competency_uuid, current.score, current.previous) == ("c-1", 2, 1)
     assert scores.progress == 40
-    assert scores.lesson_dates == ["2026-12-12 09:00:00"]
+    assert scores.lesson_dates == [datetime(2026, 12, 12, 9, 0, tzinfo=TIME_ZONE)]
 
 
 async def test_get_available_lesson_slots(
@@ -382,8 +386,8 @@ async def test_get_available_lesson_slots(
         "showStaff": True,
     }
     assert slot.id == "181:2026-52"
-    assert slot.starts_at == "2026-12-23 10:00:00"
-    assert slot.ends_at == "2026-12-23 10:45:00"
+    assert slot.starts_at == datetime(2026, 12, 23, 10, 0, tzinfo=TIME_ZONE)
+    assert slot.ends_at == datetime(2026, 12, 23, 10, 45, tzinfo=TIME_ZONE)
     assert slot.available_places == 2
     assert slot.lesson_template_id == "181"
     assert slot.planned_lesson_id == "191"

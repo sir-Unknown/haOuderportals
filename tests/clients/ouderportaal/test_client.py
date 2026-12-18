@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 from aiohttp import web
@@ -11,8 +11,12 @@ import pytest
 
 from custom_components.ouderportalen.clients.errors import PortalConnectionError
 from custom_components.ouderportalen.clients.ouderportaal import OuderportaalClient
+from custom_components.ouderportalen.clients.times import from_millis
 
 from .conftest import add_api, add_auth, envelope, json_handler, token_handler
+
+# 2025-12-06 05:46:40 UTC, a moment the portal sends as epoch milliseconds.
+MOMENT = datetime(2025, 12, 6, 5, 46, 40, tzinfo=UTC)
 
 MEDIA_HOST = "media.example.com"
 CHILD_SUMMARY: dict[str, Any] = {"id": "c1", "firstName": "Sam", "lastName": "Test"}
@@ -116,7 +120,7 @@ async def test_children(
     assert result.fullname == "Sam Test"
     assert result.first_name == "Sam"
     assert result.last_name == "Test"
-    assert result.birth_date == 1_600_000_000_000
+    assert result.birth_date == date(2020, 9, 13)
     assert result.school_id == "s1"
     assert result.can_read_journal is True
     assert result.thumb_url == "https://example.com/a.jpg"
@@ -200,7 +204,7 @@ async def test_timeline(
 
     photo_card, journal_card = await client.async_get_timeline(10)
 
-    assert (photo_card.type, photo_card.date) == ("photo", 1)
+    assert (photo_card.type, photo_card.date) == ("photo", from_millis(1))
     assert photo_card.journal is None
     child = photo_card.children[0]
     assert (child.id, child.first_name, child.last_name) == ("c1", "Sam", "Test")
@@ -208,7 +212,7 @@ async def test_timeline(
     assert (photo.id, photo.description, photo.date, photo.media_type) == (
         "ph1",
         "Playing",
-        1_765_000_000_000,
+        MOMENT,
         "IMAGE",
     )
     assert (photo.thumb_url, photo.medium_url, photo.full_size_url) == (
@@ -218,7 +222,11 @@ async def test_timeline(
     )
     journal = journal_card.journal
     assert journal is not None
-    assert (journal.journal_id, journal.date, journal.child_id) == ("j1", 2, "c1")
+    assert (journal.journal_id, journal.date, journal.child_id) == (
+        "j1",
+        from_millis(2),
+        "c1",
+    )
     assert (journal.written_by_name, journal.content, journal.is_new) == (
         "Teacher",
         "<p>Fun day</p>",
@@ -243,7 +251,7 @@ async def test_logbook(
     )
     assert (result.type, result.date, result.child_first_name, result.unread) == (
         "to_parent_message",
-        1_765_000_000_000,
+        MOMENT,
         "Sam",
         True,
     )
@@ -289,7 +297,7 @@ async def test_logbook_details(
     assert (entry.type, entry.status, entry.date, entry.child_id) == (
         "to_parent_message",
         "read",
-        3,
+        from_millis(3),
         "c1",
     )
     (attachment,) = entry.attachments
@@ -336,7 +344,7 @@ async def test_calendar(
     [result] = await client.async_get_calendar(date(2026, 12, 1), date(2026, 12, 7))
 
     assert (result.date, result.day_of_month, result.day_type, result.title) == (
-        5,
+        date(1970, 1, 1),
         1,
         "NORMAL",
         None,
@@ -345,7 +353,11 @@ async def test_calendar(
     assert child.child.first_name == "Sam"
     assert len(child.planning_parts) == 2
     planned = child.planning_parts[0]
-    assert (planned.start_time, planned.end_time, planned.attend) == (10, 20, True)
+    assert (planned.start_time, planned.end_time, planned.attend) == (
+        from_millis(10),
+        from_millis(20),
+        True,
+    )
     assert (planned.booking_type, planned.booking_status, planned.absent_type) == (
         "PLANNED",
         None,
@@ -388,7 +400,11 @@ async def test_bookings(
         None,
         "Extra day",
     )
-    assert (result.request_date_time, result.start_date, result.end_date) == (1, 2, 3)
+    assert (result.request_date_time, result.start_date, result.end_date) == (
+        from_millis(1),
+        from_millis(2),
+        from_millis(3),
+    )
     assert result.child.id == "c1"
 
 
@@ -479,7 +495,7 @@ async def test_newsletters(
     [item] = result.items
     assert (item.id, item.send_date, item.mail_subject) == (
         "n1",
-        1_765_000_000_000,
+        MOMENT,
         "December",
     )
     assert (item.content_snippet, item.news_letter_type, item.unread) == (

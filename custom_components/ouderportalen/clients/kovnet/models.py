@@ -5,14 +5,21 @@ as typed properties, with the API's field names in snake case. `from_api`
 keeps only the fields a model exposes, so `raw_data` never holds the rest of
 an answer (like the contracts of the profile or the tokens of a location). A
 field that is missing or has an unexpected type reads as `None` (or an empty
-list). Dates and timestamps are returned as the strings sent by the API.
+list). Moments are aware `datetime`s, days `date`s and times of day `time`s;
+the text sent by the API stays in `raw_data`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import time
+from datetime import date, datetime, time
 from typing import Any, ClassVar, Self
+
+from ..times import (
+    parse_date,
+    parse_datetime,
+    parse_time,
+)
 
 # The fields to keep of a JSON object: `None` keeps a value as is, a model or
 # a nested spec trims an object (or each object of a list).
@@ -367,9 +374,9 @@ class Workday(_Base):
     FIELDS: ClassVar[Fields] = {"date": None, "occupations": Occupation}
 
     @property
-    def date(self) -> str | None:
+    def date(self) -> date | None:
         """Return the date."""
-        return _str(self.raw_data, "date")
+        return parse_date(self.raw_data.get("date"))
 
     @property
     def occupations(self) -> list[Occupation]:
@@ -384,19 +391,19 @@ class ClosingDate(_Base):
     FIELDS: ClassVar[Fields] = {"date": None, "start_time": None, "end_time": None}
 
     @property
-    def date(self) -> str | None:
+    def date(self) -> date | None:
         """Return the date."""
-        return _str(self.raw_data, "date")
+        return parse_date(self.raw_data.get("date"))
 
     @property
-    def start_time(self) -> str | None:
+    def start_time(self) -> time | None:
         """Return the start time of the closing."""
-        return _str(self.raw_data, "start_time")
+        return parse_time(self.raw_data.get("start_time"))
 
     @property
-    def end_time(self) -> str | None:
+    def end_time(self) -> time | None:
         """Return the end time of the closing."""
-        return _str(self.raw_data, "end_time")
+        return parse_time(self.raw_data.get("end_time"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -423,14 +430,14 @@ class Period(_Base):
     FIELDS: ClassVar[Fields] = {"start_date": None, "end_date": None}
 
     @property
-    def start_date(self) -> str | None:
+    def start_date(self) -> date | None:
         """Return the start date."""
-        return _str(self.raw_data, "start_date")
+        return parse_date(self.raw_data.get("start_date"))
 
     @property
-    def end_date(self) -> str | None:
+    def end_date(self) -> date | None:
         """Return the end date."""
-        return _str(self.raw_data, "end_date")
+        return parse_date(self.raw_data.get("end_date"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -509,9 +516,9 @@ class Message(_Model):
         return Location(data) if data is not None else None
 
     @property
-    def sent_at(self) -> str | None:
+    def sent_at(self) -> datetime | None:
         """Return when the message was sent."""
-        return _str(self.raw_data, "sent_at")
+        return parse_datetime(self.raw_data.get("sent_at"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -561,9 +568,9 @@ class ChatMessage(_Model):
         return _str(self.raw_data, "sender_name")
 
     @property
-    def date(self) -> str | None:
+    def date(self) -> datetime | None:
         """Return when the message was sent."""
-        return _str(self.raw_data, "date")
+        return parse_datetime(self.raw_data.get("date"))
 
     @property
     def photo_url(self) -> str | None:
@@ -668,9 +675,9 @@ class Newsletter(_Model):
         return _str(self.raw_data, "body")
 
     @property
-    def sent_at(self) -> str | None:
+    def sent_at(self) -> datetime | None:
         """Return when the newsletter was sent."""
-        return _str(self.raw_data, "sent_at")
+        return parse_datetime(self.raw_data.get("sent_at"))
 
     @property
     def attachment_file_name(self) -> str | None:

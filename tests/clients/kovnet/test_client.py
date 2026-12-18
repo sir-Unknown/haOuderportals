@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import time
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
 from aresponses import ResponsesMockServer
@@ -15,6 +15,8 @@ from custom_components.ouderportalen.clients.kovnet import (
 )
 
 from .conftest import LOCATION, add_api, json_handler, ok
+
+CET = timezone(timedelta(hours=1))
 
 GROUP = {
     "id": 61,
@@ -226,12 +228,16 @@ async def test_schedule(aresponses: ResponsesMockServer, client: KOVnetClient) -
     [closing] = schedule.closings
     assert closing.group_id == 61
     [day] = closing.dates
-    assert (day.date, day.start_time, day.end_time) == ("2026-12-25", "00:00", "24:00")
+    assert (day.date, day.start_time, day.end_time) == (
+        date(2026, 12, 25),
+        time(0, 0),
+        time.max,
+    )
     [week] = schedule.closed_weeks
-    assert (week.start_date, week.end_date) == ("2026-12-28", "2027-01-01")
+    assert (week.start_date, week.end_date) == (date(2026, 12, 28), date(2027, 1, 1))
 
     [workday] = schedule.workdays
-    assert workday.date == "2026-12-14"
+    assert workday.date == date(2026, 12, 14)
     assert set(workday.raw_data) == {"date", "occupations"}
     [block] = workday.occupations
     assert (block.location_id, block.contract_id, block.group_id) == (31, 81, 61)
@@ -266,7 +272,7 @@ async def test_messages(aresponses: ResponsesMockServer, client: KOVnetClient) -
     assert (message.id, message.unique_id, message.type) == (5, "chat-5", "Chat")
     assert (message.title, message.entity_id) == ("Nieuw bericht", 61)
     assert message.message == "Er is een nieuw bericht"
-    assert message.sent_at == "2026-12-16T09:00:00.000+01:00"
+    assert message.sent_at == datetime(2026, 12, 16, 9, tzinfo=CET)
     assert message.location is not None
     assert message.location.raw_data == {"id": 31, "name": "Kinderopvang De Test"}
     assert "extra_data" not in message.raw_data
@@ -321,7 +327,7 @@ async def test_chats(aresponses: ResponsesMockServer, client: KOVnetClient) -> N
         "Goed gegeten",
     )
     assert (message.sender_name, message.photo_url) == ("Juf", None)
-    assert message.date == "2026-12-16T12:00:00.000+01:00"
+    assert message.date == datetime(2026, 12, 16, 12, tzinfo=CET)
     assert message.raw_data["photo"] == {"url": None}
     assert "user_id" not in message.raw_data
 
@@ -368,7 +374,7 @@ async def test_newsletters(
 
     assert (result.id, result.location_id, result.subject) == (3, 31, "December")
     assert result.body == "<p>Fijne feestdagen</p>"
-    assert result.sent_at == "2026-12-01T08:00:00.000+01:00"
+    assert result.sent_at == datetime(2026, 12, 1, 8, tzinfo=CET)
     assert result.attachment_file_name == "december.pdf"
     assert result.attachment_url == "https://example.com/d.pdf"
 

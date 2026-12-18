@@ -126,8 +126,8 @@ def test_spond_properties() -> None:
 
     assert (spond.id, spond.type, spond.heading) == ("S-1", "RECURRING", "Training")
     assert spond.description == "Neem water mee"
-    assert spond.start_timestamp == "2026-12-19T09:00:00Z"
-    assert spond.end_timestamp == "2026-12-19T10:00:00Z"
+    assert spond.start_timestamp == datetime(2026, 12, 19, 9, 0, tzinfo=UTC)
+    assert spond.end_timestamp == datetime(2026, 12, 19, 10, 0, tzinfo=UTC)
     assert spond.open_ended is False
     assert spond.location == {
         "id": "L-1",
@@ -279,7 +279,7 @@ async def test_get_updates(
     )
     assert (item.text, item.timestamp, item.read) == (
         "Training gaat niet door",
-        "2026-12-18T08:00:00Z",
+        datetime(2026, 12, 18, 8, 0, tzinfo=UTC),
         False,
     )
     assert "profileId" not in item.raw_data

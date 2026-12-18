@@ -3,13 +3,17 @@
 Each model wraps the JSON object of the API in `raw_data` and exposes its
 fields as typed properties, with the API's field names in snake case. A field
 that is missing or has an unexpected type reads as `None` (or an empty list).
-Dates and times are returned as sent by the API, as epoch milliseconds.
+Moments are aware `datetime`s and days `date`s; the portal sends epoch
+milliseconds, which stay in `raw_data`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any
+
+from ..times import date_from_millis, from_millis, parse_date
 
 
 def _str(data: dict[str, Any], key: str) -> str | None:
@@ -44,6 +48,11 @@ def _strs(data: dict[str, Any], key: str) -> list[str]:
     if not isinstance(value, list):
         return []
     return [item for item in value if isinstance(item, str)]
+
+
+def _local_day(data: dict[str, Any]) -> date | None:
+    """Return the day of a planning: `localDateString`, else the local `date`."""
+    return parse_date(data.get("localDateString")) or date_from_millis(data.get("date"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,9 +183,9 @@ class Child(_Model):
         return _str(self.raw_data, "lastName")
 
     @property
-    def birth_date(self) -> int | None:
+    def birth_date(self) -> date | None:
         """Return the date of birth."""
-        return _int(self.raw_data, "birthDate")
+        return date_from_millis(self.raw_data.get("birthDate"))
 
     @property
     def school_id(self) -> str | None:
@@ -275,9 +284,9 @@ class Newsletter(_Model):
         return _str(self.raw_data, "generatedHtmlNewsLetterId")
 
     @property
-    def send_date(self) -> int | None:
+    def send_date(self) -> datetime | None:
         """Return when the newsletter was sent."""
-        return _int(self.raw_data, "sendDate")
+        return from_millis(self.raw_data.get("sendDate"))
 
     @property
     def mail_subject(self) -> str | None:
@@ -355,9 +364,9 @@ class Photo(_Model):
         return _str(self.raw_data, "description")
 
     @property
-    def date(self) -> int | None:
+    def date(self) -> datetime | None:
         """Return the date."""
-        return _int(self.raw_data, "date")
+        return from_millis(self.raw_data.get("date"))
 
     @property
     def media_type(self) -> str | None:
@@ -394,9 +403,9 @@ class Journal(_Model):
         return _str(self.raw_data, "journalId")
 
     @property
-    def date(self) -> int | None:
+    def date(self) -> datetime | None:
         """Return the date."""
-        return _int(self.raw_data, "date")
+        return from_millis(self.raw_data.get("date"))
 
     @property
     def child_id(self) -> str | None:
@@ -428,9 +437,9 @@ class TimelineCard(_Model):
         return _str(self.raw_data, "type")
 
     @property
-    def date(self) -> int | None:
+    def date(self) -> datetime | None:
         """Return the date."""
-        return _int(self.raw_data, "date")
+        return from_millis(self.raw_data.get("date"))
 
     @property
     def children(self) -> list[ChildSummary]:
@@ -473,9 +482,9 @@ class LogbookConversation(_Model):
         return _str(self.raw_data, "type")
 
     @property
-    def date(self) -> int | None:
+    def date(self) -> datetime | None:
         """Return the date of the latest message."""
-        return _int(self.raw_data, "date")
+        return from_millis(self.raw_data.get("date"))
 
     @property
     def last_written(self) -> str | None:
@@ -537,9 +546,9 @@ class LogbookMessage(_Model):
         return _str(self.raw_data, "status")
 
     @property
-    def date(self) -> int | None:
+    def date(self) -> datetime | None:
         """Return the date."""
-        return _int(self.raw_data, "date")
+        return from_millis(self.raw_data.get("date"))
 
     @property
     def child_id(self) -> str | None:
@@ -611,14 +620,14 @@ class PlanningPart(_Model):
     """A planned part of a day of a child."""
 
     @property
-    def start_time(self) -> int | None:
+    def start_time(self) -> datetime | None:
         """Return the start time."""
-        return _int(self.raw_data, "startTime")
+        return from_millis(self.raw_data.get("startTime"))
 
     @property
-    def end_time(self) -> int | None:
+    def end_time(self) -> datetime | None:
         """Return the end time."""
-        return _int(self.raw_data, "endTime")
+        return from_millis(self.raw_data.get("endTime"))
 
     @property
     def attend(self) -> bool | None:
@@ -668,9 +677,9 @@ class CalendarDay(_Model):
     """A day of the calendar."""
 
     @property
-    def date(self) -> int | None:
+    def date(self) -> date | None:
         """Return the date."""
-        return _int(self.raw_data, "date")
+        return date_from_millis(self.raw_data.get("date"))
 
     @property
     def day_of_month(self) -> int | None:
@@ -722,19 +731,19 @@ class Booking(_Model):
         return _str(self.raw_data, "absentType")
 
     @property
-    def request_date_time(self) -> int | None:
+    def request_date_time(self) -> datetime | None:
         """Return when the booking was requested."""
-        return _int(self.raw_data, "requestDateTime")
+        return from_millis(self.raw_data.get("requestDateTime"))
 
     @property
-    def start_date(self) -> int | None:
+    def start_date(self) -> datetime | None:
         """Return the start date."""
-        return _int(self.raw_data, "startDate")
+        return from_millis(self.raw_data.get("startDate"))
 
     @property
-    def end_date(self) -> int | None:
+    def end_date(self) -> datetime | None:
         """Return the end date."""
-        return _int(self.raw_data, "endDate")
+        return from_millis(self.raw_data.get("endDate"))
 
     @property
     def description(self) -> str | None:
@@ -786,19 +795,19 @@ class AbsenceSlot(_Model):
     child_id: str | None
 
     @property
-    def planned_date(self) -> int | None:
-        """Return the day, as epoch milliseconds."""
-        return _int(self.raw_data, "plannedDate")
+    def planned_date(self) -> date | None:
+        """Return the day."""
+        return date_from_millis(self.raw_data.get("plannedDate"))
 
     @property
-    def start_time(self) -> int | None:
-        """Return the start, as epoch milliseconds."""
-        return _int(self.raw_data, "startTime")
+    def start_time(self) -> datetime | None:
+        """Return the start."""
+        return from_millis(self.raw_data.get("startTime"))
 
     @property
-    def end_time(self) -> int | None:
-        """Return the end, as epoch milliseconds."""
-        return _int(self.raw_data, "endTime")
+    def end_time(self) -> datetime | None:
+        """Return the end."""
+        return from_millis(self.raw_data.get("endTime"))
 
     @property
     def child_group_id(self) -> str | None:
@@ -858,14 +867,9 @@ class AbsenceDay(_Model):
     """A day with the planning of the children, to report absence for."""
 
     @property
-    def date(self) -> int | None:
-        """Return the day, as epoch milliseconds."""
-        return _int(self.raw_data, "date")
-
-    @property
-    def local_date_string(self) -> str | None:
-        """Return the day, like `2026-12-18`."""
-        return _str(self.raw_data, "localDateString")
+    def date(self) -> date | None:
+        """Return the day."""
+        return _local_day(self.raw_data)
 
     @property
     def slots(self) -> list[AbsenceSlot]:
@@ -882,23 +886,29 @@ class AbsenceDay(_Model):
 class ExtraDaySlot(_Model):
     """A slot of a day that an extra day can be requested for.
 
-    `child_id` and `day` (epoch milliseconds) are of the child and the day the
-    portal nests it under; `day_type` is of the group it is offered for.
+    `child_id` and `day_millis` are of the child and the day the portal nests
+    it under, the day as the portal sends it for requests; `day_type` is of
+    the group it is offered for.
     """
 
     child_id: str | None
-    day: int | None
+    day_millis: int | None
     day_type: str | None
 
     @property
-    def start_time(self) -> int | None:
-        """Return the start, as epoch milliseconds."""
-        return _int(self.raw_data, "startTime")
+    def day(self) -> date | None:
+        """Return the day of the slot."""
+        return date_from_millis(self.day_millis)
 
     @property
-    def end_time(self) -> int | None:
-        """Return the end, as epoch milliseconds."""
-        return _int(self.raw_data, "endTime")
+    def start_time(self) -> datetime | None:
+        """Return the start."""
+        return from_millis(self.raw_data.get("startTime"))
+
+    @property
+    def end_time(self) -> datetime | None:
+        """Return the end."""
+        return from_millis(self.raw_data.get("endTime"))
 
     @property
     def label(self) -> str | None:
@@ -936,14 +946,9 @@ class ExtraDay(_Model):
     """A day with the slots an extra day can be requested for."""
 
     @property
-    def date(self) -> int | None:
-        """Return the day, as epoch milliseconds."""
-        return _int(self.raw_data, "date")
-
-    @property
-    def local_date_string(self) -> str | None:
-        """Return the day, like `2026-12-18`."""
-        return _str(self.raw_data, "localDateString")
+    def date(self) -> date | None:
+        """Return the day."""
+        return _local_day(self.raw_data)
 
     @property
     def slots(self) -> list[ExtraDaySlot]:
@@ -952,7 +957,7 @@ class ExtraDay(_Model):
         Slots with manual times are not included: they are not in the
         captured responses.
         """
-        day = self.date
+        day = _int(self.raw_data, "date")
         return [
             ExtraDaySlot(item, _str(_object(entry, "child"), "childId"), day, day_type)
             for entry in _objects(self.raw_data, "childPlanningAndAvailableSlots")
@@ -998,10 +1003,15 @@ class DayTypeCost(_Model):
 class ExtraDayCosts(_Model):
     """What the slots a child selects for a day cost.
 
-    `day` is the day, as epoch milliseconds.
+    `day_millis` is the day, as the portal sends it.
     """
 
-    day: int | None
+    day_millis: int | None
+
+    @property
+    def day(self) -> date | None:
+        """Return the day."""
+        return date_from_millis(self.day_millis)
 
     @property
     def child_id(self) -> str | None:

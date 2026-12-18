@@ -76,7 +76,7 @@ async def investigate_message_order(
             return
         if (messages.total_count or 0) < 3:
             continue
-        created = [m.created or "" for m in messages.values]
+        created = [m.created.isoformat() if m.created else "" for m in messages.values]
         order = (
             "oldest first"
             if created == sorted(created)
@@ -91,7 +91,10 @@ async def investigate_message_order(
             first_two = await client.async_get_topic_messages(
                 rt, sid, inbox_id, topic.id, limit=2
             )
-            info(f"offset 0, limit 2: {[m.created for m in first_two.values]}")
+            first = [
+                m.created.isoformat() if m.created else None for m in first_two.values
+            ]
+            info(f"offset 0, limit 2: {first}")
         latest = topic.latest_message.id if topic.latest_message else None
         position = next(
             (i for i, m in enumerate(messages.values) if m.id == latest), None
@@ -101,20 +104,25 @@ async def investigate_message_order(
     print("INFO message order: no topic with 3 or more messages in the first 30")
 
 
+def _day(moment: datetime | None) -> str | None:
+    """Return the day of a moment, as text."""
+    return moment.date().isoformat() if moment else None
+
+
 def investigate_meetings(meeting_sets: list[MeetingSet], students: list[int]) -> None:
     """Show per round which meetings have a time slot."""
     for number, meeting_set in enumerate(meeting_sets, 1):
         slots = [slot for block in meeting_set.blocks for slot in block.timeslots]
         statuses = Counter(slot.status for slot in slots)
-        days = sorted({(slot.start or "")[:10] for slot in slots})
+        days = sorted({slot.start.date().isoformat() for slot in slots if slot.start})
         print(f"INFO meeting round {number}:")
         info(
             f"location type of the round {meeting_set.meeting_location_type}, of the "
             f"meetings {sorted({m.meeting_location_type for m in meeting_set.meetings}, key=str)}"
         )
         info(
-            f"register {(meeting_set.register_start or '')[:10]} - "
-            f"{(meeting_set.register_end or '')[:10]}, slot days "
+            f"register {_day(meeting_set.register_start)} - "
+            f"{_day(meeting_set.register_end)}, slot days "
             f"{days[0] if days else None} - {days[-1] if days else None}"
         )
         info(

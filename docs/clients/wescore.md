@@ -48,7 +48,7 @@ asyncio.run(main())
 
 ### Data models
 
-The models wrap the JSON of the API in `raw_data`. Their properties use the field names of the API in snake case (`planningStatus` → `planning_status`). A missing or mistyped field reads as `None`, or as an empty list. IDs are strings, as GraphQL sends them. Dates and timestamps are strings as sent by the API; lesson times look like `2026-12-19 09:00:00`, in the local time of the swim school.
+The models wrap the JSON of the API in `raw_data`. Their properties use the field names of the API in snake case (`planningStatus` → `planning_status`). A missing or mistyped field reads as `None`, or as an empty list. IDs are strings, as GraphQL sends them. Moments are time-zone aware `datetime`s and days `date`s (see `clients/times.py`). WeScore sends local times without a time zone, like `2026-12-19 09:00:00`; they are read as Europe/Amsterdam time.
 
 Codes stay plain values, so an unknown code still reads. `PlannedLessonState` gives the meaning of `PlannedLesson.state`, taken from the web app: `0` is cancelled by the swim school. A `LessonRegistration` with a negative `state` means the child was signed off (`is_cancelled`). The meaning of `PupilCourse.state` is not known.
 

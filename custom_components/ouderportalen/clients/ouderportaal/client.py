@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from ..errors import PortalApiError, PortalConnectionError
+from ..times import from_millis
 from .auth import MediaStream, OuderportaalAuth
 from .enums import AbsenceReason
 from .models import (
@@ -236,9 +237,9 @@ class OuderportaalClient:
             by_child.setdefault(slot.child_id, []).append(
                 {
                     "childGroupId": slot.child_group_id,
-                    "selectedDate": slot.planned_date,
-                    "startTime": slot.start_time,
-                    "endTime": slot.end_time,
+                    "selectedDate": slot.raw_data.get("plannedDate"),
+                    "startTime": slot.raw_data.get("startTime"),
+                    "endTime": slot.raw_data.get("endTime"),
                     "metadata": slot.raw_data.get("metadata"),
                     "externalId": slot.external_id,
                     "attendanceSubCode": slot.attendance_sub_code,
@@ -298,8 +299,8 @@ class OuderportaalClient:
             costs.extend(ExtraDayCosts(item, day) for item in _as_list(data, "costs"))
         return costs
 
-    async def async_get_extra_day_expiry_options(self, start: date) -> list[int]:
-        """Return until when a request can stay on hold, as epoch milliseconds.
+    async def async_get_extra_day_expiry_options(self, start: date) -> list[datetime]:
+        """Return until when a request can stay on hold.
 
         For `on_hold_until` of an atomic request for the day `start`.
         """
@@ -309,11 +310,7 @@ class OuderportaalClient:
         if not isinstance(data, list):
             msg = "Unexpected expiry options response"
             raise PortalConnectionError(msg)
-        return [
-            item
-            for item in data
-            if isinstance(item, int) and not isinstance(item, bool)
-        ]
+        return [moment for item in data if (moment := from_millis(item))]
 
     async def async_validate_extra_days(
         self,
@@ -321,7 +318,7 @@ class OuderportaalClient:
         *,
         remarks: str | None = None,
         atomic: bool = False,
-        on_hold_until: int | None = None,
+        on_hold_until: datetime | None = None,
     ) -> BookingResult:
         """Check an extra day request without making it.
 
@@ -343,7 +340,7 @@ class OuderportaalClient:
         *,
         remarks: str | None = None,
         atomic: bool = False,
-        on_hold_until: int | None = None,
+        on_hold_until: datetime | None = None,
     ) -> BookingResult:
         """Request extra days for children.
 
@@ -385,7 +382,7 @@ def _extra_slot(slot: ExtraDaySlot) -> dict[str, Any]:
     """Return a slot as the web app sends it."""
     if (
         slot.child_group_id is None
-        or slot.day is None
+        or slot.day_millis is None
         or slot.start_time is None
         or slot.end_time is None
     ):
@@ -393,9 +390,9 @@ def _extra_slot(slot: ExtraDaySlot) -> dict[str, Any]:
         raise ValueError(msg)
     return {
         "childGroupId": slot.child_group_id,
-        "selectedDate": _api_instant(slot.day),
-        "startTime": slot.start_time,
-        "endTime": slot.end_time,
+        "selectedDate": _api_instant(slot.day_millis),
+        "startTime": slot.raw_data.get("startTime"),
+        "endTime": slot.raw_data.get("endTime"),
         "metadata": slot.raw_data.get("metadata"),
         "customTimes": False,
     }
@@ -407,10 +404,10 @@ def _group_slots(
     """Group slots by child and day, in the order given."""
     grouped: dict[tuple[str, int], list[ExtraDaySlot]] = {}
     for slot in slots:
-        if slot.child_id is None or slot.day is None:
+        if slot.child_id is None or slot.day_millis is None:
             msg = "slot has no child or day"
             raise ValueError(msg)
-        grouped.setdefault((slot.child_id, slot.day), []).append(slot)
+        grouped.setdefault((slot.child_id, slot.day_millis), []).append(slot)
     return grouped
 
 
@@ -418,7 +415,7 @@ def _extra_body(
     slots: Iterable[ExtraDaySlot],
     remarks: str | None,
     atomic: bool,
-    on_hold_until: int | None,
+    on_hold_until: datetime | None,
 ) -> dict[str, Any]:
     """Return the body to request or validate extra days."""
     grouped = _group_slots(slots)
@@ -451,7 +448,9 @@ def _extra_body(
         )
     body: dict[str, Any] = {
         "atomicTransaction": atomic,
-        "onHoldUntil": on_hold_until,
+        "onHoldUntil": None
+        if on_hold_until is None
+        else round(on_hold_until.timestamp() * 1000),
         "childBookings": child_bookings,
     }
     if remarks is not None:

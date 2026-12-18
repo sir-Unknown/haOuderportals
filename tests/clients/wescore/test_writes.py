@@ -12,6 +12,7 @@ from custom_components.ouderportalen.clients.errors import (
     PortalApiError,
     PortalConnectionError,
 )
+from custom_components.ouderportalen.clients.times import TIME_ZONE
 from custom_components.ouderportalen.clients.wescore import (
     LessonSlot,
     ParentAppConfig,
@@ -203,8 +204,8 @@ async def test_get_reassign_info(client: WeScoreClient, graphql: GraphQL) -> Non
     assert graphql.operations() == ["CanReassignPlannedLesson"]
     assert graphql.calls[0]["variables"] == {"id": "61", "pupil_uuid": PUPIL_UUID}
     assert info.id == "61"
-    assert info.starts_at == "2026-12-19 09:00:00"
-    assert info.ends_at == "2026-12-19 09:45:00"
+    assert info.starts_at == datetime(2026, 12, 19, 9, 0, tzinfo=TIME_ZONE)
+    assert info.ends_at == datetime(2026, 12, 19, 9, 45, tzinfo=TIME_ZONE)
     assert info.can_reassign
     assert info.provider_selector == "pupil_subscription:151"
 

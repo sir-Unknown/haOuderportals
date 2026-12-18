@@ -45,7 +45,7 @@ asyncio.run(main())
 
 ### Data models
 
-The models wrap the JSON of the API in `raw_data`. Their properties use the field names of the API in snake case (`displayName` → `display_name`). A missing or mistyped field reads as `None`, or as an empty list. Timestamps are ISO 8601 strings in UTC, as sent by the API.
+The models wrap the JSON of the API in `raw_data`. Their properties use the field names of the API in snake case (`displayName` → `display_name`). A missing or mistyped field reads as `None`, or as an empty list. Moments are time-zone aware `datetime`s (see `clients/times.py`); the ISO 8601 strings in UTC the API sends stay in `raw_data`. An all-day event or absence starts at midnight UTC of its first day; see its `all_day`.
 
 Numeric codes stay plain integers, so an unknown code still reads. `RoleType`, `CommunityType`, `EventType`, `MediaType`, `TopicType`, `LeaveReportStatus` and `TimeslotStatus` give their meaning, taken from the Social Schools web app and live responses: `report.status == LeaveReportStatus.APPROVED`. `LeaveReport.report_type` is not an enum: it is the ID of a leave type, and those differ per school.
 

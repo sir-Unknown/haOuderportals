@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from custom_components.ouderportalen.clients.socialschools import (
     AbsenceReports,
     Communities,
@@ -59,7 +61,7 @@ def test_community_posts() -> None:
     (post,) = posts.values
     assert post.id == 1
     assert post.title == "Hello"
-    assert post.created == "2026-12-01T08:00:00Z"
+    assert post.created == datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
     assert post.body == "Body"
     (community,) = post.communities
     assert community.id == 5
@@ -160,7 +162,7 @@ def test_communities() -> None:
     assert community.type == 3
     assert community.name == "Groep 3"
     assert community.color == "#1e88e5"
-    assert community.created == "2021-01-11T10:22:50Z"
+    assert community.created == datetime(2021, 1, 11, 10, 22, 50, tzinfo=UTC)
     assert community.archived is None
     assert Communities({"values": [{"color": "#fff"}]}).values[0].color is None
 
@@ -193,8 +195,8 @@ def test_media_albums() -> None:
     assert album.post is not None
     assert album.post.id == 33
     assert album.post.title == "Sportdag"
-    assert album.post.created == "2025-09-25T05:27:00Z"
-    assert album.post.modified == "2025-09-26T08:00:00Z"
+    assert album.post.created == datetime(2025, 9, 25, 5, 27, tzinfo=UTC)
+    assert album.post.modified == datetime(2025, 9, 26, 8, 0, tzinfo=UTC)
     assert album.video_count == 1
     assert album.image_count == 12
     assert album.file_count == 0
@@ -259,7 +261,7 @@ def test_notifications() -> None:
     assert notification.title == "Ziekmelding"
     assert notification.body == "Child is ziek gemeld"
     assert notification.icon is None
-    assert notification.created == "2026-11-27T19:01:05Z"
+    assert notification.created == datetime(2026, 11, 27, 19, 1, 5, tzinfo=UTC)
     assert notification.route == "absence"
     assert notification.route_args == {"studentId": 13, "groupId": 19}
     assert Notifications({"values": [{}]}).values[0].route_args == {}
@@ -294,7 +296,7 @@ def test_notification_stats() -> None:
     )
 
     assert stats.unseen_count == 3
-    assert stats.last_seen == "2026-12-17T08:00:00Z"
+    assert stats.last_seen == datetime(2026, 12, 17, 8, 0, tzinfo=UTC)
     assert stats.new_post_count == 2
     assert stats.topics_unseen == 1
     assert stats.flagged_count == 0
@@ -324,8 +326,8 @@ def test_event() -> None:
     assert event.type == 1
     assert event.title == "Kerstviering"
     assert event.description == ""
-    assert event.start == "2026-12-03T00:00:00Z"
-    assert event.end == "2026-12-04T00:00:00Z"
+    assert event.start == datetime(2026, 12, 3, 0, 0, tzinfo=UTC)
+    assert event.end == datetime(2026, 12, 4, 0, 0, tzinfo=UTC)
     assert event.all_day is True
     assert event.rsvp is False
     assert event.location is None
@@ -394,7 +396,7 @@ def test_topics() -> None:
     assert topic.title == "Schoolreis"
     assert topic.type == 1
     assert topic.topic_type == 2
-    assert topic.created == "2026-11-22T10:53:00Z"
+    assert topic.created == datetime(2026, 11, 22, 10, 53, tzinfo=UTC)
     assert topic.created_by is not None
     assert topic.created_by.display_name == "Teacher"
     assert topic.unseen_count == 1
@@ -404,7 +406,7 @@ def test_topics() -> None:
     assert message.id == "uuid-message"
     assert message.preview == "Preview"
     assert message.body == "<p>Body</p>"
-    assert message.created == "2026-11-22T10:53:00Z"
+    assert message.created == datetime(2026, 11, 22, 10, 53, tzinfo=UTC)
     assert message.created_by is not None
     assert message.created_by.role_type == 2
     assert [media.file_name for media in message.media] == ["IMG_1810.jpg"]
@@ -463,10 +465,10 @@ def test_absence_reports() -> None:
     assert report.type.id == 20
     assert report.type.description == "Ziek"
     assert report.type.require_end_date is False
-    assert report.start == "2026-11-18T07:00:00Z"
-    assert report.end == "2026-11-24T14:00:00Z"
+    assert report.start == datetime(2026, 11, 18, 7, 0, tzinfo=UTC)
+    assert report.end == datetime(2026, 11, 24, 14, 0, tzinfo=UTC)
     assert report.all_day is True
-    assert report.created == "2026-11-18T09:14:47Z"
+    assert report.created == datetime(2026, 11, 18, 9, 14, 47, tzinfo=UTC)
     assert report.student is not None
     assert report.student.display_name == "Child"
     assert report.parent is not None
@@ -494,12 +496,12 @@ def test_leave_report() -> None:
 
     assert report.id == 116
     assert report.report_type == 1
-    assert report.created == "2025-08-22T10:23:18Z"
-    assert report.start == "2025-10-06T00:00:00Z"
-    assert report.end == "2025-10-07T00:00:00Z"
+    assert report.created == datetime(2025, 8, 22, 10, 23, 18, tzinfo=UTC)
+    assert report.start == datetime(2025, 10, 6, 0, 0, tzinfo=UTC)
+    assert report.end == datetime(2025, 10, 7, 0, 0, tzinfo=UTC)
     assert report.explanation == "Bruiloft"
     assert report.status == 4
-    assert report.status_date == "2025-08-25T09:00:00Z"
+    assert report.status_date == datetime(2025, 8, 25, 9, 0, tzinfo=UTC)
     assert report.status_explanation == "Akkoord"
     assert report.status_by is not None
     assert report.status_by.display_name == "Teacher"
@@ -544,15 +546,15 @@ def test_meeting_set() -> None:
     assert meeting_set.id == 123
     assert meeting_set.title == "Oudergesprekken"
     assert meeting_set.description == "Rapportgesprekken"
-    assert meeting_set.register_start == "2026-11-10T00:00:00Z"
-    assert meeting_set.register_end == "2026-11-20T00:00:00Z"
+    assert meeting_set.register_start == datetime(2026, 11, 10, 0, 0, tzinfo=UTC)
+    assert meeting_set.register_end == datetime(2026, 11, 20, 0, 0, tzinfo=UTC)
     assert meeting_set.duration == 10
     (block,) = meeting_set.blocks
     assert block.id == 126
     (slot,) = block.timeslots
     assert slot.id == 92
-    assert slot.start == "2026-12-03T14:45:00Z"
-    assert slot.end == "2026-12-03T14:55:00Z"
+    assert slot.start == datetime(2026, 12, 3, 14, 45, tzinfo=UTC)
+    assert slot.end == datetime(2026, 12, 3, 14, 55, tzinfo=UTC)
     assert slot.status == 2
     assert slot.available is False
     assert slot.has_reservation is True
