@@ -88,82 +88,14 @@ async def test_get_parent_app_config_defaults(
     assert config.block_parent_app is None
 
 
-async def test_get_message_subjects(client: WeScoreClient, graphql: GraphQL) -> None:
-    """Subjects are returned; junk entries are skipped."""
-    graphql.add(
-        data(
-            {
-                "messageSubjects": [
-                    {"id": "5", "label": "Vraag", "description": "Een vraag"},
-                    "junk",
-                ]
-            }
-        )
-    )
-
-    (subject,) = await client.async_get_message_subjects()
-
-    assert (subject.id, subject.label, subject.description) == (
-        "5",
-        "Vraag",
-        "Een vraag",
-    )
-
-
-async def test_get_message_subjects_unexpected(
+async def test_report_absence_not_retried(
     client: WeScoreClient, graphql: GraphQL
 ) -> None:
-    """A missing list of subjects reads as no subjects."""
-    graphql.add(data({"messageSubjects": None}))
-
-    assert await client.async_get_message_subjects() == []
-
-
-async def test_send_message(client: WeScoreClient, graphql: GraphQL) -> None:
-    """A message is sent with its subject."""
-    graphql.add(data({"submitMessage": True}))
-
-    await client.async_send_message("Hallo", subject_id="5")
-
-    assert graphql.operations() == ["SubmitMessage"]
-    assert graphql.calls[0]["variables"] == {
-        "input": {"message_subject_id": "5", "message": "Hallo"}
-    }
-
-
-async def test_send_message_without_subject(
-    client: WeScoreClient, graphql: GraphQL
-) -> None:
-    """A message without a subject sends no subject."""
-    graphql.add(data({"submitMessage": True}))
-
-    await client.async_send_message("Hallo")
-
-    assert graphql.calls[0]["variables"]["input"]["message_subject_id"] is None
-
-
-@pytest.mark.parametrize(
-    ("message", "subject_id"),
-    [("", None), ("   ", None), ("x" * 4001, None), ("Hallo", " ")],
-)
-async def test_send_message_invalid(
-    client: WeScoreClient, graphql: GraphQL, message: str, subject_id: str | None
-) -> None:
-    """Invalid input is refused before anything is sent."""
-    with pytest.raises(ValueError, match=r"must not be empty|longer than"):
-        await client.async_send_message(message, subject_id=subject_id)
-
-    assert graphql.calls == []
-
-
-async def test_send_message_not_retried(
-    client: WeScoreClient, graphql: GraphQL
-) -> None:
-    """A server error is not retried, as the message may have been sent."""
+    """A server error is not retried: the child may have been signed off."""
     graphql.add(json_handler({}, status=500), repeat=2)
 
     with pytest.raises(WeScoreConnectionError):
-        await client.async_send_message("Hallo")
+        await client.async_report_absence("61", PUPIL_UUID, "Ziek")
 
     assert len(graphql.calls) == 1
 

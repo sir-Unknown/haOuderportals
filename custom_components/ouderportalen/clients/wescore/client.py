@@ -11,20 +11,16 @@ from .const import (
     LESSON_TIME_FORMAT,
     ME,
     ME_PUPILS,
-    MESSAGE_MAX_LENGTH,
-    MESSAGE_SUBJECTS,
     PARENT_APP_CONFIG,
     PLANNED_LESSON_CANCEL,
     PLANNED_LESSON_REASSIGN,
     PLANNED_LESSON_RESCHEDULE,
     PLANNED_LESSONS,
     PUPIL_COURSE_SCORES,
-    SUBMIT_MESSAGE,
 )
 from .models import (
     LessonReassignInfo,
     LessonSlot,
-    MessageSubject,
     ParentAppConfig,
     PlannedLesson,
     PlannedLessons,
@@ -168,45 +164,6 @@ class WeScoreClient:
         config = data.get("parentAppConfig")
         values = config.get("values") if isinstance(config, dict) else None
         return ParentAppConfig(values if isinstance(values, dict) else {})
-
-    async def async_get_message_subjects(self) -> list[MessageSubject]:
-        """Return the subjects to choose from for a message to the swim school."""
-        data = await self.auth.request(MESSAGE_SUBJECTS)
-        subjects = data.get("messageSubjects")
-        if not isinstance(subjects, list):
-            return []
-        return [MessageSubject(item) for item in subjects if isinstance(item, dict)]
-
-    async def async_send_message(
-        self, message: str, *, subject_id: str | None = None
-    ) -> None:
-        """Send a message to the swim school.
-
-        `subject_id` is the `id` of one of `async_get_message_subjects()`;
-        the web app asks for one when the swim school has subjects. The web
-        app has no replies: every message starts a new one. The user needs
-        `User.has_customer_access`.
-
-        Not yet verified against a live account. Taken from the web app
-        (`NotificationsCreate-*.js`, `submit`): the `SubmitMessage` mutation
-        with `input: {message_subject_id, message}`. Inferred: the API
-        returns a Boolean that the web app ignores, so this returns nothing
-        and an error of the API is the only sign of failure.
-
-        A `WeScoreConnectionError`, like a timeout, does not tell whether the
-        message was sent; it is not retried. Raises `ValueError` for an
-        empty message or one over 4000 characters, like the web app.
-        """
-        _required(message, "message")
-        if len(message) > MESSAGE_MAX_LENGTH:
-            msg = f"message is longer than {MESSAGE_MAX_LENGTH} characters"
-            raise ValueError(msg)
-        if subject_id is not None:
-            _required(subject_id, "subject_id")
-        await self.auth.request(
-            SUBMIT_MESSAGE,
-            {"input": {"message_subject_id": subject_id, "message": message}},
-        )
 
     async def async_report_absence(
         self, lesson_id: str, pupil_uuid: str, reason: str

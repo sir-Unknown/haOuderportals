@@ -25,7 +25,6 @@ from .models import (
     Location,
     LogbookConversation,
     LogbookDetails,
-    LogbookMessage,
     MeetingTimeSlot,
     Newsletter,
     Newsletters,
@@ -387,84 +386,6 @@ class OuderportaalClient:
             msg = f"{path} was refused: {result.child_validation_messages}"
             raise OuderportaalApiError(msg, validation=result.child_validation_messages)
         return result
-
-    async def async_send_logbook_message(
-        self, message: str, reply_to: LogbookConversation
-    ) -> LogbookMessage:
-        """Reply in a conversation of the mailbox.
-
-        `reply_to` is the `LogbookDetails.summary` of the conversation (the
-        overview lacks the groups of the children). The message goes to the
-        groups of all its children.
-
-        Not yet verified against a live account. Taken from the web app
-        (mailbox): `POST /logbook/logmessage` with
-        `{originalLogMessageIds, message, subject, childChildGroups}`.
-        Inferred: the payload is the new message, like `LogbookMessage`.
-
-        Raises `ValueError` for an empty message or a conversation without
-        children in a group.
-        """
-        _required(message, "message")
-        groups = [
-            {"childId": child.id, "childGroupId": child.child_group_id}
-            for child in reply_to.children
-            if child.child_group_id is not None
-        ]
-        if not groups:
-            msg = "conversation has no child in a group"
-            raise ValueError(msg)
-        body = {
-            "originalLogMessageIds": reply_to.log_message_ids,
-            "message": message,
-            "subject": reply_to.subject,
-            "childChildGroups": groups,
-        }
-        return await self._async_log_message(body)
-
-    async def async_start_logbook_conversation(
-        self,
-        subject: str,
-        message: str,
-        children: Iterable[tuple[str, str]],
-        *,
-        included_parent_ids: Iterable[str] = (),
-    ) -> LogbookMessage:
-        """Start a conversation with the groups of children.
-
-        `children` are `(child id, group id)` pairs, like `Child.id` and the id
-        of one of its `Child.active_groups`. `included_parent_ids` adds other
-        parents (`OtherParent.id`).
-
-        Not yet verified against a live account; see
-        `async_send_logbook_message()`. Inferred: the group of a child is one
-        of its `active_groups`, and `includedParentIds` is a list of IDs.
-
-        Raises `ValueError` for an empty subject or message, or no children.
-        """
-        _required(subject, "subject")
-        _required(message, "message")
-        groups = [
-            {"childId": child_id, "childGroupId": group_id}
-            for child_id, group_id in children
-        ]
-        if not groups:
-            msg = "no children to write about"
-            raise ValueError(msg)
-        body = {
-            "originalLogMessageIds": None,
-            "message": message,
-            "subject": subject,
-            "childChildGroups": groups,
-            "includedParentIds": list(included_parent_ids),
-        }
-        return await self._async_log_message(body)
-
-    async def _async_log_message(self, body: dict[str, Any]) -> LogbookMessage:
-        data = await self.auth.request(
-            "POST", "/logbook/logmessage", json=body, write=True
-        )
-        return LogbookMessage(_as_object(data, "log message"))
 
     async def async_get_parent_meetings(self) -> list[ParentMeeting]:
         """Return the parent meetings of the children.

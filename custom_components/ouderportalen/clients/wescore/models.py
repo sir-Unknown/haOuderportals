@@ -881,28 +881,6 @@ class ParentAppConfig:
 
 
 @dataclass(frozen=True, slots=True)
-class MessageSubject:
-    """A subject for a message to the swim school (`messageSubjects`)."""
-
-    raw_data: dict[str, Any]
-
-    @property
-    def id(self) -> str | None:
-        """Return the ID, for `subject_id` of a message."""
-        return _id(self.raw_data, "id")
-
-    @property
-    def label(self) -> str | None:
-        """Return the name of the subject."""
-        return _str(self.raw_data, "label")
-
-    @property
-    def description(self) -> str | None:
-        """Return the explanation of the subject, if any."""
-        return _str(self.raw_data, "description")
-
-
-@dataclass(frozen=True, slots=True)
 class LessonReassignInfo:
     """Whether a child can be signed up again (`canReassignPlannedLesson`)."""
 

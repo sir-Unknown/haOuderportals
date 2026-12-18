@@ -3,7 +3,8 @@
 Async Python client for the unofficial parent API of Konnect / KidsKonnect
 childcare portals (`https://<tenant>.ouderportaal.nl`). Reads the parent's data
 and makes the requests of the parent web app: report a child absent, request
-extra days, send messages and sign up for parent meetings.
+extra days and sign up for parent meetings. Sending messages is left out on
+purpose.
 
 ## Usage
 
@@ -123,8 +124,6 @@ then means "unknown, check first". A request the portal refuses raises
 | `async_get_extra_day_expiry_options(start)` | `GET /booking/parent/extra/expiryoptions/{start}` | Hold dates in epoch milliseconds, for an atomic request |
 | `async_validate_extra_days(slots, ...)` | `POST /booking/parent/extra/validate` | Checks a request without making it; returns the problems in `BookingResult` |
 | `async_request_extra_days(slots, *, remarks, atomic, on_hold_until)` | `POST /booking/parent/extra/process` | Billed on the invoice; no credit. `BookingResult.directly_approved` tells whether it is approved right away |
-| `async_send_logbook_message(message, reply_to)` | `POST /logbook/logmessage` | Replies in a conversation; pass `LogbookDetails.summary` |
-| `async_start_logbook_conversation(subject, message, children, *, included_parent_ids)` | `POST /logbook/logmessage` | `children` are `(child id, group id)` pairs |
 | `async_get_parent_meetings()` | `GET /parentmeetings/cards` | `list[ParentMeeting]` |
 | `async_get_parent_meeting(id)` | `GET /parentmeetings/{id}` | `ParentMeeting` with its appointments |
 | `async_get_parent_meeting_slots(id)` | `GET /parentmeetings/{id}/relevantslots` | `list[MeetingTimeSlot]`: free ones have `schedule_slots` to book |
@@ -141,7 +140,7 @@ await client.async_report_absence(slots, AbsenceReason.ILLNESS, remarks="Koorts"
 
 Not supported, because the captures and the app code do not show them:
 activities (extras the organisation plans) and manual times in absences and
-extra days, paying an extra day with credit, and attachments in messages.
+extra days, and paying an extra day with credit.
 `async_validate_extra_days` is the safe way to check against a live account that
 the extra day payload is accepted.
 
@@ -150,8 +149,7 @@ the extra day payload is accepted.
 Checked against a signed-in account: the sign-in (`authToken`, `expiration`,
 the `__Host-refresh_token` cookie); the parent, children, locations,
 notifications, timeline, calendar, bookings and newsletter calls, with
-`yyyyMMdd` dates; the logbook and its details, with the groups of the children
-a reply needs and the attachments; `async_get_newsletter` with its full HTML;
+`yyyyMMdd` dates; the logbook and its details, with the attachments; `async_get_newsletter` with its full HTML;
 `async_get_album`; a media download; and the planning to report absence and
 to request extra days for. Not verified yet:
 

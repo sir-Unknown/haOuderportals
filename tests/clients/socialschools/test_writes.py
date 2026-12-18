@@ -286,49 +286,6 @@ async def test_delete_absence(
     assert _role(calls[0]) == ROLE
 
 
-# Messages.
-
-
-async def test_send_message(
-    client: SocialSchoolsClient, aresponses: ResponsesMockServer
-) -> None:
-    """A reply is posted in the topic and returned."""
-    calls = add_api(
-        aresponses,
-        "/api/v1/inboxes/5/topics/t-1/messages",
-        json_handler({"id": "m-9", "body": "Dank"}),
-        method="POST",
-    )
-
-    message = await client.async_send_message(3, 7, 5, "t-1", "Dank")
-
-    assert message is not None
-    assert message.raw_data["id"] == "m-9"
-    assert calls[0]["json"] == {"postMedia": [], "media": [], "body": "Dank"}
-    assert _role(calls[0]) == ROLE
-
-
-async def test_send_message_without_content(
-    client: SocialSchoolsClient, aresponses: ResponsesMockServer
-) -> None:
-    """A response without content returns None."""
-    add_api(
-        aresponses,
-        "/api/v1/inboxes/5/topics/t-1/messages",
-        status_handler(201),
-        method="POST",
-    )
-
-    assert await client.async_send_message(3, 7, 5, "t-1", "Dank") is None
-
-
-@pytest.mark.parametrize("body", ["", "  ", "x" * 5001])
-async def test_send_message_invalid(client: SocialSchoolsClient, body: str) -> None:
-    """Empty and too long messages are refused before anything is sent."""
-    with pytest.raises(ValueError, match=r"empty|longer than"):
-        await client.async_send_message(3, 7, 5, "t-1", body)
-
-
 # Parent meetings.
 
 

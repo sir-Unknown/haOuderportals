@@ -27,8 +27,6 @@ GUARDIAN_PERMISSION = "access-guardian"
 # Total timeout of a single HTTP request, in seconds.
 REQUEST_TIMEOUT = 30
 
-# The longest message the web app accepts (`max-length` of its text area).
-MESSAGE_MAX_LENGTH = 4000
 
 # The format of lesson times, in the local time of the swim school.
 LESSON_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -284,24 +282,6 @@ query ParentAppConfig {
       }
     }
   }
-}
-"""
-
-# The subjects of a message to the swim school (`message_subjects-*.js`).
-MESSAGE_SUBJECTS = """
-query MessageSubjects {
-  messageSubjects {
-    id
-    label
-    description
-  }
-}
-"""
-
-# Send a message to the swim school (`NotificationsCreate-*.js`, `submit`).
-SUBMIT_MESSAGE = """
-mutation SubmitMessage($input: SubmitMessageInput!) {
-  submitMessage(input: $input)
 }
 """
 

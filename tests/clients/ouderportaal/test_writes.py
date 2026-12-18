@@ -15,7 +15,6 @@ from custom_components.ouderportalen.clients.ouderportaal import (
     BookingResult,
     DayTypeCost,
     ExtraDaySlot,
-    LogbookConversation,
     OuderportaalApiError,
     OuderportaalClient,
     OuderportaalConnectionError,
@@ -602,128 +601,6 @@ async def test_extra_day_expiry_options_unexpected(
 
     with pytest.raises(OuderportaalConnectionError):
         await client.async_get_extra_day_expiry_options(date(2026, 12, 21))
-
-
-# Messages.
-
-CONVERSATION: dict[str, Any] = {
-    "logMessageMessageId": "hash1",
-    "logMessageIds": ["m1", "m2"],
-    "subject": "Hello",
-    "children": [
-        {"id": "c1", "childGroup": {"id": "g1"}},
-        {"id": "c2", "childGroup": {"id": "g2"}},
-        {"id": "c3"},
-    ],
-}
-
-
-async def test_reply_to_conversation(
-    aresponses: ResponsesMockServer, client: OuderportaalClient
-) -> None:
-    """A reply goes to the groups of the children of the conversation."""
-    calls = add_api(
-        aresponses,
-        "/logbook/logmessage",
-        json_handler(envelope({"logMessageId": "m3", "message": "Dank"})),
-        method="POST",
-    )
-
-    sent = await client.async_send_logbook_message(
-        "Dank", LogbookConversation(CONVERSATION)
-    )
-
-    assert sent.log_message_id == "m3"
-    assert sent.message == "Dank"
-    assert calls[0]["body"] == {
-        "originalLogMessageIds": ["m1", "m2"],
-        "message": "Dank",
-        "subject": "Hello",
-        "childChildGroups": [
-            {"childId": "c1", "childGroupId": "g1"},
-            {"childId": "c2", "childGroupId": "g2"},
-        ],
-    }
-
-
-@pytest.mark.parametrize(
-    ("message", "conversation", "match"),
-    [
-        (" ", CONVERSATION, "must not be empty"),
-        ("Hi", {**CONVERSATION, "children": [{"id": "c3"}]}, "no child in a group"),
-    ],
-)
-async def test_reply_invalid(
-    client: OuderportaalClient,
-    message: str,
-    conversation: dict[str, Any],
-    match: str,
-) -> None:
-    """Invalid input is refused before anything is sent."""
-    with pytest.raises(ValueError, match=match):
-        await client.async_send_logbook_message(
-            message, LogbookConversation(conversation)
-        )
-
-
-async def test_start_conversation(
-    aresponses: ResponsesMockServer, client: OuderportaalClient
-) -> None:
-    """A new conversation has a subject, groups and included parents."""
-    calls = add_api(
-        aresponses,
-        "/logbook/logmessage",
-        json_handler(envelope({"logMessageId": "m9", "logMessageMessageId": "h9"})),
-        method="POST",
-    )
-
-    sent = await client.async_start_logbook_conversation(
-        "Vraag",
-        "Hallo",
-        [("c1", "g1")],
-        included_parent_ids=["p2"],
-    )
-
-    assert sent.log_message_id == "m9"
-    assert calls[0]["body"] == {
-        "originalLogMessageIds": None,
-        "message": "Hallo",
-        "subject": "Vraag",
-        "childChildGroups": [{"childId": "c1", "childGroupId": "g1"}],
-        "includedParentIds": ["p2"],
-    }
-
-
-@pytest.mark.parametrize(
-    ("subject", "message", "children", "match"),
-    [
-        ("", "Hallo", [("c1", "g1")], "subject"),
-        ("Vraag", " ", [("c1", "g1")], "message"),
-        ("Vraag", "Hallo", [], "no children"),
-    ],
-)
-async def test_start_conversation_invalid(
-    client: OuderportaalClient,
-    subject: str,
-    message: str,
-    children: list[tuple[str, str]],
-    match: str,
-) -> None:
-    """Invalid input is refused before anything is sent."""
-    with pytest.raises(ValueError, match=match):
-        await client.async_start_logbook_conversation(subject, message, children)
-
-
-async def test_message_unexpected(
-    aresponses: ResponsesMockServer, client: OuderportaalClient
-) -> None:
-    """A response without the message is unexpected."""
-    add_api(
-        aresponses, "/logbook/logmessage", json_handler(envelope(None)), method="POST"
-    )
-
-    with pytest.raises(OuderportaalConnectionError):
-        await client.async_start_logbook_conversation("V", "H", [("c1", "g1")])
 
 
 # Parent meetings.

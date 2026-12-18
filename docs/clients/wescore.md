@@ -1,6 +1,6 @@
 # pyWeScore
 
-Async Python client for the unofficial API of the WeScore parent app (`<school>.we-score.nl`), the pupil tracking system of Dutch swim schools. It signs in like the parent web app and exposes calls for a Home Assistant integration: the children with their swimming level and progress, the planned lessons, course scores, the credits and available lessons to reschedule ("inhalen") a missed lesson, and the actions of the web app: send a message, sign a child off ("afmelden") or up again, and book a lesson.
+Async Python client for the unofficial API of the WeScore parent app (`<school>.we-score.nl`), the pupil tracking system of Dutch swim schools. It signs in like the parent web app and exposes calls for a Home Assistant integration: the children with their swimming level and progress, the planned lessons, course scores, the credits and available lessons to reschedule ("inhalen") a missed lesson, and the actions of the web app: sign a child off ("afmelden") or up again, and book a lesson. Sending messages to the swim school is left out on purpose.
 
 ## Usage
 
@@ -71,8 +71,6 @@ Paginated results have `data`, `current_page`, `last_page` and `total`.
 
 | Method | What it does |
 | --- | --- |
-| `async_get_message_subjects()` | `list[MessageSubject]`: the subjects to choose from |
-| `async_send_message(message, *, subject_id)` | Sends a message to the swim school (max. 4000 characters). The web app has no replies: every message starts a new one |
 | `async_get_parent_app_config()` | `ParentAppConfig`: the swim school's rules for signing off (minutes before, days ahead) and the offered reasons |
 | `async_report_absence(lesson_id, pupil_uuid, reason)` | Signs a child off for a planned lesson. A `reason` is required: one of `ParentAppConfig.cancellation_reasons`, or a text of your own |
 | `async_get_reassign_info(lesson_id, pupil_uuid)` | `LessonReassignInfo`: whether the child can be signed up again, and with which `provider_selector` |

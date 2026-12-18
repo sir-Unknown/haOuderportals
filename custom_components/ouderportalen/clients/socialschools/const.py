@@ -49,8 +49,6 @@ TIMESLOT_FIELDS = (
     "timestamp",
     "notes",
 )
-# The longest message the web app accepts.
-MESSAGE_MAX_LENGTH = 5000
 
 # Total timeout of a single HTTP request, in seconds.
 REQUEST_TIMEOUT = 30

@@ -27,7 +27,6 @@ from .const import (
     INBOXES_PATH,
     MEETING_LOCATION_TYPE_PATH,
     MEETING_TIMESLOT_PATH,
-    MESSAGE_MAX_LENGTH,
     NOTIFICATION_STATS_PATH,
     NOTIFICATIONS_PATH,
     PARENT_MEETINGS_PATH,
@@ -51,7 +50,6 @@ from .models import (
     MediaAlbums,
     Meeting,
     MeetingSet,
-    Message,
     Messages,
     Notifications,
     NotificationStats,
@@ -501,41 +499,6 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
             write=True,
         )
-
-    async def async_send_message(
-        self,
-        role_type_id: int,
-        school_id: int,
-        inbox_id: int,
-        topic_id: str,
-        body: str,
-    ) -> Message | None:
-        """Reply in a topic (conversation) of an inbox.
-
-        `topic_id` is `Topic.id`. Attachments are not supported. Not yet
-        verified against a live account. Taken from the web app (reply
-        composer): `POST /api/v1/inboxes/{inbox}/topics/{topic}/messages`
-        with `{postMedia: [], media: [], body}`. Inferred: the response is
-        the new message.
-
-        A `SocialSchoolsConnectionError`, like a timeout, does not tell
-        whether the message was sent; it is not retried. Raises `ValueError`
-        for an empty message or one over 5000 characters.
-        """
-        if not body.strip():
-            msg = "message must not be empty"
-            raise ValueError(msg)
-        if len(body) > MESSAGE_MAX_LENGTH:
-            msg = f"message is longer than {MESSAGE_MAX_LENGTH} characters"
-            raise ValueError(msg)
-        data = await self.auth.request(
-            "POST",
-            TOPIC_MESSAGES_PATH.format(inbox_id=inbox_id, topic_id=topic_id),
-            headers=_role_headers(role_type_id, school_id),
-            json={"postMedia": [], "media": [], "body": body},
-            write=True,
-        )
-        return Message(data) if isinstance(data, dict) else None
 
     async def async_book_parent_meeting(
         self,

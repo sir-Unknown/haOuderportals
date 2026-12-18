@@ -191,7 +191,6 @@ async def check_wescore(session: ClientSession) -> None:
     await check("next lesson", client.async_get_next_lesson(weeks=8))
     # The data the write actions need; nothing is changed.
     config = await check("parent app config", client.async_get_parent_app_config())
-    await check("message subjects", client.async_get_message_subjects())
     lessons = await check(
         "planned lessons (4 weeks)",
         client.async_get_planned_lessons(weeks=4),
@@ -384,12 +383,7 @@ async def check_ouderportaal(session: ClientSession) -> None:
     read = [c for c in conversations if c.unread is False and c.hash]
     print(f"\nconversations: {len(conversations)}, already read: {len(read)}")
     if read and read[0].hash:
-        details = await check(
-            "logbook details", client.async_get_logbook_details(read[0].hash)
-        )
-        if not isinstance(details, Failed):
-            groups = [c.child_group_id is not None for c in details.summary.children]
-            print(f"children of the conversation with a group (to reply): {groups}")
+        await check("logbook details", client.async_get_logbook_details(read[0].hash))
     await check_ouderportaal_writes(client, today)
     await check("logout", auth.async_logout(), show=False)
 

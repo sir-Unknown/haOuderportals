@@ -341,14 +341,6 @@ class ChildSummary(_Model):
         """Return the last name."""
         return _str(self.raw_data, "lastName")
 
-    @property
-    def child_group_id(self) -> str | None:
-        """Return the ID of the group of the child, if the portal sends it.
-
-        Conversations have it; replying needs it.
-        """
-        return _str(_object(self.raw_data, "childGroup"), "id")
-
 
 class Photo(_Model):
     """A photo or video."""

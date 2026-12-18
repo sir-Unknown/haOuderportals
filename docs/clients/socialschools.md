@@ -79,7 +79,7 @@ Downloads time out after 30 seconds without progress, not 30 seconds in total. M
 
 ### Write actions
 
-**Not yet verified against a live account.** The paths and payloads are taken from the web app's JavaScript (`app.socialschools.eu`); none was sent by this library, and the captures hold no examples. The docstrings say what is inferred, like the response of a new report or message. A write is never retried after a network error, a timeout or a server error, because Social Schools may have carried it out: `SocialSchoolsConnectionError` then means "unknown, check first".
+**Not yet verified against a live account.** The paths and payloads are taken from the web app's JavaScript (`app.socialschools.eu`); none was sent by this library, and the captures hold no examples. The docstrings say what is inferred, like the response of a new report. A write is never retried after a network error, a timeout or a server error, because Social Schools may have carried it out: `SocialSchoolsConnectionError` then means "unknown, check first".
 
 | Method | What it does |
 | --- | --- |
@@ -87,11 +87,10 @@ Downloads time out after 30 seconds without progress, not 30 seconds in total. M
 | `async_report_absence(role_type_id, school_id, student_ids, report_type, start, *, end)` | Reports students absent (`POST /api/v1/absencereport`). Dates mean whole days, with `end` the last day; datetimes part of a day. Without `end` the absence lasts until it is ended |
 | `async_end_absence(role_type_id, school_id, report, end)` | Ends an absence (`POST /api/v1/absencereport/{id}/close`) |
 | `async_delete_absence(role_type_id, school_id, report_id)` | Deletes a report that has not started (`DELETE /api/v1/absencereport/{id}`) |
-| `async_send_message(role_type_id, school_id, inbox_id, topic_id, body)` | Replies in a topic (`POST /api/v1/inboxes/{inbox}/topics/{topic}/messages`), max. 5000 characters, without attachments |
 | `async_book_parent_meeting(role_type_id, school_id, meeting_set, timeslot, meeting, *, location_type)` | Books an `available` time slot for a meeting (`PUT /api/v1/meetings/sets/{set}/timeslots/{slot}`), or moves the meeting to it. When the round's `meeting_location_type` is `PARENTS_CHOOSE`, pass `location_type` (`ON_PREMISES` or `VIDEO`) |
 | `async_cancel_parent_meeting(role_type_id, school_id, meeting_set, timeslot)` | Frees the booked time slot of a meeting |
 
-Not supported: starting a new topic (it needs the recipients the web app looks up, which the captures do not show), attachments, and requests for leave of absence (`leavereports/requests`, with documents and company details).
+Not supported: sending messages (left out on purpose) and requests for leave of absence (`leavereports/requests`, with documents and company details).
 
 ### Errors
 
