@@ -264,11 +264,7 @@ def _schedule_items(
     groups: Mapping[int | None, str | None],
     child_groups: set[int],
 ) -> list[AgendaItem]:
-    """Return the care days of a schedule, and the closing days of its groups.
-
-    The schedule's `closed_weeks` are left out: the app does not show them,
-    and they list nearly every week of the year.
-    """
+    """Return the care days of a schedule, and the closing days of its groups."""
     items = []
     for workday in schedule.workdays:
         if workday.date is None:

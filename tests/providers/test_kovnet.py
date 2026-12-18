@@ -134,8 +134,8 @@ def _provider(**results: Any) -> tuple[KOVnetProvider, Any]:
 async def test_agenda() -> None:
     """Care days and the closings of the child's group, each once.
 
-    Closings of the other groups of the location and the closed weeks are
-    left out, like the app does.
+    Closings of the other groups of the location are left out, like the app
+    does.
     """
     provider, client = _provider()
 

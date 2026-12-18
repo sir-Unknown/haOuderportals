@@ -30,7 +30,7 @@ def test_missing_fields_read_as_none() -> None:
     assert Child({}).contract_ids == []
     assert Child({"contract_ids": [1, "2", "x"]}).contract_ids == [1, 2]
     schedule = Schedule.from_api({})
-    assert (schedule.workdays, schedule.closings, schedule.closed_weeks) == ([], [], [])
+    assert (schedule.workdays, schedule.closings) == ([], [])
 
 
 def test_ids_sent_as_strings() -> None:

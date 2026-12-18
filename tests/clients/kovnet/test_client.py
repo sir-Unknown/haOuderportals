@@ -224,7 +224,8 @@ async def test_schedule(aresponses: ResponsesMockServer, client: KOVnetClient) -
     schedule = await client.async_get_schedule(81, 2026, 12)
 
     assert calls[0]["query"] == {"month": "12", "year": "2026"}
-    assert set(schedule.raw_data["meta"]) == {"closings", "closed_weeks"}
+    # The closed weeks are dropped.
+    assert set(schedule.raw_data["meta"]) == {"closings"}
 
     [closing] = schedule.closings
     assert closing.group_id == 61
@@ -234,8 +235,6 @@ async def test_schedule(aresponses: ResponsesMockServer, client: KOVnetClient) -
         time(0, 0),
         time.max,
     )
-    [week] = schedule.closed_weeks
-    assert (week.start_date, week.end_date) == (date(2026, 12, 28), date(2027, 1, 1))
 
     [workday] = schedule.workdays
     assert workday.date == date(2026, 12, 14)

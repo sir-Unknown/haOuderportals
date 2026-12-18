@@ -97,7 +97,7 @@ requested block waits for approval.
 | Method | Endpoint | Returns |
 | --- | --- | --- |
 | `async_get_profile()` | `user/profile/` | `Profile`: `children` (with `contract_ids`), `locations` (with `groups`) |
-| `async_get_schedule(contract_id, year, month)` | `contracts/{id}/schedule` | `Schedule`: `workdays` with `occupations`, `closings`, `closed_weeks` |
+| `async_get_schedule(contract_id, year, month)` | `contracts/{id}/schedule` | `Schedule`: `workdays` with `occupations`, `closings` (per group of the location) |
 | `async_get_messages()` | `messages/` | `list[Message]`, the message list of the app |
 | `async_get_chats()` | `chats/` | `list[Chat]`, with the `last_message` and unread count per group |
 | `async_get_chat_messages(group_id, contract_id)` | `chats/messages?group_id=&contract_id=` | `list[ChatMessage]` of a chat; may mark them as read |

@@ -388,30 +388,14 @@ class Closing(ApiModel):
 
 
 @dataclass(frozen=True, slots=True)
-class Period(ApiModel):
-    """A period from a start date to an end date."""
-
-    FIELDS: ClassVar[Fields] = {"start_date": None, "end_date": None}
-
-    @property
-    def start_date(self) -> date | None:
-        """Return the start date."""
-        return parse_date(self.raw_data.get("start_date"))
-
-    @property
-    def end_date(self) -> date | None:
-        """Return the end date."""
-        return parse_date(self.raw_data.get("end_date"))
-
-
-@dataclass(frozen=True, slots=True)
 class Schedule(ApiModel):
-    """The schedule of a contract for one month."""
+    """The schedule of a contract for one month.
 
-    FIELDS: ClassVar[Fields] = {
-        "workdays": Workday,
-        "meta": {"closings": Closing, "closed_weeks": Period},
-    }
+    `meta.closed_weeks` is not read: the app does not show it, and it lists
+    nearly every week of the year.
+    """
+
+    FIELDS: ClassVar[Fields] = {"workdays": Workday, "meta": {"closings": Closing}}
 
     @property
     def workdays(self) -> list[Workday]:
@@ -426,11 +410,6 @@ class Schedule(ApiModel):
     def closings(self) -> list[Closing]:
         """Return the closing days per group."""
         return [Closing(item) for item in _objects(self._meta, "closings")]
-
-    @property
-    def closed_weeks(self) -> list[Period]:
-        """Return the weeks the location is closed."""
-        return [Period(item) for item in _objects(self._meta, "closed_weeks")]
 
 
 @dataclass(frozen=True, slots=True)
