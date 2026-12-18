@@ -1,0 +1,179 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kies het portaal",
+        "menu_options": {
+          "wescore": "WeScore (zwemles)",
+          "kovnet": "KOVnet (kinderopvang)",
+          "ouderportaal": "Ouderportaal van Konnect (kinderopvang)",
+          "socialschools": "Social Schools (school)",
+          "spond": "Spond (sport)"
+        }
+      },
+      "wescore": {
+        "title": "Inloggen bij WeScore",
+        "data": {
+          "school": "Zwemschool",
+          "username": "E-mailadres",
+          "password": "Password"
+        },
+        "data_description": {
+          "school": "De naam in het adres van de ouderapp van de zwemschool: `<school>` in `<school>.we-score.nl`.",
+          "username": "Het e-mailadres waarmee je inlogt in de ouderapp.",
+          "password": "Het wachtwoord van het account."
+        }
+      },
+      "kovnet": {
+        "title": "Inloggen bij KOVnet",
+        "data": {
+          "username": "E-mailadres",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "Het e-mailadres waarmee je inlogt in de KOVnet-app.",
+          "password": "Het wachtwoord van het account."
+        }
+      },
+      "ouderportaal": {
+        "title": "Inloggen op een ouderportaal",
+        "data": {
+          "tenant": "Kinderopvangorganisatie",
+          "username": "Gebruikersnaam",
+          "password": "Password"
+        },
+        "data_description": {
+          "tenant": "De naam in het adres van het ouderportaal: `<naam>` in `<naam>.ouderportaal.nl`.",
+          "username": "De gebruikersnaam waarmee je inlogt op het ouderportaal.",
+          "password": "Het wachtwoord van het account."
+        }
+      },
+      "socialschools": {
+        "title": "Inloggen bij Social Schools",
+        "data": {
+          "username": "E-mailadres",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "Het e-mailadres waarmee je inlogt bij Social Schools.",
+          "password": "Het wachtwoord van het account."
+        }
+      },
+      "spond": {
+        "title": "Inloggen bij Spond",
+        "data": {
+          "username": "E-mailadres",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "Het e-mailadres waarmee je inlogt bij Spond.",
+          "password": "Het wachtwoord van het account."
+        }
+      },
+      "code": {
+        "title": "Voer de code in",
+        "description": "{service} heeft een code gestuurd, per e-mail of sms.",
+        "data": {
+          "code": "Code"
+        },
+        "data_description": {
+          "code": "De code die {service} stuurde."
+        }
+      },
+      "account": {
+        "title": "Kies het account",
+        "description": "Dit e-mailadres heeft meerdere ouderaccounts.",
+        "data": {
+          "account": "Account"
+        },
+        "data_description": {
+          "account": "De organisatie om toe te voegen; voeg de andere apart toe."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw inloggen",
+        "description": "{service} accepteert de bewaarde sessie van {username} niet meer. Voer het wachtwoord in om opnieuw in te loggen.",
+        "data": {
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "password": "Het wachtwoord van het account."
+        }
+      },
+      "reconfigure": {
+        "title": "Inloggegevens wijzigen",
+        "description": "Wijzig hoe dit {service}-account inlogt. Het moet hetzelfde account blijven.",
+        "data": {
+          "school": "Zwemschool",
+          "tenant": "Kinderopvangorganisatie",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "school": "De naam in het adres van de ouderapp van de zwemschool.",
+          "tenant": "De naam in het adres van het ouderportaal.",
+          "username": "Het e-mailadres of de gebruikersnaam waarmee je inlogt.",
+          "password": "Het wachtwoord van het account."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Verkeerde gebruikersnaam of wachtwoord.",
+      "cannot_connect": "Het portaal is niet bereikbaar. Probeer het later opnieuw.",
+      "invalid_code": "De code klopt niet of is verlopen.",
+      "invalid_organization": "Geen geldige naam: gebruik alleen het deel voor het domein, zoals `voorbeeld`.",
+      "not_supported": "Het portaal weigerde dit account, bijvoorbeeld omdat het geen ouderaccount is.",
+      "unknown": "Onverwachte fout. Zie het logboek."
+    },
+    "abort": {
+      "already_configured": "Dit account is al toegevoegd.",
+      "reauth_successful": "Opnieuw ingelogd.",
+      "reconfigure_successful": "De inloggegevens zijn gewijzigd.",
+      "wrong_account": "Deze inloggegevens zijn van een ander account."
+    }
+  },
+  "entity": {
+    "calendar": {
+      "agenda": {
+        "name": "Agenda"
+      }
+    },
+    "sensor": {
+      "progress": {
+        "name": "Zwemvoortgang {child}"
+      },
+      "unread_chat_messages": {
+        "name": "Ongelezen chatberichten"
+      },
+      "unread_messages": {
+        "name": "Ongelezen berichten"
+      },
+      "unread_news": {
+        "name": "Ongelezen nieuws"
+      },
+      "unread_newsletters": {
+        "name": "Ongelezen nieuwsbrieven"
+      },
+      "unread_notifications": {
+        "name": "Ongelezen meldingen"
+      },
+      "new_posts": {
+        "name": "Nieuwe berichten in groepen"
+      },
+      "unread_conversations": {
+        "name": "Ongelezen gesprekken"
+      },
+      "unread_updates": {
+        "name": "Ongelezen updates"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Het portaal weigerde de sessie: {error}"
+    },
+    "update_failed": {
+      "message": "Het portaal kon niet gelezen worden: {error}"
+    }
+  }
+}

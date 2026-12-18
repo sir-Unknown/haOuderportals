@@ -231,9 +231,27 @@ class Provider(ABC):
     def token(self) -> str | None:
         """Return the token to store, to resume without signing in."""
 
+    @property
+    def entry_data(self) -> dict[str, Any]:
+        """Return what to store besides the credentials, to resume a session."""
+        return {CONF_TOKEN: self.token}
+
     @abstractmethod
     async def async_login(self, code: str | None = None) -> Account:
-        """Sign in and return the account."""
+        """Sign in and return the account.
+
+        Raises `PortalVerificationRequiredError` when the portal asks for a
+        code: call again with `code=`, on the same instance.
+        """
+
+    @property
+    def account_choices(self) -> tuple[Account, ...]:
+        """Return the accounts to choose from after signing in, if several."""
+        return ()
+
+    async def async_select_account(self, account_id: str) -> Account:
+        """Switch to one of `account_choices` and return it."""
+        raise NotSupportedError
 
     async def async_update(self, now: datetime) -> Snapshot:
         """Read the data around `now`.

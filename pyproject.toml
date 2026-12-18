@@ -31,7 +31,11 @@ files = ["custom_components", "tests", "scripts"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["aresponses", "aresponses.*"]
+module = [
+    "aresponses",
+    "aresponses.*",
+    "pytest_homeassistant_custom_component.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -43,6 +47,8 @@ filterwarnings = [
     "error",
     # aresponses 3.0 uses asyncio.iscoroutinefunction (deprecated in 3.14).
     "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:aresponses",
+    # Home Assistant's http component stores plain keys in its aiohttp app.
+    "ignore::aiohttp.web_exceptions.NotAppKeyWarning",
 ]
 
 [tool.ruff]

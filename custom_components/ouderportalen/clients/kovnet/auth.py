@@ -104,6 +104,8 @@ class KOVnetAuth:
         self._token = token
         self._user_id = user_id
         self._accounts: list[Account] = []
+        # The tokens of the parent accounts of the last sign-in, by user ID.
+        self._tokens: dict[int, str] = {}
         self._timeout = ClientTimeout(total=REQUEST_TIMEOUT)
         self._lock = asyncio.Lock()
 
@@ -129,6 +131,17 @@ class KOVnetAuth:
     def accounts(self) -> list[Account]:
         """Return the accounts of the e-mail address, after signing in."""
         return self._accounts
+
+    def select(self, user_id: int) -> None:
+        """Switch to another parent account of the last sign-in.
+
+        Signing in again is not needed, so no new code is e-mailed.
+        """
+        if (token := self._tokens.get(user_id)) is None:
+            msg = f"No parent account with user ID {user_id}"
+            raise ValueError(msg)
+        self._token = token
+        self._user_id = user_id
 
     async def async_login(self, code: str | None = None) -> None:
         """Sign in with e-mail address and password, and the e-mailed code.
@@ -273,6 +286,11 @@ class KOVnetAuth:
             and isinstance(token, str)
             and self._user_id in (None, account.user_id)
         ]
+        self._tokens = {
+            account.user_id: token
+            for account, token in candidates
+            if account.user_id is not None
+        }
         if not candidates:
             msg = (
                 "No parent account found"

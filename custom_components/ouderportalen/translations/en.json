@@ -1,0 +1,179 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose the portal",
+        "menu_options": {
+          "wescore": "WeScore (swimming lessons)",
+          "kovnet": "KOVnet (childcare)",
+          "ouderportaal": "Ouderportaal by Konnect (childcare)",
+          "socialschools": "Social Schools (school)",
+          "spond": "Spond (sports)"
+        }
+      },
+      "wescore": {
+        "title": "Sign in to WeScore",
+        "data": {
+          "school": "Swim school",
+          "username": "E-mail address",
+          "password": "Password"
+        },
+        "data_description": {
+          "school": "The name in the address of the swim school's parent app: `<school>` in `<school>.we-score.nl`.",
+          "username": "The e-mail address you sign in to the parent app with.",
+          "password": "The password of the account."
+        }
+      },
+      "kovnet": {
+        "title": "Sign in to KOVnet",
+        "data": {
+          "username": "E-mail address",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "The e-mail address you sign in to the KOVnet app with.",
+          "password": "The password of the account."
+        }
+      },
+      "ouderportaal": {
+        "title": "Sign in to an ouderportaal",
+        "data": {
+          "tenant": "Childcare organization",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "tenant": "The name in the address of the ouderportaal: `<name>` in `<name>.ouderportaal.nl`.",
+          "username": "The username you sign in to the ouderportaal with.",
+          "password": "The password of the account."
+        }
+      },
+      "socialschools": {
+        "title": "Sign in to Social Schools",
+        "data": {
+          "username": "E-mail address",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "The e-mail address you sign in to Social Schools with.",
+          "password": "The password of the account."
+        }
+      },
+      "spond": {
+        "title": "Sign in to Spond",
+        "data": {
+          "username": "E-mail address",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "The e-mail address you sign in to Spond with.",
+          "password": "The password of the account."
+        }
+      },
+      "code": {
+        "title": "Enter the code",
+        "description": "{service} sent a code, by e-mail or text message.",
+        "data": {
+          "code": "Code"
+        },
+        "data_description": {
+          "code": "The code {service} sent."
+        }
+      },
+      "account": {
+        "title": "Choose the account",
+        "description": "This e-mail address has several parent accounts.",
+        "data": {
+          "account": "Account"
+        },
+        "data_description": {
+          "account": "The organization to add; add the others as separate entries."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "{service} no longer accepts the stored session of {username}. Enter the password to sign in again.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The password of the account."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the credentials",
+        "description": "Change how this {service} account signs in. It must remain the same account.",
+        "data": {
+          "school": "Swim school",
+          "tenant": "Childcare organization",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "school": "The name in the address of the swim school's parent app.",
+          "tenant": "The name in the address of the ouderportaal.",
+          "username": "The e-mail address or username you sign in with.",
+          "password": "The password of the account."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Wrong username or password.",
+      "cannot_connect": "Could not reach the portal. Try again later.",
+      "invalid_code": "The code is not right or has expired.",
+      "invalid_organization": "Not a valid name: use only the part before the domain, like `example`.",
+      "not_supported": "The portal refused this account, for example because it is not a parent account.",
+      "unknown": "Unexpected error. See the log."
+    },
+    "abort": {
+      "already_configured": "This account is already added.",
+      "reauth_successful": "Signed in again.",
+      "reconfigure_successful": "The credentials are changed.",
+      "wrong_account": "These credentials are of another account."
+    }
+  },
+  "entity": {
+    "calendar": {
+      "agenda": {
+        "name": "Agenda"
+      }
+    },
+    "sensor": {
+      "progress": {
+        "name": "Swimming progress {child}"
+      },
+      "unread_chat_messages": {
+        "name": "Unread chat messages"
+      },
+      "unread_messages": {
+        "name": "Unread messages"
+      },
+      "unread_news": {
+        "name": "Unread news"
+      },
+      "unread_newsletters": {
+        "name": "Unread newsletters"
+      },
+      "unread_notifications": {
+        "name": "Unread notifications"
+      },
+      "new_posts": {
+        "name": "New posts"
+      },
+      "unread_conversations": {
+        "name": "Unread conversations"
+      },
+      "unread_updates": {
+        "name": "Unread updates"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "The portal refused the session: {error}"
+    },
+    "update_failed": {
+      "message": "Could not read the portal: {error}"
+    }
+  }
+}

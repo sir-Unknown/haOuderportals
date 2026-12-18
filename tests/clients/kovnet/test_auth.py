@@ -76,6 +76,24 @@ async def test_login_picks_parent_account(
     assert (auth.user_id, auth.token) == (4, TOKEN)
 
 
+async def test_select_account(
+    aresponses: ResponsesMockServer, session: ClientSession
+) -> None:
+    """Another parent account of the sign-in is chosen without signing in."""
+    users = [account(1, "staff-token", parent=False), account(3), account(4, "t4")]
+    add_login(aresponses, ok({"users": users}))
+    auth = KOVnetAuth(session, username=EMAIL, password=PASSWORD)
+    await auth.async_login()
+
+    auth.select(4)
+
+    assert (auth.user_id, auth.token) == (4, "t4")
+    for user_id in (1, 99):
+        with pytest.raises(ValueError, match="No parent account"):
+            auth.select(user_id)
+    assert (auth.user_id, auth.token) == (4, "t4")
+
+
 @pytest.mark.parametrize(
     ("user_id", "users", "message"),
     [

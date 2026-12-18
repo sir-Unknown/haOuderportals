@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from custom_components.ouderportalen.clients.kovnet import (
+    Account,
     Chat,
     ChatMessage,
     KOVnetClient,
@@ -215,7 +216,8 @@ async def test_login_with_code() -> None:
     account = await provider.async_login("123456")
 
     assert (account.id, account.title) == ("900", "ouder@example.com")
-    assert provider.user_id == 900
+    assert provider.entry_data == {"token": "new", "user_id": 900}
+    assert provider.account_choices == ()
 
 
 def _fake_login(auth: Any, user_id: int) -> Any:
@@ -225,6 +227,30 @@ def _fake_login(auth: Any, user_id: int) -> Any:
         auth._token = "new"  # noqa: S105
 
     return login
+
+
+async def test_choose_account() -> None:
+    """With several parent accounts, the flow can switch between them."""
+    provider = KOVnetProvider(session(), {"username": "ouder@example.com"})
+    auth = provider._auth
+    auth._accounts = [
+        Account.from_api(user)
+        for user in (
+            {"user_id": 1, "parent_user": False},
+            {"user_id": 900, "parent_user": True, "organization": {"name": "Opvang"}},
+            {"user_id": 901, "parent_user": True},
+        )
+    ]
+    auth._tokens = {900: "t900", 901: "t901"}
+    auth._user_id, auth._token = 900, "t900"
+    stub_client(provider, KOVnetClient, async_get_profile=Profile.from_api(PROFILE))
+
+    choices = [(a.id, a.title) for a in provider.account_choices]
+    account = await provider.async_select_account("901")
+
+    assert choices == [("900", "Opvang"), ("901", "901")]
+    assert account.id == "901"
+    assert provider.entry_data == {"token": "t901", "user_id": 901}
 
 
 async def test_no_absence() -> None:

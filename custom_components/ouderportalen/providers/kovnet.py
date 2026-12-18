@@ -70,9 +70,29 @@ class KOVnetProvider(Provider):
         return self._auth.token
 
     @property
-    def user_id(self) -> int | None:
-        """Return the parent account, to store as `user_id`."""
-        return self._auth.user_id
+    def entry_data(self) -> dict[str, Any]:
+        """Return the token and the chosen parent account."""
+        return {CONF_TOKEN: self.token, CONF_USER_ID: self._auth.user_id}
+
+    @property
+    def account_choices(self) -> tuple[Account, ...]:
+        """Return the parent accounts of the e-mail address, if several."""
+        parents = tuple(
+            Account(
+                id=str(account.user_id),
+                title=account.organization.name
+                if account.organization and account.organization.name
+                else str(account.user_id),
+            )
+            for account in self._auth.accounts
+            if account.parent_user and account.user_id is not None
+        )
+        return parents if len(parents) > 1 else ()
+
+    async def async_select_account(self, account_id: str) -> Account:
+        """Switch to another parent account, without signing in again."""
+        self._auth.select(int(account_id))
+        return await self.async_login()
 
     async def async_login(self, code: str | None = None) -> Account:
         """Sign in, with the e-mailed code when KOVnet asks for one."""
