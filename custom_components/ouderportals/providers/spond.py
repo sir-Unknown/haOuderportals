@@ -54,11 +54,18 @@ class SpondProvider(Provider):
     async def async_login(self, code: str | None = None) -> Account:
         """Sign in, with the code of two-factor authentication if Spond asked.
 
-        Spond's account is the e-mail address.
+        The account is the e-mail address; its title is the club (or group).
         """
         await self._auth.async_login(code)
         username = str(self._config.get(CONF_USERNAME, "")).strip()
-        return Account(id=username.lower(), title="Spond")
+        clubs = sorted(
+            {
+                name
+                for group in await self._client.async_get_groups()
+                if (name := (group.club_name or group.name or "").strip())
+            }
+        )
+        return Account(id=username.lower(), title=", ".join(clubs) or "Spond")
 
     async def _async_update(self, now: datetime) -> Snapshot:
         """Read the activities around now and the notifications."""

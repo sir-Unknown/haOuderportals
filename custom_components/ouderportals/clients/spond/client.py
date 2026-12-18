@@ -7,8 +7,8 @@ from typing import Any
 
 from ..errors import PortalConnectionError
 from .auth import SpondAuth
-from .const import RESPONSE_PATH, SPOND_PATH, SPONDS_PATH, UPDATES_PATH
-from .models import ResponseStatus, Spond, SpondUpdate, status_of
+from .const import GROUPS_PATH, RESPONSE_PATH, SPOND_PATH, SPONDS_PATH, UPDATES_PATH
+from .models import ResponseStatus, Spond, SpondGroup, SpondUpdate, status_of
 
 
 def _api_time(value: datetime) -> str:
@@ -83,6 +83,14 @@ class SpondClient:
         """Return the notifications about events, like cancellations."""
         data = await self.auth.request("GET", UPDATES_PATH, params={"lang": lang})
         return [SpondUpdate.from_api(item) for item in _as_list(data, "updates")]
+
+    async def async_get_groups(self) -> list[SpondGroup]:
+        """Return the groups of the user, like the teams of a club.
+
+        Seen in a capture of the web app: `GET groups`.
+        """
+        data = await self.auth.request("GET", GROUPS_PATH)
+        return [SpondGroup.from_api(item) for item in _as_list(data, "groups")]
 
     async def async_respond(
         self, spond: Spond, member_id: str, *, accepted: bool

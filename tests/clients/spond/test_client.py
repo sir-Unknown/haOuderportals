@@ -260,6 +260,22 @@ async def test_get_spond(aresponses: ResponsesMockServer, client: SpondClient) -
     assert calls[0]["query"] == {"includeComments": "false", "addProfileInfo": "false"}
 
 
+async def test_get_groups(aresponses: ResponsesMockServer, client: SpondClient) -> None:
+    """Groups keep their name and club, not their members."""
+    group = {
+        "id": "G-1",
+        "name": "JO11-1",
+        "clubName": "VRC",
+        "members": [{"id": "M-1", "firstName": "Sam", "email": "sam@example.com"}],
+    }
+    add(aresponses, "groups", json_handler([group]))
+
+    (item,) = await client.async_get_groups()
+
+    assert (item.id, item.name, item.club_name) == ("G-1", "JO11-1", "VRC")
+    assert set(item.raw_data) == {"id", "name", "clubName"}
+
+
 async def test_get_updates(
     aresponses: ResponsesMockServer, client: SpondClient
 ) -> None:

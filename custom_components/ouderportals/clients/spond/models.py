@@ -361,6 +361,31 @@ class Spond(ApiModel):
 
 
 @dataclass(frozen=True, slots=True)
+class SpondGroup(ApiModel):
+    """A group the user is a member of, like a team of a club.
+
+    Only its name and club are kept, not its members.
+    """
+
+    FIELDS: ClassVar[Fields] = {"id": None, "name": None, "clubName": None}
+
+    @property
+    def id(self) -> str | None:
+        """Return the group ID."""
+        return _str(self.raw_data, "id")
+
+    @property
+    def name(self) -> str | None:
+        """Return the name of the group."""
+        return _str(self.raw_data, "name")
+
+    @property
+    def club_name(self) -> str | None:
+        """Return the name of the club the group belongs to, if any."""
+        return _str(self.raw_data, "clubName")
+
+
+@dataclass(frozen=True, slots=True)
 class SpondUpdate(ApiModel):
     """A notification about an event, like a cancellation or a change."""
 

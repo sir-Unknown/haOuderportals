@@ -4,13 +4,21 @@ from __future__ import annotations
 
 from .auth import SpondAuth
 from .client import SpondClient
-from .models import ResponseStatus, Spond, SpondMember, SpondTask, SpondUpdate
+from .models import (
+    ResponseStatus,
+    Spond,
+    SpondGroup,
+    SpondMember,
+    SpondTask,
+    SpondUpdate,
+)
 
 __all__ = [
     "ResponseStatus",
     "Spond",
     "SpondAuth",
     "SpondClient",
+    "SpondGroup",
     "SpondMember",
     "SpondTask",
     "SpondUpdate",

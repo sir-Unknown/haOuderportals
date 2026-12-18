@@ -50,6 +50,7 @@ Inferred: the refresh and two-factor requests come from the Android app
 | --- | --- | --- |
 | `async_get_sponds(*, min_end, max_start, max_events, include_scheduled)` | `GET sponds` | `list[Spond]`, earliest first, from now on unless `min_end` is given |
 | `async_get_spond(spond_id)` | `GET sponds/{id}` | `Spond` |
+| `async_get_groups()` | `GET groups` | `list[SpondGroup]`: the groups of the user with their `name` and `club_name`; members are not kept |
 | `async_get_updates(lang="nl")` | `GET activities/summary` | `list[SpondUpdate]`: `cancelled_spond`, `update_spond`, … |
 | `async_respond(spond, member_id, *, accepted)` | `PUT sponds/{id}/responses/{member}` | the new `ResponseStatus` of the member |
 

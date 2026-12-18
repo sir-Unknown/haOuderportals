@@ -10,6 +10,7 @@ SPONDS_PATH = "sponds"
 SPOND_PATH = "sponds/{spond_id}"
 RESPONSE_PATH = "sponds/{spond_id}/responses/{member_id}"
 UPDATES_PATH = "activities/summary"
+GROUPS_PATH = "groups"
 
 # Total timeout of a single HTTP request, in seconds.
 REQUEST_TIMEOUT = 30

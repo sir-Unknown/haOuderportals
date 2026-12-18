@@ -11,6 +11,7 @@ from custom_components.ouderportals.clients.spond import (
     ResponseStatus,
     Spond,
     SpondClient,
+    SpondGroup,
     SpondUpdate,
 )
 from custom_components.ouderportals.providers.model import (
@@ -88,9 +89,31 @@ def _provider(**results: Any) -> tuple[SpondProvider, Any]:
     return provider, stub_client(provider, SpondClient, **(defaults | results))
 
 
-async def test_login(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The account is the e-mail address; a code is passed to the sign-in."""
-    provider, _ = _provider()
+@pytest.mark.parametrize(
+    ("groups", "title"),
+    [
+        (
+            [
+                {"id": "G-1", "name": "JO11-1", "clubName": "VRC"},
+                {"id": "G-2", "name": "JO11-2", "clubName": "VRC"},
+                {"id": "G-3", "name": "Zwemclub"},
+                {"id": "G-4", "name": " "},
+            ],
+            "VRC, Zwemclub",
+        ),
+        ([], "Spond"),
+    ],
+)
+async def test_login(
+    monkeypatch: pytest.MonkeyPatch, groups: list[dict[str, str]], title: str
+) -> None:
+    """The account is the e-mail address, named after its clubs or groups.
+
+    A code is passed to the sign-in.
+    """
+    provider, _ = _provider(
+        async_get_groups=[SpondGroup.from_api(group) for group in groups]
+    )
     codes: list[str | None] = []
 
     async def login(code: str | None = None) -> None:
@@ -100,7 +123,7 @@ async def test_login(monkeypatch: pytest.MonkeyPatch) -> None:
 
     account = await provider.async_login("1234")
 
-    assert (account.id, account.title) == ("ouder@example.com", "Spond")
+    assert (account.id, account.title) == ("ouder@example.com", title)
     assert codes == ["1234"]
 
 
