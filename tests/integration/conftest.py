@@ -13,7 +13,7 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ouderportalen.const import CONF_SERVICE, DOMAIN
 from custom_components.ouderportalen.providers import PROVIDERS
@@ -39,11 +39,6 @@ CONFIG = {
     CONF_USERNAME: "ouder@example.com",
     CONF_PASSWORD: "secret",
 }
-
-
-@pytest.fixture(autouse=True)
-def _custom_integrations(enable_custom_integrations: None) -> None:
-    """Load the integration from custom_components."""
 
 
 @dataclass

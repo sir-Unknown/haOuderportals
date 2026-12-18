@@ -8,6 +8,8 @@ own automations.
 
 ## Installation
 
+Requires Home Assistant 2026.12.2 or later; the tests run against that version.
+
 Add this repository as a custom repository of type *Integration* in HACS and
 install **Ouderportalen**, or copy `custom_components/ouderportalen/` into the
 `custom_components` folder of your configuration. Restart Home Assistant.
@@ -177,7 +179,9 @@ uv run mypy
 uv run pytest --cov
 ```
 
-CI requires at least 95% test coverage.
+CI requires at least 95% test coverage. The tests use Home Assistant's
+`pytest-homeassistant`, whose version pins the Home Assistant version they run
+against; raise it together with the minimum in `hacs.json`.
 
 ## Disclaimer
 

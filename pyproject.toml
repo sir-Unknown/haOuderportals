@@ -13,10 +13,9 @@ dependencies = [
 [dependency-groups]
 dev = [
     "aresponses>=3.0",
-    "pytest-homeassistant-custom-component==0.13.375",
+    # Pins Home Assistant and its test dependencies; raise it with Home Assistant.
+    "pytest-homeassistant==2026.12.2",
     "mypy>=1.15",
-    "pytest>=8.3",
-    "pytest-asyncio>=0.26",
     "pytest-cov>=6.0",
     "ruff>=0.11",
     "types-beautifulsoup4",
@@ -24,10 +23,6 @@ dev = [
 
 [tool.uv]
 package = false
-# The Home Assistant test plugin pins Home Assistant 2026.10, with Pillow
-# 12.3 and its vulnerabilities; Home Assistant itself moved to Pillow 13 in
-# 2026.11. Drop this when the plugin follows.
-override-dependencies = ["pillow>=13.0.0"]
 
 [tool.mypy]
 strict = true
@@ -38,7 +33,7 @@ explicit_package_bases = true
 module = [
     "aresponses",
     "aresponses.*",
-    "pytest_homeassistant_custom_component.*",
+    "pytest_homeassistant.*",
 ]
 ignore_missing_imports = true
 
@@ -46,14 +41,9 @@ ignore_missing_imports = true
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx"
 pythonpath = ["."]
-filterwarnings = [
-    "error",
-    # aresponses 3.0 uses asyncio.iscoroutinefunction (deprecated in 3.14).
-    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:aresponses",
-    # Home Assistant's http component stores plain keys in its aiohttp app.
-    "ignore::aiohttp.web_exceptions.NotAppKeyWarning",
-]
 
 [tool.ruff]
 target-version = "py314"
