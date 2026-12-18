@@ -18,9 +18,11 @@ weer terugdraait.
 - [ ] Een kind één keer afmelden voor een dag in de toekomst
       (`report_absence`), gebouwd naar de Android-app; controleer in de app of
       het goed staat.
-- [ ] Testscript draaien (`uv run python -m scripts.live_check kovnet`) voor
-      de vorm van `meta.timeblocks`; daarna kan extra opvang (`book`) gebouwd
-      worden.
+- [ ] **Extra opvang (controle):** draai de alleen-lezen controle
+      `uv run python -m scripts.live_check kovnet` en deel het uitvoerbestand om
+      de beschikbare tijdblokken (`meta.timeblocks`) te bevestigen.
+- [ ] **Extra opvang (KOVnet):** bouw `get_booking_options` en `book` zodra de
+      tijdblokken bevestigd zijn. Bevestig daarna één echte aanvraag in de app.
 
 ## Spond
 
