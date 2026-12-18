@@ -17,7 +17,7 @@ from custom_components.ouderportalen.clients.spond import SpondAuth, SpondClient
 
 
 async with ClientSession() as session:
-    auth = SpondAuth(session, email="parent@example.com", password="secret")
+    auth = SpondAuth(session, username="parent@example.com", password="secret")
     client = SpondClient(auth)
     for spond in await client.async_get_sponds():
         for member_id in spond.behalf_of_ids:
@@ -30,7 +30,7 @@ async with ClientSession() as session:
 `accessToken` (`{token, expiration}`, valid for less than a day), sent as
 `Authorization: Bearer`. With the credentials, a token that is about to expire
 is replaced before a request, and one Spond rejects (401) after it. Pass
-`access_token=` to resume a session; store `auth.access_token` after requests.
+`token=` to resume a session; store `auth.token` after requests.
 
 ## Calls
 

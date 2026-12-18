@@ -129,12 +129,16 @@ class OuderportaalAuth:
         self,
         session: ClientSession,
         tenant: str,
-        username: str,
-        password: str,
         *,
+        username: str | None = None,
+        password: str | None = None,
+        token: str | None = None,
         timeout: ClientTimeout = _DEFAULT_TIMEOUT,
     ) -> None:
-        """Initialize the authentication."""
+        """Initialize the authentication.
+
+        `token` is the refresh cookie of an earlier session (`auth.token`).
+        """
         tenant = tenant.strip().lower()
         if not _TENANT_RE.match(tenant):
             msg = f"Not a valid tenant name: {tenant!r}"
@@ -147,8 +151,18 @@ class OuderportaalAuth:
         self._timeout = timeout
         self._token: str | None = None
         self._expires_at = 0.0
-        self._refresh_cookie: str | None = None
+        self._refresh_cookie = token or None
         self._lock = asyncio.Lock()
+
+    @property
+    def token(self) -> str | None:
+        """Return the refresh cookie, to store and pass as `token=` next time.
+
+        Renewing with only the cookie, without the access token of the earlier
+        session, is inferred; when the portal refuses it, the client signs in
+        with the credentials.
+        """
+        return self._refresh_cookie
 
     async def async_login(self) -> None:
         """Sign in with username and password.
@@ -156,6 +170,9 @@ class OuderportaalAuth:
         Raises `PortalVerificationRequiredError` when the portal asks
         for a second factor, a captcha or a password reset.
         """
+        if self._username is None or self._password is None:
+            msg = "No credentials to sign in with"
+            raise PortalAuthError(msg)
         body = {
             "username": self._username,
             "password": self._password,
@@ -285,7 +302,7 @@ class OuderportaalAuth:
 
     async def _async_renew(self) -> bool:
         """Renew the token with the refresh cookie; return whether it worked."""
-        if self._token is None or self._refresh_cookie is None:
+        if self._refresh_cookie is None:
             return False
         status, data = await self._async_put_auth("token", {}, authenticated=True)
         if status in (400, 401, 403):
@@ -302,7 +319,8 @@ class OuderportaalAuth:
         """PUT an auth-api endpoint; return the status and the JSON, if any."""
         headers = {"Accept": "application/json"}
         if authenticated:
-            headers["Authorization"] = f"Bearer {self._token}"
+            if self._token is not None:
+                headers["Authorization"] = f"Bearer {self._token}"
             if self._refresh_cookie is not None:
                 headers["Cookie"] = f"{REFRESH_COOKIE}={self._refresh_cookie}"
         try:

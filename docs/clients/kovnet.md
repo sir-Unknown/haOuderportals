@@ -16,7 +16,7 @@ from pykovnet import KOVnetAuth, KOVnetClient, PortalVerificationRequiredError
 
 async def main() -> None:
     async with ClientSession() as session:
-        auth = KOVnetAuth(session, email="parent@example.com", password="...")
+        auth = KOVnetAuth(session, username="parent@example.com", password="...")
         try:
             await auth.async_login()
         except PortalVerificationRequiredError:
@@ -50,7 +50,7 @@ bearer token.
 
 - The token is valid for about a year (`auth.token_expires_at`). Store
   `auth.token` and pass it as `token=` next time.
-- With `email` and `password`, a missing or rejected token is replaced by
+- With `username` (the e-mail address) and `password`, a missing or rejected token is replaced by
   signing in again. Without them, a rejected token raises `PortalAuthError`.
 - Accounts with two-factor sign-in get a code by e-mail:
   `PortalVerificationRequiredError` asks for `async_login(code)`. Signing in

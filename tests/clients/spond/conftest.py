@@ -98,7 +98,7 @@ async def session() -> AsyncIterator[ClientSession]:
 @pytest.fixture
 def auth(session: ClientSession) -> SpondAuth:
     """Return the authentication of a test account with a stored token."""
-    return SpondAuth(session, email=EMAIL, password=PASSWORD, access_token=TOKEN)
+    return SpondAuth(session, username=EMAIL, password=PASSWORD, token=TOKEN)
 
 
 @pytest.fixture

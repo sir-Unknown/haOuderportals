@@ -47,7 +47,7 @@ def _credentials_auth(session: ClientSession) -> SocialSchoolsAuth:
 
 
 def _refresh_auth(session: ClientSession) -> SocialSchoolsAuth:
-    return SocialSchoolsAuth(session, refresh_token=REFRESH_TOKEN)
+    return SocialSchoolsAuth(session, token=REFRESH_TOKEN)
 
 
 async def test_login_with_credentials(
@@ -62,7 +62,7 @@ async def test_login_with_credentials(
     auth = _credentials_auth(session)
 
     assert await auth.request("GET", USER_PATH) == USER
-    assert auth.refresh_token == ROTATED_REFRESH_TOKEN
+    assert auth.token == ROTATED_REFRESH_TOKEN
 
     (login_call,) = flow.login_calls
     assert login_call["form"] == {
@@ -314,7 +314,7 @@ async def test_refresh_token(
     auth = _refresh_auth(session)
 
     assert await auth.async_get_access_token() == "access-1"
-    assert auth.refresh_token == ROTATED_REFRESH_TOKEN
+    assert auth.token == ROTATED_REFRESH_TOKEN
     (token_call,) = token_calls
     assert token_call["form"]["grant_type"] == "refresh_token"
     assert token_call["form"]["refresh_token"] == REFRESH_TOKEN
@@ -329,7 +329,7 @@ async def test_refresh_keeps_token_when_not_rotated(
     auth = _refresh_auth(session)
     await auth.async_get_access_token()
 
-    assert auth.refresh_token == REFRESH_TOKEN
+    assert auth.token == REFRESH_TOKEN
 
 
 async def test_access_token_is_reused(
@@ -371,7 +371,7 @@ async def test_rejected_refresh_token_without_credentials(
 
     with pytest.raises(PortalAuthError):
         await auth.async_get_access_token()
-    assert auth.refresh_token is None
+    assert auth.token is None
 
 
 async def test_rejected_refresh_token_falls_back_to_login(
@@ -384,11 +384,11 @@ async def test_rejected_refresh_token_falls_back_to_login(
     add_token(aresponses, json_handler(token_payload()))
 
     auth = SocialSchoolsAuth(
-        session, username=USERNAME, password=PASSWORD, refresh_token=REFRESH_TOKEN
+        session, username=USERNAME, password=PASSWORD, token=REFRESH_TOKEN
     )
 
     assert await auth.async_get_access_token() == "access-1"
-    assert auth.refresh_token == ROTATED_REFRESH_TOKEN
+    assert auth.token == ROTATED_REFRESH_TOKEN
 
 
 @pytest.mark.parametrize(

@@ -29,7 +29,7 @@ from .conftest import (
 
 
 def _auth(session: ClientSession, **kwargs: Any) -> SpondAuth:
-    return SpondAuth(session, email=EMAIL, password=PASSWORD, **kwargs)
+    return SpondAuth(session, username=EMAIL, password=PASSWORD, **kwargs)
 
 
 @pytest.mark.parametrize(
@@ -59,7 +59,7 @@ async def test_login(
     await auth.async_login()
 
     assert calls[0]["json"] == {"email": EMAIL, "password": PASSWORD}
-    assert auth.access_token == expected
+    assert auth.token == expected
     assert auth.token_expires_at == expires
 
 
@@ -121,11 +121,11 @@ async def test_rejected_token_signs_in_again(
     add(aresponses, "sponds", json_handler({}, status=401))
     add(aresponses, "auth2/login", login_handler(NEW_TOKEN), method="POST")
     calls = add(aresponses, "sponds", json_handler([]))
-    auth = _auth(session, access_token=TOKEN)
+    auth = _auth(session, token=TOKEN)
 
     assert await auth.request("GET", "sponds") == []
     assert calls[0]["headers"]["Authorization"] == f"Bearer {NEW_TOKEN}"
-    assert auth.access_token == NEW_TOKEN
+    assert auth.token == NEW_TOKEN
 
 
 async def test_expired_token_signs_in_first(
@@ -186,12 +186,12 @@ async def test_rejected_token_without_credentials(
     add(aresponses, "sponds", json_handler({}, status=401))
 
     with pytest.raises(PortalAuthError, match="rejected"):
-        await SpondAuth(session, access_token=TOKEN).request("GET", "sponds")
+        await SpondAuth(session, token=TOKEN).request("GET", "sponds")
 
 
 async def test_token_already_replaced(session: ClientSession) -> None:
     """A token replaced by another request is not replaced again."""
-    auth = _auth(session, access_token=NEW_TOKEN)
+    auth = _auth(session, token=NEW_TOKEN)
 
     assert await auth._async_replace_token(TOKEN) == NEW_TOKEN
 
@@ -216,7 +216,7 @@ async def test_request_errors(
     add(aresponses, "sponds", json_handler({}, status=status), method="PUT")
 
     with pytest.raises(error):
-        await _auth(session, access_token=TOKEN).request(
+        await _auth(session, token=TOKEN).request(
             "PUT", "sponds", json_body={}, write=write
         )
 
@@ -228,7 +228,7 @@ async def test_request_invalid_json(
     add(aresponses, "sponds", text_handler("{broken"))
 
     with pytest.raises(PortalConnectionError, match="invalid JSON"):
-        await _auth(session, access_token=TOKEN).request("GET", "sponds")
+        await _auth(session, token=TOKEN).request("GET", "sponds")
 
 
 @pytest.mark.parametrize("path", ["auth2/login", "sponds"])
@@ -245,4 +245,4 @@ async def test_network_errors(
     token = None if path == "auth2/login" else TOKEN
 
     with pytest.raises(PortalConnectionError, match="down"):
-        await _auth(session, access_token=token).request("GET", "sponds")
+        await _auth(session, token=token).request("GET", "sponds")

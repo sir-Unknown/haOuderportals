@@ -30,7 +30,7 @@ RESULT = {"id": "61", "state": 1, "starts_at": "2026-12-19 09:00:00", "ends_at":
 @pytest.fixture
 def client(session: ClientSession) -> WeScoreClient:
     """Return a client with a stored token."""
-    return WeScoreClient(WeScoreAuth(session, SCHOOL, access_token=TOKEN))
+    return WeScoreClient(WeScoreAuth(session, SCHOOL, token=TOKEN))
 
 
 def _lesson(*, blocked: bool | None = False, state: int = 1) -> PlannedLesson:

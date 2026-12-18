@@ -40,13 +40,12 @@ from .conftest import (
 async def test_login(aresponses: ResponsesMockServer, auth: KOVnetAuth) -> None:
     calls = add_login(aresponses)
 
-    accounts = await auth.async_login()
+    await auth.async_login()
 
     assert calls[0]["json"] == {"email": EMAIL, "password": PASSWORD}
     assert auth.token == TOKEN
     assert auth.user_id == USER_ID
-    assert auth.accounts == accounts
-    [first] = accounts
+    [first] = auth.accounts
     assert (first.user_id, first.parent_user) == (USER_ID, True)
     assert first.organization is not None
     assert first.organization.name == "Opvang Test"
@@ -67,12 +66,12 @@ async def test_login_picks_parent_account(
     add_login(aresponses, ok({"users": users}))
     add_login(aresponses, ok({"users": users}))
 
-    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD)
+    auth = KOVnetAuth(session, username=EMAIL, password=PASSWORD)
     await auth.async_login()
     assert (auth.user_id, auth.token) == (3, NEW_TOKEN)
     assert len(auth.accounts) == 4
 
-    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, user_id=4)
+    auth = KOVnetAuth(session, username=EMAIL, password=PASSWORD, user_id=4)
     await auth.async_login()
     assert (auth.user_id, auth.token) == (4, TOKEN)
 
@@ -93,7 +92,7 @@ async def test_login_without_parent_account(
     message: str,
 ) -> None:
     add_login(aresponses, ok({"users": users}))
-    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, user_id=user_id)
+    auth = KOVnetAuth(session, username=EMAIL, password=PASSWORD, user_id=user_id)
 
     with pytest.raises(PortalAuthError, match=message):
         await auth.async_login()
@@ -215,7 +214,7 @@ async def test_rejected_token_without_credentials(
 async def test_rejected_token_signs_in_again(
     aresponses: ResponsesMockServer, session: ClientSession
 ) -> None:
-    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, token=TOKEN)
+    auth = KOVnetAuth(session, username=EMAIL, password=PASSWORD, token=TOKEN)
     add_login(aresponses, ok({"users": [account(token=NEW_TOKEN)]}))
 
     async def by_token(request: web.Request) -> web.StreamResponse:
@@ -236,7 +235,7 @@ async def test_rejected_token_signs_in_again(
 async def test_rejected_again_after_signing_in(
     aresponses: ResponsesMockServer, session: ClientSession
 ) -> None:
-    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, token=TOKEN)
+    auth = KOVnetAuth(session, username=EMAIL, password=PASSWORD, token=TOKEN)
     add_login(aresponses, ok({"users": [account(token=NEW_TOKEN)]}))
     add_api(aresponses, "chats/", json_handler(failed(10, "Access denied")), repeat=2)
 
@@ -247,7 +246,7 @@ async def test_rejected_again_after_signing_in(
 async def test_two_factor_needed_when_signing_in_again(
     aresponses: ResponsesMockServer, session: ClientSession
 ) -> None:
-    auth = KOVnetAuth(session, email=EMAIL, password=PASSWORD, token=TOKEN)
+    auth = KOVnetAuth(session, username=EMAIL, password=PASSWORD, token=TOKEN)
     add_api(aresponses, "chats/", json_handler(failed(10, "Access denied")))
     add_login(aresponses, failed(15, "Code sent"))
 

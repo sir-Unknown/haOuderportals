@@ -150,7 +150,7 @@ async def session() -> AsyncIterator[ClientSession]:
 @pytest.fixture
 def auth(session: ClientSession) -> KOVnetAuth:
     """Return an authentication with credentials and no token yet."""
-    return KOVnetAuth(session, email=EMAIL, password=PASSWORD)
+    return KOVnetAuth(session, username=EMAIL, password=PASSWORD)
 
 
 @pytest.fixture

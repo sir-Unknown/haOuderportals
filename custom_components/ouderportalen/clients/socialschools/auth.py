@@ -258,13 +258,13 @@ class SocialSchoolsAuth:
         *,
         username: str | None = None,
         password: str | None = None,
-        refresh_token: str | None = None,
+        token: str | None = None,
     ) -> None:
         """Initialize the authentication."""
         self._session = session
         self._username = username
         self._password = password
-        self._refresh_token = refresh_token
+        self._refresh_token = token
         self._timeout = ClientTimeout(total=REQUEST_TIMEOUT)
 
         self._token_lock = asyncio.Lock()
@@ -272,8 +272,8 @@ class SocialSchoolsAuth:
         self._expires_at = 0.0
 
     @property
-    def refresh_token(self) -> str | None:
-        """Return the current refresh token, if available."""
+    def token(self) -> str | None:
+        """Return the refresh token, to store and pass as `token=` next time."""
         return self._refresh_token
 
     async def async_get_access_token(self) -> str:

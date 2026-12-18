@@ -27,8 +27,8 @@ async def main() -> None:
         for post in posts.values:
             print(post.created, post.title)
 
-        # Store this and pass it as `refresh_token=` next time.
-        print(auth.refresh_token)
+        # Store this and pass it as `token=` next time.
+        print(auth.token)
 
 
 asyncio.run(main())
@@ -38,8 +38,8 @@ asyncio.run(main())
 
 `SocialSchoolsAuth` signs in, refreshes the access token when needed, and makes the authenticated requests (`auth.request(method, path)` returns the decoded JSON).
 
-- Pass `refresh_token=` instead of, or together with, `username` and `password` to resume a session. When the refresh token is rejected and credentials are known, it signs in again.
-- `auth.refresh_token` can change after any request. Store it.
+- Pass the refresh token as `token=` instead of, or together with, `username` and `password` to resume a session. When the refresh token is rejected and credentials are known, it signs in again.
+- `auth.token` (the refresh token) can change after any request. Store it.
 - The sign-in uses cookies. Give it a session whose cookie jar is not shared with unrelated code. In Home Assistant, use `async_create_clientsession(hass)`, not the shared session.
 - Every request times out after 30 seconds.
 

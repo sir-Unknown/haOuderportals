@@ -32,11 +32,11 @@ ME_DATA = {"me": USER}
 
 
 def _credentials_auth(session: ClientSession) -> WeScoreAuth:
-    return WeScoreAuth(session, SCHOOL, email=EMAIL, password=PASSWORD)
+    return WeScoreAuth(session, SCHOOL, username=EMAIL, password=PASSWORD)
 
 
 def _token_auth(session: ClientSession) -> WeScoreAuth:
-    return WeScoreAuth(session, SCHOOL, access_token=TOKEN)
+    return WeScoreAuth(session, SCHOOL, token=TOKEN)
 
 
 async def test_login_with_credentials(session: ClientSession, graphql: GraphQL) -> None:
@@ -47,7 +47,7 @@ async def test_login_with_credentials(session: ClientSession, graphql: GraphQL) 
     auth = _credentials_auth(session)
 
     assert await auth.request(ME) == ME_DATA
-    assert auth.access_token == TOKEN
+    assert auth.token == TOKEN
     assert graphql.operations() == ["LoginUser", "Me"]
     login, me = graphql.calls
     assert login["token"] is None
@@ -88,7 +88,7 @@ async def test_token_renewed_by_header(
     await auth.request(ME)
     await auth.request(ME)
 
-    assert auth.access_token == NEW_TOKEN
+    assert auth.token == NEW_TOKEN
     assert [call["token"] for call in graphql.calls] == [TOKEN, NEW_TOKEN]
 
 
@@ -102,12 +102,10 @@ async def test_rejected_token_signs_in_again(
     graphql.add(login_ok(token=NEW_TOKEN))
     graphql.add(data(ME_DATA))
 
-    auth = WeScoreAuth(
-        session, SCHOOL, email=EMAIL, password=PASSWORD, access_token=TOKEN
-    )
+    auth = WeScoreAuth(session, SCHOOL, username=EMAIL, password=PASSWORD, token=TOKEN)
 
     assert await auth.request(ME) == ME_DATA
-    assert auth.access_token == NEW_TOKEN
+    assert auth.token == NEW_TOKEN
     assert graphql.operations() == ["Me", "Me", "LoginUser", "Me"]
     assert graphql.calls[-1]["token"] == NEW_TOKEN
 
@@ -120,9 +118,7 @@ async def test_http_401_signs_in_again(
     graphql.add(login_ok(token=NEW_TOKEN))
     graphql.add(data(ME_DATA))
 
-    auth = WeScoreAuth(
-        session, SCHOOL, email=EMAIL, password=PASSWORD, access_token=TOKEN
-    )
+    auth = WeScoreAuth(session, SCHOOL, username=EMAIL, password=PASSWORD, token=TOKEN)
 
     assert await auth.request(ME) == ME_DATA
 
@@ -137,7 +133,7 @@ async def test_rejected_token_without_credentials(
 
     with pytest.raises(PortalAuthError, match="no credentials"):
         await auth.request(ME)
-    assert auth.access_token is None
+    assert auth.token is None
 
 
 async def test_missing_ability_is_api_error(
@@ -152,7 +148,7 @@ async def test_missing_ability_is_api_error(
     with pytest.raises(PortalApiError, match="Not allowed") as err:
         await auth.request("query Other { other }")
     assert err.value.codes == ["authorization"]
-    assert auth.access_token == TOKEN
+    assert auth.token == TOKEN
 
 
 async def test_fresh_token_refused_is_api_error(
@@ -175,9 +171,7 @@ async def test_refused_after_new_sign_in_is_api_error(
     graphql.add(login_ok(token=NEW_TOKEN))
     graphql.add(error("authentication"))
 
-    auth = WeScoreAuth(
-        session, SCHOOL, email=EMAIL, password=PASSWORD, access_token=TOKEN
-    )
+    auth = WeScoreAuth(session, SCHOOL, username=EMAIL, password=PASSWORD, token=TOKEN)
 
     with pytest.raises(PortalApiError):
         await auth.request(ME)
@@ -263,7 +257,7 @@ async def test_login_errors(
 
     with pytest.raises(exception, match=match):
         await auth.async_get_access_token()
-    assert auth.access_token is None
+    assert auth.token is None
 
 
 async def test_no_token_and_no_credentials(session: ClientSession) -> None:
@@ -282,12 +276,10 @@ async def test_async_login_replaces_token(
     """An explicit sign-in replaces a stored token."""
     graphql.add(login_ok(token=NEW_TOKEN))
 
-    auth = WeScoreAuth(
-        session, SCHOOL, email=EMAIL, password=PASSWORD, access_token=TOKEN
-    )
+    auth = WeScoreAuth(session, SCHOOL, username=EMAIL, password=PASSWORD, token=TOKEN)
     await auth.async_login()
 
-    assert auth.access_token == NEW_TOKEN
+    assert auth.token == NEW_TOKEN
 
 
 async def test_logout(session: ClientSession, graphql: GraphQL) -> None:
@@ -298,7 +290,7 @@ async def test_logout(session: ClientSession, graphql: GraphQL) -> None:
     await auth.async_logout()
     await auth.async_logout()
 
-    assert auth.access_token is None
+    assert auth.token is None
     assert graphql.operations() == ["LogoutUser"]
     assert graphql.calls[0]["token"] == TOKEN
 
@@ -312,7 +304,7 @@ async def test_logout_with_expired_token(
     auth = _token_auth(session)
     await auth.async_logout()
 
-    assert auth.access_token is None
+    assert auth.token is None
 
 
 async def test_school(session: ClientSession) -> None:

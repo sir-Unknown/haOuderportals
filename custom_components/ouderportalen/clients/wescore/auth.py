@@ -138,9 +138,9 @@ class WeScoreAuth:
         session: ClientSession,
         school: str,
         *,
-        email: str | None = None,
+        username: str | None = None,
         password: str | None = None,
-        access_token: str | None = None,
+        token: str | None = None,
     ) -> None:
         """Initialize the authentication."""
         school = school.strip().lower()
@@ -152,9 +152,9 @@ class WeScoreAuth:
         self._session = session
         self._school = school
         self._url = API_URL.format(school=school)
-        self._email = email
+        self._username = username
         self._password = password
-        self._access_token = access_token or None
+        self._token = token or None
         self._timeout = ClientTimeout(total=REQUEST_TIMEOUT)
         self._lock = asyncio.Lock()
 
@@ -164,9 +164,9 @@ class WeScoreAuth:
         return self._school
 
     @property
-    def access_token(self) -> str | None:
-        """Return the current access token, if signed in."""
-        return self._access_token
+    def token(self) -> str | None:
+        """Return the access token, to store and pass as `token=` next time."""
+        return self._token
 
     async def async_get_access_token(self) -> str:
         """Return the access token, signing in when there is none."""
@@ -178,12 +178,12 @@ class WeScoreAuth:
         if not self._has_credentials:
             msg = "No credentials to sign in"
             raise PortalAuthError(msg)
-        await self._async_renew(self._access_token)
+        await self._async_renew(self._token)
 
     async def async_logout(self) -> None:
         """Sign out; the access token is invalid afterwards."""
         async with self._lock:
-            token, self._access_token = self._access_token, None
+            token, self._token = self._token, None
         if token is None:
             return
         try:
@@ -218,21 +218,21 @@ class WeScoreAuth:
 
     @property
     def _has_credentials(self) -> bool:
-        return bool(self._email and self._password)
+        return bool(self._username and self._password)
 
     async def _async_token(self) -> tuple[str, bool]:
         """Return the access token and whether it was just obtained."""
-        if (token := self._access_token) is not None:
+        if (token := self._token) is not None:
             return token, False
         return await self._async_renew(None), True
 
     async def _async_renew(self, rejected: str | None) -> str:
         """Sign in again, unless another request already replaced `rejected`."""
         async with self._lock:
-            current = self._access_token
+            current = self._token
             if current is not None and current != rejected:
                 return current
-            self._access_token = None
+            self._token = None
             if not self._has_credentials:
                 msg = (
                     "No access token and no credentials to sign in"
@@ -240,8 +240,8 @@ class WeScoreAuth:
                     else "Access token rejected and no credentials to sign in again"
                 )
                 raise PortalAuthError(msg)
-            self._access_token = await self._async_login()
-            return self._access_token
+            self._token = await self._async_login()
+            return self._token
 
     async def _async_token_works(self, token: str) -> bool:
         """Return whether the API accepts the access token for `me`."""
@@ -283,9 +283,9 @@ class WeScoreAuth:
     ) -> dict[str, Any]:
         """Run a GraphQL document with an access token; return its `data`."""
         response = await self._async_post(query, variables, token)
-        if response.token not in (None, token) and self._access_token == token:
+        if response.token not in (None, token) and self._token == token:
             _LOGGER.debug("API renewed the access token")
-            self._access_token = response.token
+            self._token = response.token
 
         if errors := _errors(response.payload):
             text = _error_text(errors)
@@ -299,12 +299,12 @@ class WeScoreAuth:
 
     async def _async_login(self) -> str:
         """Sign in with the email and password; return the access token."""
-        assert self._email is not None
+        assert self._username is not None
         assert self._password is not None
 
         try:
             response = await self._async_post(
-                LOGIN_USER, {"email": self._email, "password": self._password}, None
+                LOGIN_USER, {"email": self._username, "password": self._password}, None
             )
         except _TokenRejectedError as err:
             msg = f"Sign-in failed: {err}"

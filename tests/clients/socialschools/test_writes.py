@@ -69,7 +69,7 @@ def client(
 ) -> SocialSchoolsClient:
     """Return a signed-in client."""
     add_token(aresponses, json_handler(token_payload()))
-    return SocialSchoolsClient(SocialSchoolsAuth(session, refresh_token=REFRESH_TOKEN))
+    return SocialSchoolsClient(SocialSchoolsAuth(session, token=REFRESH_TOKEN))
 
 
 def _role(call: dict[str, Any]) -> dict[str, str]:

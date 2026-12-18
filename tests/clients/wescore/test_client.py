@@ -163,7 +163,7 @@ SLOT: dict[str, Any] = {
 @pytest.fixture
 def client(session: ClientSession) -> WeScoreClient:
     """Return a client with a stored token."""
-    return WeScoreClient(WeScoreAuth(session, SCHOOL, access_token=TOKEN))
+    return WeScoreClient(WeScoreAuth(session, SCHOOL, token=TOKEN))
 
 
 async def test_get_me(client: WeScoreClient, graphql: GraphQL) -> None:

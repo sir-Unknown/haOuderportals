@@ -84,7 +84,7 @@ class KOVnetAuth:
         self,
         session: ClientSession,
         *,
-        email: str | None = None,
+        username: str | None = None,
         password: str | None = None,
         token: str | None = None,
         user_id: int | None = None,
@@ -95,7 +95,7 @@ class KOVnetAuth:
         listed by `async_login`; by default the first one is used.
         """
         self._session = session
-        self._email = email
+        self._username = username
         self._password = password
         self._token = token
         self._user_id = user_id
@@ -105,7 +105,10 @@ class KOVnetAuth:
 
     @property
     def token(self) -> str | None:
-        """Return the current token. It changes when signing in again."""
+        """Return the token, to store and pass as `token=` next time.
+
+        It changes when signing in again.
+        """
         return self._token
 
     @property
@@ -123,16 +126,16 @@ class KOVnetAuth:
         """Return the accounts of the e-mail address, after signing in."""
         return self._accounts
 
-    async def async_login(self, code: str | None = None) -> list[Account]:
-        """Sign in with e-mail and password, and the e-mailed code if asked.
+    async def async_login(self, code: str | None = None) -> None:
+        """Sign in with e-mail address and password, and the e-mailed code.
 
-        Returns the accounts of the e-mail address and uses the token of the
-        `user_id` account, or of the first parent account. Raises
-        `PortalVerificationRequiredError` when KOVnet e-mailed a code: call again
-        with `code=`.
+        Uses the token of the `user_id` account, or of the first parent
+        account; `accounts` lists them all. Raises
+        `PortalVerificationRequiredError` when KOVnet e-mailed a code: call
+        again with `code=`.
         """
         async with self._lock:
-            return await self._async_login(code)
+            await self._async_login(code)
 
     async def request(self, path: str, *, params: dict[str, str] | None = None) -> Any:
         """GET a path of the API and return the `body` of its answer.
@@ -156,7 +159,7 @@ class KOVnetAuth:
 
     @property
     def _has_credentials(self) -> bool:
-        return self._email is not None and self._password is not None
+        return self._username is not None and self._password is not None
 
     async def _async_valid_token(self) -> str:
         """Return the token, signing in first when there is none."""
@@ -201,12 +204,12 @@ class KOVnetAuth:
             raise PortalConnectionError(msg)
         return _decode(content)
 
-    async def _async_login(self, code: str | None) -> list[Account]:
+    async def _async_login(self, code: str | None) -> None:
         """Sign in and store the token of the chosen parent account."""
-        if self._email is None or self._password is None:
+        if self._username is None or self._password is None:
             msg = "No credentials to sign in with"
             raise PortalAuthError(msg)
-        payload = {"email": self._email, "password": self._password}
+        payload = {"email": self._username, "password": self._password}
         if code is not None:
             payload["code"] = code
         try:
@@ -263,4 +266,3 @@ class KOVnetAuth:
         self._accounts = [account for account, _token in tokens]
         self._token = token
         self._user_id = chosen.user_id
-        return self._accounts

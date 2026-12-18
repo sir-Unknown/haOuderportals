@@ -178,7 +178,7 @@ def credentials(tenant_prompt: str | None = None) -> tuple[str, str, str]:
 async def check_wescore(session: ClientSession) -> None:
     """Sign in to WeScore and call every method of pyWeScore."""
     school, email, password = credentials("School (subdomain, e.g. 'hofspetters'): ")
-    auth = WeScoreAuth(session, school, email=email, password=password)
+    auth = WeScoreAuth(session, school, username=email, password=password)
     client = WeScoreClient(auth)
     if await check("login", auth.async_login(), show=False) is FAILED:
         return
@@ -239,7 +239,7 @@ async def check_wescore(session: ClientSession) -> None:
 async def check_kovnet(session: ClientSession) -> None:
     """Sign in to the KOVnet app API and call every method of pyKOVnet."""
     _, email, password = credentials()
-    auth = KOVnetAuth(session, email=email, password=password)
+    auth = KOVnetAuth(session, username=email, password=password)
     try:
         await auth.async_login()
     except PortalVerificationRequiredError:
@@ -327,7 +327,7 @@ async def probe_kovnet_chat(auth: Any, chat: Any) -> None:
 async def check_ouderportaal(session: ClientSession) -> None:
     """Sign in to an ouderportaal tenant and call every method of pyOuderportaal."""
     tenant, email, password = credentials("Tenant (subdomain of ouderportaal.nl): ")
-    auth = OuderportaalAuth(session, tenant, email, password)
+    auth = OuderportaalAuth(session, tenant, username=email, password=password)
     if await check("login", auth.async_login(), show=False) is FAILED:
         return
     client = OuderportaalClient(auth)
@@ -444,7 +444,7 @@ async def check_ouderportaal_writes(client: Any, today: date) -> None:
 async def check_spond(session: ClientSession) -> None:
     """Sign in to Spond and call every reading method of the Spond client."""
     _, email, password = credentials()
-    auth = SpondAuth(session, email=email, password=password)
+    auth = SpondAuth(session, username=email, password=password)
     if await check("login", auth.async_login(), show=False) is FAILED:
         return
     expires = auth.token_expires_at

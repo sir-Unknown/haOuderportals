@@ -19,7 +19,9 @@ from pyouderportaal import OuderportaalAuth, OuderportaalClient
 
 async def main() -> None:
     async with ClientSession() as session:
-        auth = OuderportaalAuth(session, "mytenant", "parent@example.com", "secret")
+        auth = OuderportaalAuth(
+            session, "mytenant", username="parent@example.com", password="secret"
+        )
         client = OuderportaalClient(auth)
         for child in await client.async_get_children():
             print(child.first_name)
@@ -43,6 +45,9 @@ milliseconds, as sent by the API.
   `Authorization: Bearer`.
 - Before the token expires, `PUT /auth-api/token` renews it with the cookie.
   When renewing fails, or the API rejects the token, the library signs in again.
+- `auth.token` is the refresh cookie: store it and pass it as `token=` next
+  time to resume without signing in. Renewing with only the cookie is inferred;
+  when the portal refuses it, the library signs in with the credentials.
 - `OuderportaalAuth.async_logout()` ends the session (`PUT /auth-api/logout`).
 - A second factor (code by email), a captcha after failed logins, or a forced
   password reset raise `PortalVerificationRequiredError`; complete that

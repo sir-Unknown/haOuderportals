@@ -43,7 +43,7 @@ END_API = "2027-01-01T00:00:00Z"
 @pytest.fixture
 def client(session: ClientSession) -> SocialSchoolsClient:
     """Return a client with a stored refresh token."""
-    return SocialSchoolsClient(SocialSchoolsAuth(session, refresh_token=REFRESH_TOKEN))
+    return SocialSchoolsClient(SocialSchoolsAuth(session, token=REFRESH_TOKEN))
 
 
 async def test_get_current_user(

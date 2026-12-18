@@ -67,22 +67,22 @@ class SpondAuth:
         self,
         session: ClientSession,
         *,
-        email: str | None = None,
+        username: str | None = None,
         password: str | None = None,
-        access_token: str | None = None,
+        token: str | None = None,
     ) -> None:
         """Initialize the authentication."""
         self._session = session
-        self._email = email
+        self._username = username
         self._password = password
-        self._token = access_token
+        self._token = token
         self._expires_at: datetime | None = None
         self._lock = asyncio.Lock()
         self._timeout = ClientTimeout(total=REQUEST_TIMEOUT)
 
     @property
-    def access_token(self) -> str | None:
-        """Return the current access token, if any."""
+    def token(self) -> str | None:
+        """Return the access token, to store and pass as `token=` next time."""
         return self._token
 
     @property
@@ -144,7 +144,7 @@ class SpondAuth:
 
     @property
     def _has_credentials(self) -> bool:
-        return self._email is not None and self._password is not None
+        return self._username is not None and self._password is not None
 
     async def _async_token(self) -> str:
         """Return the token, signing in first when there is none or it expired.
@@ -170,7 +170,7 @@ class SpondAuth:
         if not self._has_credentials:
             msg = "No credentials to sign in with"
             raise PortalAuthError(msg)
-        body = {"email": self._email, "password": self._password}
+        body = {"email": self._username, "password": self._password}
         try:
             async with self._session.post(
                 API_BASE + LOGIN_PATH, json=body, timeout=self._timeout

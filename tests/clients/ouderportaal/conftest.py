@@ -124,7 +124,7 @@ async def session() -> AsyncIterator[ClientSession]:
 @pytest.fixture
 def auth(session: ClientSession) -> OuderportaalAuth:
     """Return the authentication of a test account."""
-    return OuderportaalAuth(session, TENANT, USERNAME, PASSWORD)
+    return OuderportaalAuth(session, TENANT, username=USERNAME, password=PASSWORD)
 
 
 @pytest.fixture

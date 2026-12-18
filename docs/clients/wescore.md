@@ -15,7 +15,7 @@ async def main() -> None:
     async with ClientSession() as session:
         # `school` is the subdomain of the parent app: example.we-score.nl
         auth = WeScoreAuth(
-            session, "example", email="ouder@example.com", password="secret"
+            session, "example", username="ouder@example.com", password="secret"
         )
         client = WeScoreClient(auth)
 
@@ -27,8 +27,8 @@ async def main() -> None:
         if lesson is not None:
             print(lesson.starts_at, lesson.is_cancelled)
 
-        # Store this and pass it as `access_token=` next time.
-        print(auth.access_token)
+        # Store this and pass it as `token=` next time.
+        print(auth.token)
 
 
 asyncio.run(main())
@@ -39,8 +39,8 @@ asyncio.run(main())
 `WeScoreAuth` signs in with the `LoginUser` mutation and sends the access token in the `X-We-Score-Access-Token` header, like the web app. `auth.request(query, variables)` runs a GraphQL document and returns its `data`.
 
 - Every swim school has its own API at `https://<school>.we-score-api.nl/graphql`. Pass the subdomain of the parent app as `school`.
-- Pass `access_token=` instead of, or together with, `email` and `password` to resume a session. When the token is rejected and credentials are known, it signs in again.
-- The API can send a renewed token in any response. `auth.access_token` follows it, so store it after requests.
+- Pass `token=` instead of, or together with, `username` (the e-mail address) and `password` to resume a session. When the token is rejected and credentials are known, it signs in again.
+- The API can send a renewed token in any response. `auth.token` follows it, so store it after requests.
 - `auth.async_login()` signs in explicitly, for example to check credentials. `auth.async_logout()` invalidates the token.
 - Two-factor sign-in (`next_step` of the login) is not supported, and raises `PortalAuthError`.
 - Accounts without the `access-guardian` permission are refused, like the web app does.

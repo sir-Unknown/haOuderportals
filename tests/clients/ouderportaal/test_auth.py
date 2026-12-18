@@ -59,7 +59,34 @@ async def test_expired_token_is_renewed_with_cookie(
     assert renew[0]["headers"]["Authorization"] == "Bearer jwt-1"
     assert renew[0]["cookies"]["__Host-refresh_token"] == "refresh-1"  # noqa: S105
     assert api[1]["headers"]["Authorization"] == "Bearer jwt-2"
-    assert auth._refresh_cookie == "refresh-2"
+    assert auth.token == "refresh-2"  # noqa: S105
+
+
+async def test_resume_with_stored_cookie(
+    aresponses: ResponsesMockServer, session: ClientSession
+) -> None:
+    """A stored refresh cookie renews the session without signing in."""
+    renew = add_auth(aresponses, "token", token_handler("jwt-2", None, "refresh-2"))
+    api = add_api(aresponses, "/parent", json_handler(envelope({})))
+    auth = OuderportaalAuth(session, "example", token="refresh-1")  # noqa: S106
+
+    await auth.request("GET", "/parent")
+
+    assert "Authorization" not in renew[0]["headers"]
+    assert renew[0]["cookies"]["__Host-refresh_token"] == "refresh-1"  # noqa: S105
+    assert api[0]["headers"]["Authorization"] == "Bearer jwt-2"
+    assert auth.token == "refresh-2"  # noqa: S105
+
+
+async def test_stored_cookie_refused_without_credentials(
+    aresponses: ResponsesMockServer, session: ClientSession
+) -> None:
+    """A refused cookie needs the credentials to sign in again."""
+    add_auth(aresponses, "token", json_handler({}, 401))
+    auth = OuderportaalAuth(session, "example", token="refresh-1")  # noqa: S106
+
+    with pytest.raises(PortalAuthError, match="No credentials"):
+        await auth.request("GET", "/parent")
 
 
 async def test_enveloped_renewal(
@@ -245,7 +272,7 @@ async def test_logout(aresponses: ResponsesMockServer, auth: OuderportaalAuth) -
 
 
 async def test_transport_errors(session: ClientSession) -> None:
-    auth = OuderportaalAuth(session, "example", USERNAME, PASSWORD)
+    auth = OuderportaalAuth(session, "example", username=USERNAME, password=PASSWORD)
 
     def fail(*_args: object, **_kwargs: object) -> None:
         raise ClientError
@@ -262,7 +289,9 @@ async def test_transport_errors(session: ClientSession) -> None:
 
 
 def test_tenant(session: ClientSession) -> None:
-    auth = OuderportaalAuth(session, " Example ", USERNAME, PASSWORD)
+    auth = OuderportaalAuth(session, " Example ", username=USERNAME, password=PASSWORD)
     assert auth.base_url == f"https://{HOST}"
     with pytest.raises(ValueError, match="tenant"):
-        OuderportaalAuth(session, "evil.example.com/", USERNAME, PASSWORD)
+        OuderportaalAuth(
+            session, "evil.example.com/", username=USERNAME, password=PASSWORD
+        )
