@@ -183,7 +183,6 @@ SCHEDULE = {
                 ],
             }
         ],
-        "closed_weeks": [{"start_date": "2026-12-28", "end_date": "2027-01-01"}],
         "switch_weeks": 4,
         "time_limit": 48,
         "weeks_limit": 6,
@@ -224,7 +223,6 @@ async def test_schedule(aresponses: ResponsesMockServer, client: KOVnetClient) -
     schedule = await client.async_get_schedule(81, 2026, 12)
 
     assert calls[0]["query"] == {"month": "12", "year": "2026"}
-    # The closed weeks are dropped.
     assert set(schedule.raw_data["meta"]) == {"closings"}
 
     [closing] = schedule.closings

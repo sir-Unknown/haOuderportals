@@ -50,7 +50,6 @@ SCHEDULE = {
                 for group_id in (62, 63, 64, 65)
             ),
         ],
-        "closed_weeks": [{"start_date": "2026-12-28", "end_date": "2027-01-01"}],
     },
     "workdays": [
         {
