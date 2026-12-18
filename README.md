@@ -31,6 +31,9 @@ has:
 - an **Agenda** calendar: lessons, care days, closing days, school events,
   activities, absences and booked meetings, from a week back to two months
   ahead; cancelled items start with "Afgelast:";
+- a **Latest message** sensor: when the newest message was sent, with its
+  kind, title, sender, children, the first 1000 characters of its text and its
+  attachments as attributes, for dashboards;
 - a sensor per **unread count** the portal keeps (like unread newsletters);
 - for WeScore, the **swimming progress** of each child, with the child, course,
   lessons, diplomas, credits and scores as attributes.
@@ -38,7 +41,9 @@ has:
 - a **Message** event that fires for each new message, newsletter, post or
   update (also those that came in while Home Assistant was stopped), with its
   UID, title, sender, children, the first 1000 characters of its text and its
-  attachments.
+  attachments. Its state is the time of the last event, so it is *unknown*
+  until the first new message arrives: a new account does not fire for the
+  messages it already has.
 
 ### Actions
 

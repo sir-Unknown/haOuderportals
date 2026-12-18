@@ -158,6 +158,9 @@
       }
     },
     "sensor": {
+      "latest_message": {
+        "name": "Laatste bericht"
+      },
       "progress": {
         "name": "Zwemvoortgang"
       },

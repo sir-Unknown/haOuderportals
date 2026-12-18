@@ -17,7 +17,7 @@ from pytest_homeassistant.common import (
 )
 
 from custom_components.ouderportalen.const import UPDATE_INTERVAL
-from custom_components.ouderportalen.event import TEXT_LENGTH
+from custom_components.ouderportalen.entity import TEXT_LENGTH
 from custom_components.ouderportalen.providers.model import (
     Attachment,
     Message,

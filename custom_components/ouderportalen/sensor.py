@@ -1,17 +1,22 @@
-"""Sensors of a portal account: unread counts and swimming progress."""
+"""Sensors of a portal account: latest message, unread counts and progress."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
-from .entity import OuderportalenEntity
-from .providers.model import SwimProgress
+from .entity import OuderportalenEntity, message_attributes
+from .providers.model import Message, SwimProgress
 
 # Read-only entities: the coordinator updates them all at once.
 PARALLEL_UPDATES = 0
@@ -22,18 +27,54 @@ async def async_setup_entry(
     entry: OuderportalenConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add a sensor per unread count of the portal and per swimming child."""
+    """Add the latest message, a sensor per unread count, and per swimmer."""
     coordinator = entry.runtime_data
     snapshot = coordinator.data
     names = {child.id: child.name for child in snapshot.children}
-    entities: list[SensorEntity] = [
-        CounterSensor(coordinator, key) for key in snapshot.counters
-    ]
+    entities: list[SensorEntity] = [LatestMessageSensor(coordinator)]
+    entities += [CounterSensor(coordinator, key) for key in snapshot.counters]
     entities += [
         ProgressSensor(coordinator, progress.child_id, names.get(progress.child_id))
         for progress in snapshot.progress
     ]
     async_add_entities(entities)
+
+
+class LatestMessageSensor(OuderportalenEntity, SensorEntity):
+    """When the newest message was sent, with the message as attributes."""
+
+    _attr_translation_key = "latest_message"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    # The text and files are in the attributes for dashboards, not for history.
+    _unrecorded_attributes = frozenset(
+        {"text", "text_truncated", "attachments", "sender", "children"}
+    )
+
+    def __init__(self, coordinator: OuderportalenCoordinator) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, "latest_message")
+
+    @property
+    def _message(self) -> Message | None:
+        # Newest first; messages without a time come last.
+        return next(iter(self.coordinator.data.messages), None)
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return when the newest message was sent."""
+        message = self._message
+        return message.sent_at if message else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the message: its kind, title, sender, text, children and files."""
+        if (message := self._message) is None:
+            return None
+        return {
+            "kind": str(message.kind),
+            "unread": message.unread,
+            **message_attributes(self.coordinator, message),
+        }
 
 
 class CounterSensor(OuderportalenEntity, SensorEntity):

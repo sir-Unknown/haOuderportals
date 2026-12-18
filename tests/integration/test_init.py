@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -27,6 +28,7 @@ from custom_components.ouderportalen.clients.errors import (
     PortalConnectionError,
 )
 from custom_components.ouderportalen.const import DOMAIN, UPDATE_INTERVAL
+from custom_components.ouderportalen.providers.model import Message, MessageKind
 
 from .conftest import Portal, snapshot
 
@@ -63,6 +65,7 @@ async def test_setup_and_unload(
     assert entities == {
         "spond_900_agenda": CALENDAR,
         "spond_900_message": "event.spond_message",
+        "spond_900_latest_message": "sensor.spond_latest_message",
         "spond_900_unread_updates": "sensor.spond_unread_updates",
         "spond_900_progress_c1": "sensor.spond_swimming_progress",
     }
@@ -85,6 +88,58 @@ async def test_sensors(
     assert progress.attributes["course"] == "A-diploma"
     assert progress.attributes["diplomas"] == ["Watergewenning"]
     assert progress.attributes["scores"] == {"Borstcrawl": 3}
+
+
+async def test_latest_message(
+    hass: HomeAssistant, portal: Portal, entry: MockConfigEntry
+) -> None:
+    """The newest message, also without any new ones since the start."""
+    sent = dt_util.parse_datetime("2026-12-18T09:00:00+00:00")
+    portal.updates = [
+        replace(
+            snapshot(),
+            messages=(
+                Message(
+                    uid="newsletter-1",
+                    kind=MessageKind.NEWSLETTER,
+                    title="December",
+                    text="Fijne feestdagen",
+                    sender="Juf",
+                    sent_at=sent,
+                    child_ids=("c1",),
+                    unread=True,
+                ),
+                Message(uid="update-1", kind=MessageKind.UPDATE, title=None, text=None),
+            ),
+        )
+    ]
+    await _setup(hass, entry)
+
+    state = _state(hass, "sensor.spond_latest_message")
+    assert state.state == "2026-12-18T09:00:00+00:00"
+    assert {
+        key: state.attributes[key]
+        for key in ("kind", "uid", "title", "sender", "children", "text", "unread")
+    } == {
+        "kind": "newsletter",
+        "uid": "newsletter-1",
+        "title": "December",
+        "sender": "Juf",
+        "children": ["Sam"],
+        "text": "Fijne feestdagen",
+        "unread": True,
+    }
+
+
+async def test_no_messages(
+    hass: HomeAssistant, portal: Portal, entry: MockConfigEntry
+) -> None:
+    """Without messages the latest message is unknown."""
+    await _setup(hass, entry)
+
+    state = _state(hass, "sensor.spond_latest_message")
+    assert state.state == "unknown"
+    assert "uid" not in state.attributes
 
 
 async def test_calendar(

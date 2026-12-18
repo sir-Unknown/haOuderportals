@@ -158,6 +158,9 @@
       }
     },
     "sensor": {
+      "latest_message": {
+        "name": "Latest message"
+      },
       "progress": {
         "name": "Swimming progress"
       },
