@@ -16,10 +16,25 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import OuderportalsConfigEntry, OuderportalsCoordinator
 from .entity import OuderportalsEntity, message_attributes
-from .providers.model import Message, SwimProgress
+from .providers.model import Message, MessageKind, Service, SwimProgress
 
 # Read-only entities: the coordinator updates them all at once.
 PARALLEL_UPDATES = 0
+
+_MESSAGE_SENSORS = (
+    ("latest_group_post", (MessageKind.POST,), (Service.SOCIALSCHOOLS, Service.SPOND)),
+    (
+        "latest_newsletter",
+        (MessageKind.NEWSLETTER,),
+        (Service.KOVNET, Service.OUDERPORTAAL),
+    ),
+    (
+        "latest_personal_conversation",
+        (MessageKind.CONVERSATION, MessageKind.LOGBOOK),
+        (Service.SOCIALSCHOOLS, Service.OUDERPORTAAL),
+    ),
+    ("latest_childcare_chat", (MessageKind.CHAT,), (Service.KOVNET,)),
+)
 
 
 async def async_setup_entry(
@@ -27,11 +42,16 @@ async def async_setup_entry(
     entry: OuderportalsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the latest message, a sensor per unread count, and per swimmer."""
+    """Add the latest messages, a sensor per unread count, and per swimmer."""
     coordinator = entry.runtime_data
     snapshot = coordinator.data
     names = {child.id: child.name for child in snapshot.children}
     entities: list[SensorEntity] = [LatestMessageSensor(coordinator)]
+    entities += [
+        LatestMessageSensor(coordinator, key, kinds)
+        for key, kinds, services in _MESSAGE_SENSORS
+        if coordinator.provider.service in services
+    ]
     entities += [CounterSensor(coordinator, key) for key in snapshot.counters]
     entities += [
         ProgressSensor(coordinator, progress.child_id, names.get(progress.child_id))
@@ -43,21 +63,32 @@ async def async_setup_entry(
 class LatestMessageSensor(OuderportalsEntity, SensorEntity):
     """When the newest message was sent, with the message as attributes."""
 
-    _attr_translation_key = "latest_message"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     # The text and files are in the attributes for dashboards, not for history.
     _unrecorded_attributes = frozenset(
         {"text", "text_truncated", "attachments", "sender", "children"}
     )
 
-    def __init__(self, coordinator: OuderportalsCoordinator) -> None:
-        """Initialize the sensor."""
-        super().__init__(coordinator, "latest_message")
+    def __init__(
+        self,
+        coordinator: OuderportalsCoordinator,
+        key: str = "latest_message",
+        kinds: tuple[MessageKind, ...] = (),
+    ) -> None:
+        """Initialize the sensor for all messages or a subset of kinds."""
+        super().__init__(coordinator, key)
+        self._attr_translation_key = key
+        self._kinds = kinds
 
     @property
     def _message(self) -> Message | None:
         # Newest first; messages without a time come last.
-        return next(iter(self.coordinator.data.messages), None)
+        messages = self.coordinator.data.messages
+        if not self._kinds:
+            return messages[0] if messages else None
+        return next(
+            (message for message in messages if message.kind in self._kinds), None
+        )
 
     @property
     def native_value(self) -> datetime | None:

@@ -40,6 +40,10 @@ has:
 - a **Latest message** sensor: when the newest message was sent, with its
   kind, title, sender, children, the first 1000 characters of its text and its
   attachments as attributes, for dashboards;
+- separate **Latest group post** (Social Schools, Spond), **Latest newsletter**
+  (Konnect, KOVnet), **Latest personal conversation** (Social Schools inbox,
+  Konnect logbook) and **Latest childcare chat** (KOVnet) sensors, with the
+  same attributes. Each follows its own category from the last update;
 - a sensor per **unread count** the portal keeps (like unread newsletters);
 - for WeScore, the **swimming progress** of each child, with the child, course,
   lessons, diplomas, credits and scores as attributes;

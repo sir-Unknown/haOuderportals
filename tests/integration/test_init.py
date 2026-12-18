@@ -9,7 +9,7 @@ from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -30,10 +30,10 @@ from custom_components.ouderportals.clients.errors import (
     PortalConnectionError,
 )
 from custom_components.ouderportals.clients.spond import SpondAuth
-from custom_components.ouderportals.const import DOMAIN
-from custom_components.ouderportals.providers.model import Message, MessageKind
+from custom_components.ouderportals.const import CONF_SERVICE, DOMAIN
+from custom_components.ouderportals.providers.model import Message, MessageKind, Service
 
-from .conftest import Portal, snapshot
+from .conftest import FakeProvider, Portal, snapshot
 
 CALENDAR = "calendar.spond_agenda"
 
@@ -69,6 +69,7 @@ async def test_setup_and_unload(
         "spond_900_agenda": CALENDAR,
         "spond_900_message": "event.spond_message",
         "spond_900_latest_message": "sensor.spond_latest_message",
+        "spond_900_latest_group_post": "sensor.spond_latest_group_post",
         "spond_900_unread_updates": "sensor.spond_unread_updates",
         "spond_900_progress_c1": "sensor.spond_swimming_progress",
     }
@@ -145,6 +146,87 @@ async def test_no_messages(
     assert "uid" not in state.attributes
 
 
+@pytest.mark.parametrize(
+    ("service", "expected"),
+    [
+        (
+            Service.SOCIALSCHOOLS,
+            {
+                "group_post": MessageKind.POST,
+                "personal_conversation": MessageKind.CONVERSATION,
+            },
+        ),
+        (
+            Service.OUDERPORTAAL,
+            {
+                "newsletter": MessageKind.NEWSLETTER,
+                "personal_conversation": MessageKind.LOGBOOK,
+            },
+        ),
+        (
+            Service.KOVNET,
+            {"newsletter": MessageKind.NEWSLETTER, "childcare_chat": MessageKind.CHAT},
+        ),
+        (Service.SPOND, {"group_post": MessageKind.POST}),
+        (Service.WESCORE, {}),
+    ],
+)
+async def test_message_categories(
+    hass: HomeAssistant,
+    portal: Portal,
+    entry: MockConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+    service: Service,
+    expected: dict[str, MessageKind],
+) -> None:
+    """Each applicable sensor follows its own feed, not the newest overall."""
+    monkeypatch.setattr(FakeProvider, "service", service)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_SERVICE: service.value}
+    )
+    now = dt_util.utcnow().replace(microsecond=0)
+    kinds = (MessageKind.MESSAGE, *expected.values())
+    messages = tuple(
+        Message(
+            uid=f"{kind}-1",
+            kind=kind,
+            title=f"Title {kind}",
+            text=f"Text {kind}",
+            sent_at=now - timedelta(minutes=index),
+        )
+        for index, kind in enumerate(kinds)
+    )
+    portal.updates = [
+        replace(snapshot(), messages=messages[:1]),
+        replace(snapshot(), messages=messages),
+    ]
+    await _setup(hass, entry)
+
+    for category in (
+        "group_post",
+        "newsletter",
+        "personal_conversation",
+        "childcare_chat",
+    ):
+        entity_id = f"sensor.spond_latest_{category}"
+        if category in expected:
+            assert _state(hass, entity_id).state == STATE_UNKNOWN
+        else:
+            assert hass.states.get(entity_id) is None
+
+    await entry.runtime_data.async_refresh()
+
+    assert _state(hass, "sensor.spond_latest_message").attributes["uid"] == "message-1"
+    for category, kind in expected.items():
+        state = _state(hass, f"sensor.spond_latest_{category}")
+        assert state.attributes["uid"] == f"{kind}-1"
+        assert state.attributes["kind"] == kind.value
+        assert state.attributes["text"] == f"Text {kind}"
+        assert datetime.fromisoformat(state.state) == next(
+            message.sent_at for message in messages if message.kind is kind
+        )
+
+
 async def test_calendar(
     hass: HomeAssistant, portal: Portal, entry: MockConfigEntry
 ) -> None:
@@ -199,11 +281,24 @@ async def test_calendar_includes_spond_scheduled_training(
         assert method == "GET"
         if path == "sponds":
             return [training] if params and params.get("scheduled") == "true" else []
-        assert path in {"activities/summary", "groups", "posts"}
+        if path == "posts":
+            if params is None or params.get("type") != "PLAIN":
+                raise PortalConnectionError("Spond returned 400 for GET posts")
+            return [
+                {
+                    "id": "post-1",
+                    "type": "PLAIN",
+                    "timestamp": now.isoformat(),
+                    "title": "Neem je bidon mee",
+                }
+            ]
+        assert path in {"activities/summary", "groups"}
         return []
 
     monkeypatch.setattr(SpondAuth, "request", request)
     await _setup(hass, entry)
+    post = _state(hass, "sensor.spond_latest_group_post")
+    assert post.attributes["title"] == "Neem je bidon mee"
 
     result: Any = await hass.services.async_call(
         "calendar",

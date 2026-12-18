@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import json
 from typing import Any
 
+from aiohttp import web
 from aresponses import ResponsesMockServer
 import pytest
 
@@ -291,11 +292,18 @@ async def test_get_posts(aresponses: ResponsesMockServer, client: SpondClient) -
         "comments": [{"fromProfileId": "M-8", "text": "Top"}],
         "reactions": {"M-7": "👍"},
     }
-    calls = add(aresponses, "posts", json_handler([post, "invalid"]))
+
+    async def posts(request: web.Request) -> web.StreamResponse:
+        if request.query.get("type") != "PLAIN":
+            return web.Response(status=400)
+        return web.json_response([post, "invalid"])
+
+    calls = add(aresponses, "posts", posts)
 
     (item,) = await client.async_get_posts()
 
     assert calls[0]["query"] == {
+        "type": "PLAIN",
         "includeComments": "false",
         "includeReadStatus": "true",
         "max": "20",

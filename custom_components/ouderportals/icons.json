@@ -14,6 +14,18 @@
       "latest_message": {
         "default": "mdi:email-newsletter"
       },
+      "latest_group_post": {
+        "default": "mdi:post-outline"
+      },
+      "latest_newsletter": {
+        "default": "mdi:newspaper-variant-outline"
+      },
+      "latest_personal_conversation": {
+        "default": "mdi:forum-outline"
+      },
+      "latest_childcare_chat": {
+        "default": "mdi:chat-outline"
+      },
       "progress": {
         "default": "mdi:swim"
       },

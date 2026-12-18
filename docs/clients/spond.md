@@ -56,9 +56,10 @@ Inferred: the refresh and two-factor requests come from the Android app
 | `async_open_media(url)` | `GET <url>` | async context manager with a `MediaStream`, for a photo or video of a post |
 | `async_respond(spond, member_id, *, accepted)` | `PUT sponds/{id}/responses/{member}` | the new `ResponseStatus` of the member |
 
-The parameters of `GET posts` come from a capture of the web app, which had no
-posts; the fields of a post (`ApiPost`, `ApiPostMedia`) come from the Android
-app 4.68.1. Neither is confirmed with a live account that has posts.
+`GET posts` requests `type=PLAIN`, as the web app does for its group post feed.
+The fields of a post (`ApiPost`, `ApiPostMedia`) come from the Android app
+4.68.1. The group post feed has not been confirmed with a live account that
+has posts.
 
 A `Spond` has its title, description, start and end, location (with
 `location_text` for a calendar and `coordinates`), whether it is

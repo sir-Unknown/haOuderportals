@@ -161,6 +161,18 @@
       "latest_message": {
         "name": "Latest message"
       },
+      "latest_group_post": {
+        "name": "Latest group post"
+      },
+      "latest_newsletter": {
+        "name": "Latest newsletter"
+      },
+      "latest_personal_conversation": {
+        "name": "Latest personal conversation"
+      },
+      "latest_childcare_chat": {
+        "name": "Latest childcare chat"
+      },
       "progress": {
         "name": "Swimming progress"
       },

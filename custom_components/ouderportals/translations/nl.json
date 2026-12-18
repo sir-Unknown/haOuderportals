@@ -161,6 +161,18 @@
       "latest_message": {
         "name": "Laatste bericht"
       },
+      "latest_group_post": {
+        "name": "Laatste groepsbericht"
+      },
+      "latest_newsletter": {
+        "name": "Laatste nieuwsbrief"
+      },
+      "latest_personal_conversation": {
+        "name": "Laatste persoonlijke gesprek"
+      },
+      "latest_childcare_chat": {
+        "name": "Laatste opvangchat"
+      },
       "progress": {
         "name": "Zwemvoortgang"
       },

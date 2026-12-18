@@ -156,7 +156,9 @@ class SpondAuth:
             msg = f"Spond refused the request with {status}"
             raise PortalApiError(msg, status=status)
         if not _SUCCESS <= status < _REDIRECT:
-            msg = f"Spond returned {status}"
+            # Use only the resource name, not IDs, query parameters or content.
+            resource = path.partition("/")[0]
+            msg = f"Spond returned {status} for {method} {resource}"
             raise PortalConnectionError(msg)
         return data
 

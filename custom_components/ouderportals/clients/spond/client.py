@@ -103,11 +103,11 @@ class SpondClient:
     async def async_get_posts(self, max_posts: int = 20) -> list[SpondPost]:
         """Return the latest posts in the user's groups, with their read state.
 
-        Seen in a capture of the web app: `GET posts` with `includeComments`,
-        `includeReadStatus` and `max`; the fields follow the Android app.
-        Not yet seen with posts in it.
+        The web app requests `type=PLAIN` for group posts, excluding polls
+        and payments. The response fields follow the Android app.
         """
         params = {
+            "type": "PLAIN",
             "includeComments": "false",
             "includeReadStatus": "true",
             "max": str(max_posts),

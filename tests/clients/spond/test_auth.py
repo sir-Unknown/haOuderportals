@@ -390,6 +390,21 @@ async def test_request_errors(
         await auth.request("PUT", "sponds", json_body={}, write=write)
 
 
+async def test_bad_request_identifies_the_resource(
+    aresponses: ResponsesMockServer, session: ClientSession
+) -> None:
+    """A refused read identifies the API resource without leaking identifiers."""
+    auth = await _resumed(aresponses, session)
+    add(aresponses, "posts/private-id", json_handler({"text": "private text"}, 400))
+
+    with pytest.raises(PortalConnectionError) as err:
+        await auth.request(
+            "GET", "posts/private-id", params={"groupId": "private-group"}
+        )
+
+    assert str(err.value) == "Spond returned 400 for GET posts"
+
+
 async def test_request_invalid_json(
     aresponses: ResponsesMockServer, session: ClientSession
 ) -> None:
