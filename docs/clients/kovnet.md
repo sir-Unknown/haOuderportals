@@ -70,8 +70,10 @@ are shared by all clients, in `clients/errors.py`.
 The models wrap the JSON of the API in `raw_data`, and their properties use
 the field names of the API in snake case. `raw_data` keeps only the fields the
 model exposes; the rest of an answer is dropped when it is read. A missing or
-mistyped field reads as `None`, or as an empty list. Dates and timestamps are
-the strings sent by the API.
+mistyped field reads as `None`, or as an empty list. Moments are time-zone
+aware `datetime`s, days `date`s and times of day `time`s (see
+`clients/times.py`); the strings the API sent stay in `raw_data`. A closing
+that ends at `24:00` ends at `time.max`.
 
 The profile is limited to what the schedule and chats need:
 
