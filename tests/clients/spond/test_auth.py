@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from aiohttp import ClientError, ClientSession
@@ -126,6 +126,57 @@ async def test_rejected_token_signs_in_again(
     assert await auth.request("GET", "sponds") == []
     assert calls[0]["headers"]["Authorization"] == f"Bearer {NEW_TOKEN}"
     assert auth.access_token == NEW_TOKEN
+
+
+async def test_expired_token_signs_in_first(
+    aresponses: ResponsesMockServer, session: ClientSession
+) -> None:
+    """A token that expires within a minute is replaced before the request."""
+    soon = (datetime.now(UTC) + timedelta(seconds=30)).isoformat()
+    later = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    add(
+        aresponses,
+        "auth2/login",
+        login_handler({"token": TOKEN, "expiration": soon}),
+        method="POST",
+    )
+    add(
+        aresponses,
+        "auth2/login",
+        login_handler({"token": NEW_TOKEN, "expiration": later}),
+        method="POST",
+    )
+    calls = add(aresponses, "sponds", json_handler([]), repeat=2)
+    auth = _auth(session)
+    await auth.async_login()
+
+    await auth.request("GET", "sponds")
+    await auth.request("GET", "sponds")
+
+    assert [c["headers"]["Authorization"] for c in calls] == [
+        f"Bearer {NEW_TOKEN}",
+        f"Bearer {NEW_TOKEN}",
+    ]
+
+
+async def test_naive_expiry_is_utc(
+    aresponses: ResponsesMockServer, session: ClientSession
+) -> None:
+    """An expiry without a time zone is taken as UTC."""
+    later = (datetime.now(UTC) + timedelta(hours=1)).replace(tzinfo=None)
+    add(
+        aresponses,
+        "auth2/login",
+        login_handler({"token": TOKEN, "expiration": later.isoformat()}),
+        method="POST",
+    )
+    calls = add(aresponses, "sponds", json_handler([]))
+    auth = _auth(session)
+    await auth.async_login()
+
+    await auth.request("GET", "sponds")
+
+    assert calls[0]["headers"]["Authorization"] == f"Bearer {TOKEN}"
 
 
 async def test_rejected_token_without_credentials(

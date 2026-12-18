@@ -1,15 +1,16 @@
 """Authentication against the Spond API.
 
 `POST auth2/login` with the e-mail address and password returns an
-`accessToken`, sent as a bearer token. A token Spond rejects (401) is replaced
-by signing in again, when the credentials are known; renewing it with the
+`accessToken` (`{token, expiration}`, valid for less than a day), sent as a
+bearer token. A token that expired or that Spond rejects (401) is replaced by
+signing in again, when the credentials are known; renewing it with the
 `refreshToken` is not used, because its request is not known.
 """
 
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 import json
 import logging
 from typing import Any
@@ -26,6 +27,8 @@ from .exceptions import (
 _LOGGER = logging.getLogger(__name__)
 
 _TRANSPORT_ERRORS = (ClientError, TimeoutError)
+# Sign in again this long before the access token expires.
+_EXPIRY_MARGIN = timedelta(minutes=1)
 # Bounds of the HTTP status classes.
 _SUCCESS = 200
 _REDIRECT = 300
@@ -131,13 +134,26 @@ class SpondAuth:
         return data
 
     @property
+    def _expired(self) -> bool:
+        expires = self._expires_at
+        if expires is None:
+            return False
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=UTC)
+        return datetime.now(UTC) >= expires - _EXPIRY_MARGIN
+
+    @property
     def _has_credentials(self) -> bool:
         return self._email is not None and self._password is not None
 
     async def _async_token(self) -> str:
-        """Return the token, signing in first when there is none."""
+        """Return the token, signing in first when there is none or it expired.
+
+        The access token lives for less than a day; with credentials, an
+        expired one is replaced before the request instead of after a 401.
+        """
         async with self._lock:
-            if self._token is None:
+            if self._token is None or (self._has_credentials and self._expired):
                 await self._async_login()
             assert self._token is not None
             return self._token

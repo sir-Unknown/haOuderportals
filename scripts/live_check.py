@@ -445,7 +445,8 @@ async def check_spond(session: ClientSession) -> None:
     expires = auth.token_expires_at
     print(f"token expiry known: {expires is not None}")
     if expires is not None:
-        print(f"token valid for {(expires - datetime.now(expires.tzinfo)).days} days")
+        hours = (expires - datetime.now(expires.tzinfo)).total_seconds() / 3600
+        print(f"token valid for {hours:.1f} hours")
     client = SpondClient(auth)
     sponds = await check(
         "events (next 30 days)",
@@ -469,9 +470,38 @@ async def check_spond(session: ClientSession) -> None:
         )
         if sponds and sponds[0].id:
             await check("one event", client.async_get_spond(sponds[0].id))
+    past = await check(
+        "events (last 90 days)",
+        client.async_get_sponds(min_end=datetime.now() - timedelta(days=90)),
+        show=False,
+    )
+    if not isinstance(past, Failed):
+        days = [days_from_now(s.start_timestamp) for s in past]
+        print(f"events from 90 days ago: {len(past)}, start in days from now: {days}")
     updates = await check("updates", client.async_get_updates())
     if not isinstance(updates, Failed):
         print(f"update types: {sorted({u.type or '-' for u in updates})}")
+        for update in updates[:2]:
+            if update.spond_id:
+                spond = await check(
+                    "event of an update", client.async_get_spond(update.spond_id)
+                )
+                if not isinstance(spond, Failed):
+                    print(
+                        f"starts in {days_from_now(spond.start_timestamp)} days, "
+                        f"cancelled: {spond.cancelled}"
+                    )
+
+
+def days_from_now(timestamp: str | None) -> int | None:
+    """Return in how many days a Spond timestamp is, without showing it."""
+    if timestamp is None:
+        return None
+    try:
+        moment = datetime.fromisoformat(timestamp)
+    except ValueError:
+        return None
+    return (moment - datetime.now(moment.tzinfo)).days
 
 
 # ------------------------------------------------------------------------ main
