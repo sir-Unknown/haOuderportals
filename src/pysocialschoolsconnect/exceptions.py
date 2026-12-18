@@ -14,5 +14,20 @@ class SocialSchoolsAuthError(SocialSchoolsError):
 class SocialSchoolsConnectionError(SocialSchoolsError):
     """Social Schools could not be reached or returned an unexpected response.
 
-    Retrying later can recover from this error.
+    Retrying later can recover from this error. When it interrupts a write,
+    like sending a message, Social Schools may have carried the write out
+    anyway: check before trying again.
     """
+
+
+class SocialSchoolsApiError(SocialSchoolsError):
+    """Social Schools refused a write request; retrying does not help.
+
+    For example, a time slot that another family took (`status` 409 or 410),
+    or input it does not accept (400, 422). `status` is the HTTP status.
+    """
+
+    def __init__(self, message: str, status: int) -> None:
+        """Initialize the error with the HTTP status."""
+        super().__init__(message)
+        self.status = status

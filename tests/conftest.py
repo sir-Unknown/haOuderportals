@@ -97,10 +97,12 @@ def recorder(calls: Calls, handler: Handler) -> Handler:
     """Return a handler that records each request before responding."""
 
     async def record(request: web.Request) -> web.StreamResponse:
+        is_json = request.content_type == "application/json"
         calls.append(
             {
                 "headers": dict(request.headers),
                 "query": dict(request.query),
+                "json": await request.json() if is_json else None,
                 "form": dict(await request.post()),
             }
         )
@@ -129,11 +131,15 @@ def add_token(
 
 
 def add_api(
-    aresponses: ResponsesMockServer, path: str, handler: Handler, repeat: int = 1
+    aresponses: ResponsesMockServer,
+    path: str,
+    handler: Handler,
+    repeat: int = 1,
+    method: str = "GET",
 ) -> Calls:
     """Mock an API endpoint and return its recorded calls."""
     calls: Calls = []
-    aresponses.add(API_HOST, path, "GET", recorder(calls, handler), repeat=repeat)
+    aresponses.add(API_HOST, path, method, recorder(calls, handler), repeat=repeat)
     return calls
 
 

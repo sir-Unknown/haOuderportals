@@ -34,7 +34,11 @@ from .const import (
     SCOPE,
     TOKEN_ENDPOINT,
 )
-from .exceptions import SocialSchoolsAuthError, SocialSchoolsConnectionError
+from .exceptions import (
+    SocialSchoolsApiError,
+    SocialSchoolsAuthError,
+    SocialSchoolsConnectionError,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +67,11 @@ _MEDIA_TIMEOUT = ClientTimeout(sock_connect=REQUEST_TIMEOUT, sock_read=REQUEST_T
 
 # Size of the chunks a media stream yields by default, in bytes.
 _MEDIA_CHUNK_SIZE = 64 * 1024
+# Bounds of the HTTP status classes.
+_SUCCESS = 200
+_REDIRECT = 300
+_CLIENT_ERROR = 400
+_SERVER_ERROR = 500
 
 
 def _pkce_challenge(verifier: str) -> str:
@@ -301,19 +310,28 @@ class SocialSchoolsAuth:
         *,
         headers: dict[str, str] | None = None,
         params: dict[str, str] | None = None,
+        json: Any = None,
+        write: bool = False,
     ) -> Any:
         """Make an authenticated API request and return the decoded JSON.
 
-        A rejected access token is renewed once before giving up.
+        A rejected access token is renewed once before giving up. Nothing else
+        is retried: after a network error, a timeout or a server error, a
+        `write` may have been carried out. A response without content returns
+        `None`. A `write` that Social Schools refuses with a 4xx status raises
+        `SocialSchoolsApiError`.
         """
-        status, data = await self._async_send(method, path, headers, params)
+        status, data = await self._async_send(method, path, headers, params, json)
         if status == 401:
             self._access_token = None
-            status, data = await self._async_send(method, path, headers, params)
+            status, data = await self._async_send(method, path, headers, params, json)
         if status in (401, 403):
             msg = f"API returned {status}"
             raise SocialSchoolsAuthError(msg)
-        if status != 200:
+        if write and _CLIENT_ERROR <= status < _SERVER_ERROR:
+            msg = f"API refused the request with {status}"
+            raise SocialSchoolsApiError(msg, status)
+        if not _SUCCESS <= status < _REDIRECT:
             msg = f"API returned {status}"
             raise SocialSchoolsConnectionError(msg)
         return data
@@ -353,6 +371,7 @@ class SocialSchoolsAuth:
         path: str,
         headers: dict[str, str] | None,
         params: dict[str, str] | None,
+        json: Any = None,
     ) -> tuple[int, Any]:
         """Send an API request; return the status and, on success, the JSON."""
         access_token = await self.async_get_access_token()
@@ -367,11 +386,14 @@ class SocialSchoolsAuth:
                 f"{API_BASE}{path}",
                 headers=request_headers,
                 params=params,
+                json=json,
                 timeout=self._timeout,
             ) as resp:
-                if resp.status != 200:
+                if not _SUCCESS <= resp.status < _REDIRECT:
                     return resp.status, None
-                return resp.status, await resp.json()
+                if not await resp.read():
+                    return resp.status, None
+                return resp.status, await resp.json(content_type=None)
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with the Social Schools API: {err!r}"
             raise SocialSchoolsConnectionError(msg) from err

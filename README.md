@@ -77,14 +77,31 @@ All calls except `async_get_current_user` and the media downloads act for one ro
 
 Downloads time out after 30 seconds without progress, not 30 seconds in total. Media URLs are signed and expire. Download them soon after fetching the post or message, and do not store them. Store the post ID instead and get the post again with `async_get_community_post`. `Media.is_image`, `is_video` and `is_document` tell the kinds of files apart; `file_name` gives the name to save a download under.
 
+### Write actions
+
+**Not yet verified against a live account.** The paths and payloads are taken from the web app's JavaScript (`app.socialschools.eu`); none was sent by this library, and the captures hold no examples. The docstrings say what is inferred, like the response of a new report or message. A write is never retried after a network error, a timeout or a server error, because Social Schools may have carried it out: `SocialSchoolsConnectionError` then means "unknown, check first".
+
+| Method | What it does |
+| --- | --- |
+| `async_get_absence_report_types(role_type_id, school_id)` | `list[AbsenceReportType]`: the reasons, like sick; `require_end_date` tells whether a report needs an end |
+| `async_report_absence(role_type_id, school_id, student_ids, report_type, start, *, end)` | Reports students absent (`POST /api/v1/absencereport`). Dates mean whole days, with `end` the last day; datetimes part of a day. Without `end` the absence lasts until it is ended |
+| `async_end_absence(role_type_id, school_id, report, end)` | Ends an absence (`POST /api/v1/absencereport/{id}/close`) |
+| `async_delete_absence(role_type_id, school_id, report_id)` | Deletes a report that has not started (`DELETE /api/v1/absencereport/{id}`) |
+| `async_send_message(role_type_id, school_id, inbox_id, topic_id, body)` | Replies in a topic (`POST /api/v1/inboxes/{inbox}/topics/{topic}/messages`), max. 5000 characters, without attachments |
+| `async_book_parent_meeting(role_type_id, school_id, meeting_set, timeslot, meeting)` | Books an `available` time slot for a meeting (`PUT /api/v1/meetings/sets/{set}/timeslots/{slot}`), or moves the meeting to it |
+| `async_cancel_parent_meeting(role_type_id, school_id, meeting_set, timeslot)` | Frees the booked time slot of a meeting |
+
+Not supported: starting a new topic (it needs the recipients the web app looks up, which the captures do not show), attachments, and requests for leave of absence (`leavereports/requests`, with documents and company details).
+
 ### Errors
 
 | Exception | Meaning | What to do |
 | --- | --- | --- |
 | `SocialSchoolsAuthError` | Credentials or refresh token rejected, or the sign-in failed | Ask for the credentials again |
-| `SocialSchoolsConnectionError` | Network error, timeout, server error or unexpected response | Retry later |
+| `SocialSchoolsConnectionError` | Network error, timeout, server error or unexpected response | Retry later. After a write: check first, it may have been carried out |
+| `SocialSchoolsApiError` | A write was refused with a 4xx status (`status`), like 409 or 410 for a time slot another family took | Do not retry; read again and choose again |
 
-Both derive from `SocialSchoolsError`.
+All derive from `SocialSchoolsError`.
 
 ## Installation
 

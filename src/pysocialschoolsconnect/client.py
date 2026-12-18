@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 
 from .auth import MediaStream, SocialSchoolsAuth, _as_list, _as_object
 from .const import (
+    ABSENCE_REPORT_CLOSE_PATH,
+    ABSENCE_REPORT_PATH,
+    ABSENCE_REPORT_TYPES_PATH,
+    ABSENCE_REPORTS_PATH,
     ARCHIVED_COMMUNITIES_PATH,
     COMMUNITIES_PATH,
     COMMUNITY_DOCUMENTS_PATH,
@@ -19,15 +25,21 @@ from .const import (
     EVENTS_PATH,
     INBOX_TOPICS_PATH,
     INBOXES_PATH,
+    MEETING_TIMESLOT_PATH,
+    MESSAGE_MAX_LENGTH,
     NOTIFICATION_STATS_PATH,
     NOTIFICATIONS_PATH,
     PARENT_MEETINGS_PATH,
     STUDENT_ABSENCE_REPORTS_PATH,
     STUDENT_LEAVE_REPORTS_PATH,
+    TIMESLOT_FIELDS,
     TOPIC_MESSAGES_PATH,
 )
+from .enums import TimeslotStatus
 from .models import (
+    AbsenceReport,
     AbsenceReports,
+    AbsenceReportType,
     Communities,
     CommunityPost,
     CommunityPosts,
@@ -36,10 +48,13 @@ from .models import (
     Inboxes,
     LeaveReport,
     MediaAlbums,
+    Meeting,
     MeetingSet,
+    Message,
     Messages,
     Notifications,
     NotificationStats,
+    Timeslot,
     Topics,
     User,
 )
@@ -55,9 +70,30 @@ def _api_datetime(value: datetime) -> str:
     return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _api_instant(value: datetime) -> str:
+    """Return a timestamp like the web app sends it: UTC, without fractions."""
+    return value.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _api_day(value: date) -> str:
+    """Return the start of a day like the web app sends it for all-day times."""
+    return f"{value:%Y-%m-%d}T00:00:00.000Z"
+
+
 def _api_bool(value: bool) -> str:
     """Return a boolean as the API expects it."""
     return "true" if value else "false"
+
+
+def _absence_time(value: datetime | date, *, last_day: bool = False) -> str:
+    """Return the start or end of an absence like the web app sends it.
+
+    Whole days are midnight UTC of the day; the end of whole days is the day
+    after the last one.
+    """
+    if isinstance(value, datetime):
+        return _api_instant(value)
+    return _api_day(value + timedelta(days=1) if last_day else value)
 
 
 def _page(offset: int, limit: int) -> dict[str, str]:
@@ -327,6 +363,257 @@ class SocialSchoolsClient:
             headers=_role_headers(role_type_id, school_id),
         )
         return [MeetingSet(item) for item in _as_list(data, "parent meetings")]
+
+    async def async_get_absence_report_types(
+        self, role_type_id: int, school_id: int
+    ) -> list[AbsenceReportType]:
+        """Return the reasons to report an absence with, like sick."""
+        data = await self.auth.request(
+            "GET",
+            ABSENCE_REPORT_TYPES_PATH,
+            headers=_role_headers(role_type_id, school_id),
+        )
+        return [AbsenceReportType(item) for item in _as_list(data, "absence types")]
+
+    async def async_report_absence(
+        self,
+        role_type_id: int,
+        school_id: int,
+        student_ids: Sequence[int],
+        report_type: AbsenceReportType,
+        start: datetime | date,
+        *,
+        end: datetime | date | None = None,
+    ) -> AbsenceReport | None:
+        """Report students absent, like sick, from `start`.
+
+        Pass dates for whole days (`end` is the last day of absence), or
+        datetimes for part of a day; naive ones are local time. Leave out
+        `end` for an absence of unknown length, unless the type
+        `require_end_date`s; end it later with `async_end_absence`.
+
+        Not yet verified against a live account. Taken from the web app
+        (`AbsenceEditor`): `POST /api/v1/absencereport` with `{studentIds,
+        type, allDay, start, end}`, all-day times as midnight UTC of the day
+        and the end as the day after the last one. Inferred: the response is
+        the new report; `None` when Social Schools sends no content.
+
+        A `SocialSchoolsConnectionError`, like a timeout, does not tell
+        whether the absence was reported; it is not retried. Raises
+        `ValueError` for invalid input, and `SocialSchoolsApiError` when
+        Social Schools refuses it, like 409 for a student that is still
+        absent without an end.
+        """
+        if not student_ids:
+            msg = "no students to report"
+            raise ValueError(msg)
+        if report_type.id is None:
+            msg = "report type has no ID"
+            raise ValueError(msg)
+        if end is None and report_type.require_end_date:
+            msg = "this report type needs an end"
+            raise ValueError(msg)
+        all_day = not isinstance(start, datetime)
+        if end is not None and isinstance(end, datetime) == all_day:
+            msg = "start and end must both be dates or both be datetimes"
+            raise ValueError(msg)
+        if end is not None and end < start:
+            msg = "end is before start"
+            raise ValueError(msg)
+        body: dict[str, Any] = {
+            "studentIds": list(student_ids),
+            "type": report_type.id,
+            "allDay": all_day,
+            "start": _absence_time(start),
+            "end": None if end is None else _absence_time(end, last_day=True),
+        }
+        data = await self.auth.request(
+            "POST",
+            ABSENCE_REPORTS_PATH,
+            headers=_role_headers(role_type_id, school_id),
+            json=body,
+            write=True,
+        )
+        return AbsenceReport(data) if isinstance(data, dict) else None
+
+    async def async_end_absence(
+        self,
+        role_type_id: int,
+        school_id: int,
+        report: AbsenceReport,
+        end: datetime | date,
+    ) -> None:
+        """End an absence: the student is back after `end`.
+
+        For an all-day report pass the last day of absence, otherwise the
+        time the absence ends. Not yet verified against a live account. Taken
+        from the web app (`AbsenceControl`): `POST
+        /api/v1/absencereport/{id}/close` with `{end}`.
+        """
+        if report.id is None:
+            msg = "report has no ID"
+            raise ValueError(msg)
+        if report.all_day:
+            day = end.date() if isinstance(end, datetime) else end
+            value = _api_instant(
+                datetime.combine(day + timedelta(days=1), time()).astimezone()
+            )
+        elif isinstance(end, datetime):
+            value = _api_instant(end)
+        else:
+            msg = "end must be a datetime for a report of part of a day"
+            raise ValueError(msg)
+        await self.auth.request(
+            "POST",
+            ABSENCE_REPORT_CLOSE_PATH.format(report_id=report.id),
+            headers=_role_headers(role_type_id, school_id),
+            json={"end": value},
+            write=True,
+        )
+
+    async def async_delete_absence(
+        self, role_type_id: int, school_id: int, report_id: int
+    ) -> None:
+        """Delete an absence report that has not started yet.
+
+        The web app offers it only for reports that start later. Not yet
+        verified against a live account (`DELETE /api/v1/absencereport/{id}`).
+        """
+        await self.auth.request(
+            "DELETE",
+            ABSENCE_REPORT_PATH.format(report_id=report_id),
+            headers=_role_headers(role_type_id, school_id),
+            write=True,
+        )
+
+    async def async_send_message(
+        self,
+        role_type_id: int,
+        school_id: int,
+        inbox_id: int,
+        topic_id: str,
+        body: str,
+    ) -> Message | None:
+        """Reply in a topic (conversation) of an inbox.
+
+        `topic_id` is `Topic.id`. Attachments are not supported. Not yet
+        verified against a live account. Taken from the web app (reply
+        composer): `POST /api/v1/inboxes/{inbox}/topics/{topic}/messages`
+        with `{postMedia: [], media: [], body}`. Inferred: the response is
+        the new message.
+
+        A `SocialSchoolsConnectionError`, like a timeout, does not tell
+        whether the message was sent; it is not retried. Raises `ValueError`
+        for an empty message or one over 5000 characters.
+        """
+        if not body.strip():
+            msg = "message must not be empty"
+            raise ValueError(msg)
+        if len(body) > MESSAGE_MAX_LENGTH:
+            msg = f"message is longer than {MESSAGE_MAX_LENGTH} characters"
+            raise ValueError(msg)
+        data = await self.auth.request(
+            "POST",
+            TOPIC_MESSAGES_PATH.format(inbox_id=inbox_id, topic_id=topic_id),
+            headers=_role_headers(role_type_id, school_id),
+            json={"postMedia": [], "media": [], "body": body},
+            write=True,
+        )
+        return Message(data) if isinstance(data, dict) else None
+
+    async def async_book_parent_meeting(
+        self,
+        role_type_id: int,
+        school_id: int,
+        meeting_set: MeetingSet,
+        timeslot: Timeslot,
+        meeting: Meeting,
+    ) -> None:
+        """Book a time slot for a meeting about a child.
+
+        `timeslot` is a free slot of one of the `meeting_set`'s blocks
+        (`available`), `meeting` one of its `meetings`. Booking another slot
+        for a meeting that has one moves it.
+
+        Not yet verified against a live account. Taken from the web app
+        (parent planner): `PUT /api/v1/meetings/sets/{set}/timeslots/{slot}`
+        with the time slot as it was read (`id`, `start`, `end`, `blockId`,
+        `timestamp`, `notes`), its `meetingId` and status `ASSIGNED`. A slot
+        that another family took raises `SocialSchoolsApiError` with status
+        409 or 410: read the round again and pick another one.
+        """
+        if not timeslot.available:
+            msg = "time slot is not available"
+            raise ValueError(msg)
+        if meeting.id is None:
+            msg = "meeting has no ID"
+            raise ValueError(msg)
+        await self._async_put_timeslot(
+            role_type_id,
+            school_id,
+            meeting_set,
+            timeslot,
+            meeting_id=meeting.id,
+            status=TimeslotStatus.ASSIGNED,
+        )
+
+    async def async_cancel_parent_meeting(
+        self,
+        role_type_id: int,
+        school_id: int,
+        meeting_set: MeetingSet,
+        timeslot: Timeslot,
+    ) -> None:
+        """Free the time slot booked for a meeting about a child.
+
+        `timeslot` is one of `meeting_set.timeslots_of(meeting)`; the web app
+        does not offer it for `locked` slots or after booking closed. Not yet
+        verified against a live account; the request of
+        `async_book_parent_meeting` with no meeting and status `OPEN`.
+        """
+        if timeslot.meeting_id is None:
+            msg = "time slot is not booked for a meeting of the user"
+            raise ValueError(msg)
+        if timeslot.locked:
+            msg = "time slot is locked"
+            raise ValueError(msg)
+        await self._async_put_timeslot(
+            role_type_id,
+            school_id,
+            meeting_set,
+            timeslot,
+            meeting_id=None,
+            status=TimeslotStatus.OPEN,
+        )
+
+    async def _async_put_timeslot(
+        self,
+        role_type_id: int,
+        school_id: int,
+        meeting_set: MeetingSet,
+        timeslot: Timeslot,
+        *,
+        meeting_id: int | None,
+        status: TimeslotStatus,
+    ) -> None:
+        if meeting_set.id is None or timeslot.id is None:
+            msg = "round or time slot has no ID"
+            raise ValueError(msg)
+        body = {
+            key: timeslot.raw_data[key]
+            for key in TIMESLOT_FIELDS
+            if key in timeslot.raw_data
+        }
+        body.update(meetingId=meeting_id, status=int(status))
+        await self.auth.request(
+            "PUT",
+            MEETING_TIMESLOT_PATH.format(
+                set_id=meeting_set.id, timeslot_id=timeslot.id
+            ),
+            headers=_role_headers(role_type_id, school_id),
+            json=body,
+            write=True,
+        )
 
     async def async_download_media(self, url: str) -> bytes:
         """Download an attachment or thumbnail, like `Media.full_path`.

@@ -30,6 +30,24 @@ CURRENT_ABSENCE_REPORTS_PATH = "/api/v1/absencereport/current"
 STUDENT_ABSENCE_REPORTS_PATH = "/api/v1/absencereport/students/{student_id}"
 STUDENT_LEAVE_REPORTS_PATH = "/api/v1/leavereports/student/{student_id}"
 PARENT_MEETINGS_PATH = "/api/v1/meetings/sets/parents"
+ABSENCE_REPORT_TYPES_PATH = "/api/v1/absencereporttype"
+ABSENCE_REPORTS_PATH = "/api/v1/absencereport"
+ABSENCE_REPORT_PATH = "/api/v1/absencereport/{report_id}"
+ABSENCE_REPORT_CLOSE_PATH = "/api/v1/absencereport/{report_id}/close"
+MEETING_TIMESLOT_PATH = "/api/v1/meetings/sets/{set_id}/timeslots/{timeslot_id}"
+# The fields of a time slot the web app sends to book or free it.
+TIMESLOT_FIELDS = (
+    "id",
+    "start",
+    "end",
+    "status",
+    "blockId",
+    "meetingId",
+    "timestamp",
+    "notes",
+)
+# The longest message the web app accepts.
+MESSAGE_MAX_LENGTH = 5000
 
 # Total timeout of a single HTTP request, in seconds.
 REQUEST_TIMEOUT = 30

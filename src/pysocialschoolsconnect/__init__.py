@@ -14,6 +14,7 @@ from .enums import (
     TopicType,
 )
 from .exceptions import (
+    SocialSchoolsApiError,
     SocialSchoolsAuthError,
     SocialSchoolsConnectionError,
     SocialSchoolsError,
@@ -90,6 +91,7 @@ __all__ = [
     "Role",
     "RoleType",
     "School",
+    "SocialSchoolsApiError",
     "SocialSchoolsAuth",
     "SocialSchoolsAuthError",
     "SocialSchoolsClient",
