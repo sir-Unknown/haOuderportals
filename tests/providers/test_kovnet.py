@@ -43,7 +43,12 @@ SCHEDULE = {
                     {"date": "2026-12-25", "start_time": "00:00", "end_time": "24:00"},
                     {"date": "2026-12-24", "start_time": "13:00", "end_time": "24:00"},
                 ],
-            }
+            },
+            # The other groups of the location: not the child's.
+            *(
+                {"group_id": group_id, "dates": [{"date": "2026-12-25"}]}
+                for group_id in (62, 63, 64, 65)
+            ),
         ],
         "closed_weeks": [{"start_date": "2026-12-28", "end_date": "2027-01-01"}],
     },
@@ -127,7 +132,11 @@ def _provider(**results: Any) -> tuple[KOVnetProvider, Any]:
 
 
 async def test_agenda() -> None:
-    """Care days and closings of the months around today, each once."""
+    """Care days and the closings of the child's group, each once.
+
+    Closings of the other groups of the location and the closed weeks are
+    left out, like the app does.
+    """
     provider, client = _provider()
 
     snapshot = await provider.async_update(NOW)
@@ -135,7 +144,7 @@ async def test_agenda() -> None:
     assert [(c.id, c.name) for c in snapshot.children] == [("71", "Kind")]
     months = [call.args for call in client.async_get_schedule.await_args_list]
     assert months == [(81, 2026, 12), (81, 2027, 1), (81, 2027, 2)]
-    care, afternoon, day, week = snapshot.agenda
+    care, afternoon, day = snapshot.agenda
     assert (care.kind, care.summary, care.child_ids) == (
         ItemKind.CARE,
         "Opvang Dolfijnen",
@@ -155,7 +164,7 @@ async def test_agenda() -> None:
         date(2026, 12, 25),
         date(2026, 12, 26),
     )
-    assert (week.start, week.end) == (date(2026, 12, 28), date(2027, 1, 2))
+    assert day.uid == "closed-71-2026-12-25"
 
 
 async def test_messages() -> None:

@@ -162,18 +162,33 @@ class KOVnetProvider(Provider):
         return self._client.async_open_media(url)
 
     async def _async_agenda(self, profile: Profile, today: date) -> list[AgendaItem]:
-        """Return the care days and closings of the months around today."""
+        """Return the care days and closing days of the months around today.
+
+        A schedule has the closing days of every group of the location; like
+        the app, a child gets those of the groups it has care in.
+        """
         groups = {g.id: g.name for loc in profile.locations for g in loc.groups}
         first, last = today - AGENDA_PAST, today + AGENDA_AHEAD
+        schedules = [
+            (child_id, await self._client.async_get_schedule(contract_id, year, month))
+            for contract_id, child_id in self._contract_children.items()
+            for year, month in _months(first, last)
+        ]
+        child_groups: dict[str, set[int]] = {}
+        for child_id, schedule in schedules:
+            child_groups.setdefault(child_id, set()).update(
+                occupation.group_id
+                for workday in schedule.workdays
+                for occupation in workday.occupations
+                if occupation.group_id is not None
+            )
         items: dict[str, AgendaItem] = {}
-        for contract_id, child_id in self._contract_children.items():
-            for year, month in _months(first, last):
-                schedule = await self._client.async_get_schedule(
-                    contract_id, year, month
-                )
-                for item in _schedule_items(schedule, child_id, groups):
-                    if _ends(item) >= first and _starts(item) <= last:
-                        items.setdefault(item.uid, item)
+        for child_id, schedule in schedules:
+            for item in _schedule_items(
+                schedule, child_id, groups, child_groups[child_id]
+            ):
+                if _ends(item) >= first and _starts(item) <= last:
+                    items.setdefault(item.uid, item)
         return list(items.values())
 
     def _newsletter(self, newsletter: Newsletter) -> Message | None:
@@ -244,9 +259,16 @@ def _message(message: KOVnetMessage) -> Message | None:
 
 
 def _schedule_items(
-    schedule: Schedule, child_id: str, groups: Mapping[int | None, str | None]
+    schedule: Schedule,
+    child_id: str,
+    groups: Mapping[int | None, str | None],
+    child_groups: set[int],
 ) -> list[AgendaItem]:
-    """Return the care days, closing days and closed weeks of a schedule."""
+    """Return the care days of a schedule, and the closing days of its groups.
+
+    The schedule's `closed_weeks` are left out: the app does not show them,
+    and they list nearly every week of the year.
+    """
     items = []
     for workday in schedule.workdays:
         if workday.date is None:
@@ -274,6 +296,8 @@ def _schedule_items(
                 )
             )
     for closing in schedule.closings:
+        if closing.group_id not in child_groups:
+            continue
         for day in closing.dates:
             if day.date is None:
                 continue
@@ -283,7 +307,7 @@ def _schedule_items(
             )
             items.append(
                 AgendaItem(
-                    uid=f"closed-{closing.group_id}-{day.date}",
+                    uid=f"closed-{child_id}-{day.date}",
                     kind=ItemKind.CLOSED,
                     summary="Opvang gesloten",
                     start=day.date if whole else _moment(day.date, day.start_time),
@@ -294,18 +318,6 @@ def _schedule_items(
                     extra={"group": groups.get(closing.group_id)},
                 )
             )
-    items.extend(
-        AgendaItem(
-            uid=f"closed-week-{child_id}-{period.start_date}",
-            kind=ItemKind.CLOSED,
-            summary="Opvang gesloten",
-            start=period.start_date,
-            end=period.end_date + timedelta(days=1),
-            child_ids=(child_id,),
-        )
-        for period in schedule.closed_weeks
-        if period.start_date is not None and period.end_date is not None
-    )
     return items
 
 
