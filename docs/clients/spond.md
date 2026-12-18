@@ -72,8 +72,7 @@ are not supported. Not yet sent by this library to a live account.
 
 ## What is inferred
 
-Checked against a live account: the sign-in, the shape and lifetime of
-`accessToken`, and the notifications. From the capture: the events and the
-response request with its answer. Not known yet: whether the time filters
-(sent as ISO 8601 in UTC) are read right, and the keys of `location`; the
-checked account had no events in the next 30 days.
+Checked against a live account: the sign-in, the shape and 24-hour lifetime of
+`accessToken`, the time filters (ISO 8601 in UTC), reading events and one
+event, and the notifications. From the capture: the response request with its
+answer.
