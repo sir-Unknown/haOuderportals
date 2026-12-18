@@ -57,6 +57,7 @@ name or by the portal's ID.
 
 | Action | What |
 | --- | --- |
+| `ouderportals.get_agenda` | Agenda items and their UIDs from the last update, from `start_date` through `end_date` (defaults to the start date) |
 | `ouderportals.get_messages` | The messages of the last update, newest first (optionally of some kinds) |
 | `ouderportals.get_message` | One message with its whole text and attachments, like a conversation with all its messages |
 | `ouderportals.report_absence` | Reports a child absent from `start_date` to `end_date`, with a `reason` |
@@ -64,9 +65,14 @@ name or by the portal's ID.
 | `ouderportals.get_booking_options` | What a child can be booked into: makeup lessons (WeScore), extra days (ouderportaal), time slots of parent-teacher meetings (Social Schools) |
 | `ouderportals.book` | Books an option of the last `get_booking_options`, with optional `remarks` |
 
-Home Assistant's `calendar.get_events` does not return the `uid` required by
-`respond`. Booking another time for the same Social Schools meeting moves
-the existing appointment instead of adding a second one.
+Home Assistant's `calendar.get_events` does not return a `uid`. In a dashboard
+or automation, call `get_agenda` and use the selected entry from the response's
+`items` list: pass its `uid` and one of its `child_ids` (as `child`) to `respond`,
+with `accepted: false` to decline. `get_agenda` uses the latest account data,
+even if the calendar entity is disabled. It does not contact the portal.
+
+Booking another time for the same Social Schools meeting moves the existing
+appointment instead of adding a second one.
 
 To have an AI read new messages, trigger on the Message event and fetch the
 whole text:

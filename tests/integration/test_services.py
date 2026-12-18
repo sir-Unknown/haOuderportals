@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -19,7 +20,9 @@ from custom_components.ouderportals.clients.errors import (
 )
 from custom_components.ouderportals.const import DOMAIN
 from custom_components.ouderportals.providers.model import (
+    AgendaItem,
     Attachment,
+    ItemKind,
     Message,
     MessageKind,
     NotSupportedError,
@@ -67,6 +70,117 @@ async def _call(
         blocking=True,
         return_response=supports_response,
     )
+
+
+async def test_get_agenda_without_calendar(
+    hass: HomeAssistant, portal: Portal, entry: MockConfigEntry
+) -> None:
+    """Read the snapshot and decline one training without a calendar entity."""
+    calendar = er.async_get(hass).async_get_or_create(
+        "calendar",
+        DOMAIN,
+        "spond_900_agenda",
+        config_entry=entry,
+        disabled_by=er.RegistryEntryDisabler.USER,
+    )
+    day = date(2027, 1, 4)
+    midnight = dt_util.start_of_local_day(day)
+    training = AgendaItem(
+        uid="spond-training",
+        kind=ItemKind.ACTIVITY,
+        summary="Training",
+        start=midnight - timedelta(minutes=30),
+        end=midnight + timedelta(minutes=30),
+        child_ids=("c1",),
+        location="Sportpark",
+    )
+    portal.updates = [
+        replace(
+            snapshot(),
+            agenda=(
+                AgendaItem(
+                    uid="closed-1",
+                    kind=ItemKind.CLOSED,
+                    summary="Gesloten",
+                    start=day - timedelta(days=1),
+                    end=day,
+                ),
+                replace(training, uid="spond-earlier", end=midnight),
+                training,
+                replace(
+                    training,
+                    uid="spond-moment",
+                    start=midnight,
+                    end=midnight,
+                ),
+                AgendaItem(
+                    uid="event-1",
+                    kind=ItemKind.EVENT,
+                    summary="Vrij",
+                    start=day + timedelta(days=1),
+                    end=day + timedelta(days=2),
+                    cancelled=True,
+                ),
+            ),
+        ),
+        snapshot(),
+    ]
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(calendar.entity_id) is None
+
+    result = await _call(hass, entry, "get_agenda", start_date="2027-01-04")
+    selected, moment = result["items"]
+    assert selected == {
+        "uid": "spond-training",
+        "kind": "activity",
+        "summary": "Training",
+        "start": training.start.isoformat(),
+        "end": training.end.isoformat(),
+        "child_ids": ["c1"],
+        "description": None,
+        "location": "Sportpark",
+        "cancelled": False,
+    }
+    assert moment["uid"] == "spond-moment"
+    assert moment["start"] == moment["end"]
+
+    result = await _call(
+        hass, entry, "get_agenda", start_date="2027-01-04", end_date="2027-01-05"
+    )
+    assert [item["uid"] for item in result["items"]] == [
+        "spond-training",
+        "spond-moment",
+        "event-1",
+    ]
+    assert result["items"][-1]["start"] == "2027-01-05"
+    assert result["items"][-1]["end"] == "2027-01-06"
+    assert result["items"][-1]["cancelled"] is True
+
+    assert not portal.calls
+    await _call(
+        hass,
+        entry,
+        "respond",
+        uid=selected["uid"],
+        child=selected["child_ids"][0],
+        accepted=False,
+    )
+    assert portal.calls == [("respond", "spond-training", "c1", False)]
+
+
+async def test_get_agenda_empty_and_reversed_period(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    """An empty valid period is distinct from an invalid date range."""
+    future = (dt_util.now().date() + timedelta(days=90)).isoformat()
+    assert await _call(hass, loaded, "get_agenda", start_date=future) == {"items": []}
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(
+            hass, loaded, "get_agenda", start_date=future, end_date="2020-01-01"
+        )
+    assert err.value.translation_key == "end_before_start"
 
 
 async def test_get_messages(hass: HomeAssistant, loaded: MockConfigEntry) -> None:

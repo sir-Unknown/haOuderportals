@@ -44,6 +44,9 @@
     }
   },
   "services": {
+    "get_agenda": {
+      "service": "mdi:calendar-search"
+    },
     "get_messages": {
       "service": "mdi:email-multiple-outline"
     },

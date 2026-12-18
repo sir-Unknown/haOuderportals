@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, time
 from enum import StrEnum
 from typing import Any, cast
 
@@ -23,6 +23,7 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType, JsonValueType
 import probatio
 
@@ -31,6 +32,7 @@ from .const import DOMAIN
 from .coordinator import OuderportalsConfigEntry, OuderportalsCoordinator
 from .media_source import media_content_id
 from .providers.model import (
+    AgendaItem,
     BookingOption,
     Message,
     MessageKind,
@@ -49,6 +51,7 @@ ATTR_START_DATE = "start_date"
 ATTR_UID = "uid"
 
 SERVICE_BOOK = "book"
+SERVICE_GET_AGENDA = "get_agenda"
 SERVICE_GET_BOOKING_OPTIONS = "get_booking_options"
 SERVICE_GET_MESSAGE = "get_message"
 SERVICE_GET_MESSAGES = "get_messages"
@@ -62,6 +65,7 @@ _PERIOD = {
 }
 
 SCHEMAS: dict[str, probatio.Schema] = {
+    SERVICE_GET_AGENDA: probatio.Schema({**_ENTRY, **_PERIOD}),
     SERVICE_GET_MESSAGES: probatio.Schema(
         {
             **_ENTRY,
@@ -106,6 +110,7 @@ SCHEMAS: dict[str, probatio.Schema] = {
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the integration."""
     handlers: dict[str, tuple[Callable[..., Awaitable[Any]], SupportsResponse]] = {
+        SERVICE_GET_AGENDA: (_get_agenda, SupportsResponse.ONLY),
         SERVICE_GET_MESSAGES: (_get_messages, SupportsResponse.ONLY),
         SERVICE_GET_MESSAGE: (_get_message, SupportsResponse.ONLY),
         SERVICE_REPORT_ABSENCE: (_report_absence, SupportsResponse.OPTIONAL),
@@ -218,6 +223,39 @@ def _period(call: ServiceCall) -> tuple[date, date]:
             translation_domain=DOMAIN, translation_key="end_before_start"
         )
     return start, end
+
+
+async def _get_agenda(
+    call: ServiceCall, coordinator: OuderportalsCoordinator
+) -> ServiceResponse:
+    """Return agenda items from the last update for an inclusive date range."""
+    start, end = _period(call)
+    first = dt_util.start_of_local_day(start)
+    last = datetime.combine(end, time.max, first.tzinfo)
+    return {
+        "items": [
+            {
+                "uid": item.uid,
+                "kind": str(item.kind),
+                "summary": item.summary,
+                "start": item.start.isoformat(),
+                "end": item.end.isoformat(),
+                "child_ids": list(item.child_ids),
+                "description": item.description,
+                "location": item.location,
+                "cancelled": item.cancelled,
+            }
+            for item in coordinator.data.agenda
+            if _agenda_overlaps(item, first, last)
+        ]
+    }
+
+
+def _agenda_overlaps(item: AgendaItem, first: datetime, last: datetime) -> bool:
+    start = item.start
+    if not isinstance(start, datetime):
+        return start <= last.date() and item.end > first.date()
+    return start <= last and (start >= first or item.end > first)
 
 
 async def _get_messages(

@@ -237,6 +237,24 @@
     }
   },
   "services": {
+    "get_agenda": {
+      "name": "Get agenda",
+      "description": "Returns agenda items and their UIDs from the last update, even if the calendar entity is disabled.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "The portal account."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "The first day to include."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "The last day to include; defaults to the start date."
+        }
+      }
+    },
     "get_messages": {
       "name": "Get messages",
       "description": "Returns the messages of the last update, newest first, with a preview of their text.",
@@ -301,7 +319,7 @@
         },
         "uid": {
           "name": "UID",
-          "description": "The UID of the agenda item, as the calendar gives it."
+          "description": "The UID of the agenda item, from Get agenda."
         },
         "child": {
           "name": "Child",

@@ -237,6 +237,24 @@
     }
   },
   "services": {
+    "get_agenda": {
+      "name": "Agenda ophalen",
+      "description": "Geeft agenda-items met hun UID uit de laatste update, ook als de kalenderentiteit is uitgeschakeld.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Het account van het portaal."
+        },
+        "start_date": {
+          "name": "Begindatum",
+          "description": "De eerste dag die meetelt."
+        },
+        "end_date": {
+          "name": "Einddatum",
+          "description": "De laatste dag die meetelt; standaard de begindatum."
+        }
+      }
+    },
     "get_messages": {
       "name": "Berichten ophalen",
       "description": "Geeft de berichten van de laatste update, nieuwste eerst, met een voorproefje van de tekst.",
@@ -301,7 +319,7 @@
         },
         "uid": {
           "name": "UID",
-          "description": "De UID van het agenda-item, zoals de agenda die geeft."
+          "description": "De UID van het agenda-item, uit Agenda ophalen."
         },
         "child": {
           "name": "Kind",
