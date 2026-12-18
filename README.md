@@ -188,7 +188,8 @@ uv run pytest --cov
 
 CI requires at least 95% test coverage. The tests use Home Assistant's
 `pytest-homeassistant`, whose version pins the Home Assistant version they run
-against; raise it together with the minimum in `hacs.json`.
+against; raise it together with the minimum in `hacs.json` (a test checks
+they match).
 
 ## Disclaimer
 

@@ -7,8 +7,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  # pytest-homeassistant pins Home Assistant: when it moves to a new release,
-  # raise the minimum in hacs.json with it.
+  # pytest-homeassistant pins Home Assistant; tests/test_hacs.py fails until
+  # the minimum in hacs.json is raised with it.
   - package-ecosystem: uv
     directory: /
     schedule:
