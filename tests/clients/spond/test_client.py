@@ -44,9 +44,13 @@ SPOND: dict[str, Any] = {
     "endTimestamp": "2026-12-19T10:00:00Z",
     "openEnded": False,
     "location": {
+        "id": "L-1",
         "feature": "Sporthal",
         "address": "Straat 1",
+        "postalCode": "1234 AB",
+        "locality": "Plaats",
         "latitude": 52.1,
+        "longitude": 5,
         "country": "NL",
         "flag": True,
     },
@@ -124,11 +128,17 @@ def test_spond_properties() -> None:
     assert spond.end_timestamp == "2026-12-19T10:00:00Z"
     assert spond.open_ended is False
     assert spond.location == {
+        "id": "L-1",
         "feature": "Sporthal",
         "address": "Straat 1",
+        "postalCode": "1234 AB",
+        "locality": "Plaats",
         "latitude": 52.1,
+        "longitude": 5,
         "country": "NL",
     }
+    assert spond.location_text == "Sporthal, Straat 1, 1234 AB Plaats"
+    assert spond.coordinates == (52.1, 5.0)
     assert (spond.cancelled, spond.cancelled_reason, spond.expired) == (
         False,
         None,
@@ -141,6 +151,19 @@ def test_spond_properties() -> None:
     assert spond.behalf_of_ids == [CHILD]
     assert spond.response_of(CHILD) is ResponseStatus.UNANSWERED
     assert spond.response_of(OTHER) is None
+
+
+@pytest.mark.parametrize(
+    ("location", "text"),
+    [
+        ({"feature": "Straat 1", "address": "Straat 1"}, "Straat 1"),
+        ({"locality": "Plaats"}, "Plaats"),
+        ({"feature": "Veld 3", "postalCode": "1234 AB"}, "Veld 3, 1234 AB"),
+    ],
+)
+def test_location_text(location: dict[str, Any], text: str) -> None:
+    """Missing parts are left out and a repeated part is shown once."""
+    assert Spond.from_api({"location": location}).location_text == text
 
 
 def test_spond_tasks() -> None:
@@ -168,6 +191,8 @@ def test_missing_fields() -> None:
     assert spond.id is None
     assert spond.raw_data["responses"] == {}
     assert spond.location == {}
+    assert spond.location_text is None
+    assert spond.coordinates is None
     assert spond.tasks == []
     assert spond.group_name is None
     assert spond.response_of(CHILD) is None

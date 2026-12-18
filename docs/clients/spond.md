@@ -41,7 +41,8 @@ is replaced before a request, and one Spond rejects (401) after it. Pass
 | `async_get_updates(lang="nl")` | `GET activities/summary` | `list[SpondUpdate]`: `cancelled_spond`, `update_spond`, … |
 | `async_respond(spond, member_id, *, accepted)` | `PUT sponds/{id}/responses/{member}` | the new `ResponseStatus` of the member |
 
-A `Spond` has its title, description, start and end, location, whether it is
+A `Spond` has its title, description, start and end, location (with
+`location_text` for a calendar and `coordinates`), whether it is
 cancelled (and why), match details (`HOME`/`AWAY`, team and opponent), the
 group, `behalf_of_ids` (the members the user answers for) with
 `response_of(member_id)`, and its `tasks` (like driving) with
@@ -74,5 +75,6 @@ are not supported. Not yet sent by this library to a live account.
 
 Checked against a live account: the sign-in, the shape and 24-hour lifetime of
 `accessToken`, the time filters (ISO 8601 in UTC), reading events and one
-event, and the notifications. From the capture: the response request with its
+event with the responses of the user's member, tasks and location fields, and
+the notifications. From the capture: the response request with its
 answer.

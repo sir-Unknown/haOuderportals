@@ -254,6 +254,34 @@ class Spond:
         }
 
     @property
+    def location_text(self) -> str | None:
+        """Return the place and address on one line, for a calendar.
+
+        Like `Sporthal, Straat 1, 1234 AB Plaats`, from the `feature`,
+        `address`, `postalCode` and `locality` of the location.
+        """
+        location = _object(self.raw_data, "location")
+        town = " ".join(
+            part
+            for part in (_str(location, "postalCode"), _str(location, "locality"))
+            if part
+        )
+        parts = [_str(location, "feature"), _str(location, "address"), town]
+        unique = [
+            part for i, part in enumerate(parts) if part and part not in parts[:i]
+        ]
+        return ", ".join(unique) or None
+
+    @property
+    def coordinates(self) -> tuple[float, float] | None:
+        """Return the latitude and longitude of the location, if known."""
+        location = self.location
+        latitude, longitude = location.get("latitude"), location.get("longitude")
+        if isinstance(latitude, int | float) and isinstance(longitude, int | float):
+            return float(latitude), float(longitude)
+        return None
+
+    @property
     def cancelled(self) -> bool | None:
         """Return whether the event is cancelled."""
         return _bool(self.raw_data, "cancelled")
