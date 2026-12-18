@@ -225,9 +225,14 @@ class OuderportaalAuth:
         if status == 401:
             self._expires_at = 0.0
             status, data = await self._async_send(method, path, params, json)
-        if status in (401, 403):
+        if status == 401:
             msg = f"{path} returned {status}"
             raise OuderportaalAuthError(msg)
+        if status == 403:
+            # A part of the portal the organisation did not enable for the
+            # account, like parent meetings; signing in again does not help.
+            msg = f"{path} is not available to this account ({status})"
+            raise OuderportaalApiError(msg)
         if status != 200:
             msg = f"{path} returned {status}"
             raise OuderportaalConnectionError(msg)

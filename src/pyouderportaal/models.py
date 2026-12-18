@@ -555,6 +555,52 @@ class LogbookMessage(_Model):
         """Return the ID of the child."""
         return _str(self.raw_data, "childId")
 
+    @property
+    def attachments(self) -> list[LogbookAttachment]:
+        """Return the files attached to the message."""
+        return [
+            LogbookAttachment(item)
+            for item in _objects(self.raw_data, "attachmentContentItems")
+        ]
+
+    @property
+    def photos(self) -> list[Photo]:
+        """Return the photos of the message."""
+        return [Photo(item) for item in _objects(self.raw_data, "photos")]
+
+
+class LogbookAttachment(_Model):
+    """A file attached to a message of a conversation."""
+
+    @property
+    def resource_item_id(self) -> str | None:
+        """Return the ID of the file."""
+        return _str(self.raw_data, "resourceItemId")
+
+    @property
+    def file_name(self) -> str | None:
+        """Return the file name."""
+        return _str(self.raw_data, "fileName")
+
+    @property
+    def size(self) -> str | None:
+        """Return the size, as the portal sends it: text."""
+        return _str(self.raw_data, "size")
+
+    @property
+    def content_type(self) -> str | None:
+        """Return the MIME type, like `application/pdf`."""
+        return _str(self.raw_data, "contentType")
+
+    @property
+    def url(self) -> str | None:
+        """Return the link to download it with `async_download_media`.
+
+        Like photo links, it is signed and expires: get the conversation again
+        for a fresh one.
+        """
+        return _str(self.raw_data, "awsUrl")
+
 
 class LogbookDetails(_Model):
     """A conversation with its messages."""

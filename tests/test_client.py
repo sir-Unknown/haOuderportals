@@ -261,6 +261,16 @@ async def test_logbook_details(
         "status": "read",
         "date": 3,
         "childId": "c1",
+        "photos": [PHOTO],
+        "attachmentContentItems": [
+            {
+                "resourceItemId": "r1",
+                "fileName": "brief.pdf",
+                "size": "12 KB",
+                "contentType": "application/pdf",
+                "awsUrl": "https://example.com/brief.pdf?sig=1",
+            }
+        ],
     }
     payload = {"summary": CONVERSATION, "messages": [message]}
     add_api(aresponses, "/logbook/details/hash1/summary/true", json_handler(payload))
@@ -281,6 +291,15 @@ async def test_logbook_details(
         3,
         "c1",
     )
+    (attachment,) = entry.attachments
+    assert (attachment.resource_item_id, attachment.file_name, attachment.size) == (
+        "r1",
+        "brief.pdf",
+        "12 KB",
+    )
+    assert attachment.content_type == "application/pdf"
+    assert attachment.url == "https://example.com/brief.pdf?sig=1"
+    assert [photo.id for photo in entry.photos] == ["ph1"]
 
 
 async def test_calendar(

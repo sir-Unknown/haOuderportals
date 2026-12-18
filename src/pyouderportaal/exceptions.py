@@ -32,10 +32,12 @@ class OuderportaalConnectionError(OuderportaalError):
 
 
 class OuderportaalApiError(OuderportaalError):
-    """The portal refused a write request.
+    """The portal refused a request of a signed-in account.
 
-    For example, an absence for a day that is too close, or an appointment
-    that was taken. Retrying the same request does not help. `message_codes`
+    For example, a part of the portal the organisation did not enable for the
+    account (HTTP 403, like parent meetings), an absence for a day that is too
+    close, or an appointment that was taken. Neither retrying nor signing in
+    again helps. `message_codes`
     holds the codes of the portal's messages, like `booking.error.too_late`,
     and `validation` the raw validation messages per child and day.
     """

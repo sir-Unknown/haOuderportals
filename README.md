@@ -71,6 +71,14 @@ All paths are under `/restservices-parent`.
 | `async_download_media(url)` | `GET <url>` | `bytes` of a photo or video |
 | `async_open_media(url)` | `GET <url>` | async context manager with a `MediaStream`: `content_type`, `content_length` and `iter_chunks()`, for large files like videos |
 
+`LogbookMessage.attachments` are the files of a message; download one with
+`async_download_media(attachment.url)`. Like photo links, the links are signed
+and expire.
+
+A part of the portal the organisation did not enable for the account, like
+parent meetings, answers 403: that raises `OuderportaalApiError`, not
+`OuderportaalAuthError`, because signing in again does not help.
+
 Opening a conversation with `async_get_logbook_details`, or a newsletter with
 `async_get_newsletter`, may mark it as read on the portal.
 
@@ -139,24 +147,24 @@ the extra day payload is accepted.
 
 ## What is inferred
 
-The sign-in (`authToken`, `expiration`, the `__Host-refresh_token` cookie) and
-the answers of the parent, children, locations, notifications, timeline,
-logbook, calendar, bookings, albums and newsletter calls were checked against
-a signed-in account, with `yyyyMMdd` dates for the calendar and logbook. Not
-verified yet:
+Checked against a signed-in account: the sign-in (`authToken`, `expiration`,
+the `__Host-refresh_token` cookie); the parent, children, locations,
+notifications, timeline, calendar, bookings and newsletter calls, with
+`yyyyMMdd` dates; the logbook and its details, with the groups of the children
+a reply needs and the attachments; `async_get_newsletter` with its full HTML;
+`async_get_album`; a media download; and the planning to report absence and
+to request extra days for. Not verified yet:
 
 - Renewing the token with `PUT /auth-api/token` and the
   `secondFactorRequired` flag, taken from the login web app and prior art.
-- The `from`/`to` dates of the newsletters (`yyyyMMdd`, from prior art), the
-  meaning of the timeline `offset` (card number) and the booking `index`
-  (page number), and the answer of `async_get_logbook_details`.
-- The parent meeting calls and models: they are not in the captures, and come
-  from the web app's adapters.
-- `async_get_newsletter`, `async_get_album` and the media downloads. Their
-  paths and answers come from a capture of the website, and the paging of the
-  album and the `video` media type from its web app; none were called by this
-  library against a signed-in account. Whether opening a newsletter marks it
-  as read is unknown.
+- The meaning of the timeline `offset` (card number) and the booking `index`
+  (page number), the `video` media type, and whether opening a newsletter
+  marks it as read.
+- Extra day costs, expiry options and validation: the account had no bookable
+  slots to try them with.
+- The parent meeting calls and models: they come from the web app's adapters,
+  and the checked account is not allowed to use them (403).
+- Every write action (see above).
 
 ## License
 

@@ -7,6 +7,7 @@ from aresponses import ResponsesMockServer
 import pytest
 
 from pyouderportaal import (
+    OuderportaalApiError,
     OuderportaalAuth,
     OuderportaalAuthError,
     OuderportaalConnectionError,
@@ -129,7 +130,7 @@ async def test_rejected_token_is_renewed_once(
     ("status", "error"),
     [
         (401, OuderportaalAuthError),
-        (403, OuderportaalAuthError),
+        (403, OuderportaalApiError),
         (500, OuderportaalConnectionError),
     ],
 )
