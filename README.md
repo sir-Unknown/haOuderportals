@@ -145,6 +145,7 @@ HACS, or delete `custom_components/ouderportals/`, and restart Home Assistant.
 | Path | What |
 | --- | --- |
 | `custom_components/ouderportals/` | The integration, for HACS or a manual install |
+| `custom_components/ouderportals/brand/` | The icon Home Assistant shows for the integration |
 | `custom_components/ouderportals/providers/` | One shape of children, agenda, messages and actions for all portals |
 | `custom_components/ouderportals/clients/wescore/` | WeScore parent app (GraphQL): lessons, progress, sign-off, rescheduling |
 | `custom_components/ouderportals/clients/kovnet/` | KOVnet Ouderapp API: schedule, messages, chats, newsletters |

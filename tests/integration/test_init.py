@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timedelta
+from http import HTTPStatus
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
@@ -11,6 +12,7 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.common import (
@@ -245,3 +247,16 @@ async def test_diagnostics(
             "counters": {"unread_updates": 2},
         },
     }
+
+
+async def test_brand_icon(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator
+) -> None:
+    """Home Assistant serves the icon of the integration from brand/."""
+    assert await async_setup_component(hass, "brands", {})
+    client = await hass_client()
+
+    for image in ("icon.png", "icon@2x.png", "dark_logo.png"):
+        response = await client.get(f"/api/brands/integration/ouderportals/{image}")
+        assert response.status == HTTPStatus.OK, image
+        assert (await response.read()).startswith(b"\x89PNG"), image

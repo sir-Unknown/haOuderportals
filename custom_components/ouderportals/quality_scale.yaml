@@ -5,9 +5,8 @@ rules:
     status: done
     comment: Every 15 minutes; the portals send no updates.
   brands:
-    status: exempt
-    comment: |
-      A custom integration; the brands repository is for core integrations.
+    status: done
+    comment: The icon is in brand/, which Home Assistant serves for custom integrations.
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done
