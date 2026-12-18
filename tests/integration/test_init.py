@@ -62,6 +62,7 @@ async def test_setup_and_unload(
     }
     assert entities == {
         "spond_900_agenda": CALENDAR,
+        "spond_900_message": "event.spond_ouder_een_message",
         "spond_900_unread_updates": "sensor.spond_ouder_een_unread_updates",
         "spond_900_progress_c1": "sensor.spond_ouder_een_swimming_progress_sam",
     }

@@ -15,7 +15,7 @@ from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
 from .providers import PROVIDERS
 from .providers.model import Service
 
-PLATFORMS = [Platform.CALENDAR, Platform.SENSOR]
+PLATFORMS = [Platform.CALENDAR, Platform.EVENT, Platform.SENSOR]
 
 
 async def async_setup_entry(

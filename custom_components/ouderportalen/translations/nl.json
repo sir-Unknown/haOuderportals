@@ -138,6 +138,25 @@
         "name": "Agenda"
       }
     },
+    "event": {
+      "message": {
+        "name": "Bericht",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "message": "Bericht",
+              "chat": "Chat",
+              "newsletter": "Nieuwsbrief",
+              "post": "Groepsbericht",
+              "conversation": "Gesprek",
+              "logbook": "Logboek",
+              "journal": "Dagverslag",
+              "update": "Wijziging"
+            }
+          }
+        }
+      }
+    },
     "sensor": {
       "progress": {
         "name": "Zwemvoortgang {child}"

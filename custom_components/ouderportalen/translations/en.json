@@ -138,6 +138,25 @@
         "name": "Agenda"
       }
     },
+    "event": {
+      "message": {
+        "name": "Message",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "message": "Message",
+              "chat": "Chat",
+              "newsletter": "Newsletter",
+              "post": "Post",
+              "conversation": "Conversation",
+              "logbook": "Logbook",
+              "journal": "Day report",
+              "update": "Update"
+            }
+          }
+        }
+      }
+    },
     "sensor": {
       "progress": {
         "name": "Swimming progress {child}"
