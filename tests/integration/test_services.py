@@ -84,7 +84,14 @@ async def test_get_messages(hass: HomeAssistant, loaded: MockConfigEntry) -> Non
         "child_ids": ["c1"],
         "children": ["Sam"],
         "unread": None,
-        "attachments": [{"id": "a1", "name": "brief.pdf", "content_type": None}],
+        "attachments": [
+            {
+                "id": "a1",
+                "name": "brief.pdf",
+                "content_type": None,
+                "media_content_id": f"media-source://ouderportalen/{loaded.entry_id}/a1",
+            }
+        ],
         "extra": {},
     }
     assert update["uid"] == "update-1"

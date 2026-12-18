@@ -24,11 +24,13 @@ from custom_components.ouderportalen.providers.model import (
     BookingKind,
     BookingOption,
     Child,
+    Download,
     ItemKind,
     Provider,
     Service,
     Snapshot,
     SwimProgress,
+    UnknownItemError,
 )
 
 ACCOUNT = Account(id="900", title="Ouder Een")
@@ -59,6 +61,8 @@ class Portal:
     # The writes and booking calls, and an error they raise if set.
     calls: list[tuple[Any, ...]] = field(default_factory=list)
     error: Exception | None = None
+    # The files that can be downloaded, by file ID.
+    files: dict[str, Download] = field(default_factory=dict)
 
 
 class FakeProvider(Provider):
@@ -130,6 +134,13 @@ class FakeProvider(Provider):
     ) -> list[str]:
         self._record("book", option.id, payload, remarks)
         return ["lesson-2"]
+
+    async def async_download(self, file_id: str) -> Download:
+        """Return a file of the portal."""
+        self._record("download", file_id)
+        if (download := self.portal.files.get(file_id)) is None:
+            raise UnknownItemError(file_id)
+        return download
 
     def _record(self, *call: Any) -> None:
         self.portal.calls.append(call)

@@ -58,8 +58,32 @@ actions:
       config_entry_id: "<the account's entry ID>"
       uid: "{{ trigger.to_state.attributes.uid }}"
     response_variable: message
-  # Pass message.text (and message.attachments) to an AI Task.
+  - action: ai_task.generate_data
+    data:
+      task_name: Taken voor ouders
+      instructions: >-
+        Welke taken voor ouders staan in dit bericht?
+        {{ message.title }}: {{ message.text }}
+      attachments: >-
+        {% set ns = namespace(items=[]) %}
+        {% for file in message.attachments %}
+          {% set ns.items = ns.items + [{
+            "media_content_id": file.media_content_id,
+            "media_content_type": file.content_type or "application/octet-stream"
+          }] %}
+        {% endfor %}
+        {{ ns.items }}
 ```
+
+### Photos, videos and attachments
+
+The **Media** panel has an Ouderportalen folder per account, with the photos
+and videos (ouderportaal) and the attachments of the messages of the last
+update. Each attachment in an event or `get_message` has a
+`media_content_id`, which an AI Task takes as an attachment. A file is
+downloaded when it is opened or attached, into a cache folder of the account
+(`.cache/ouderportalen/`) that is emptied when the account is set up again or
+unloaded.
 
 The integration reads every portal each 15 minutes and stores a renewed token.
 When a portal refuses the session, Home Assistant asks to sign in again;

@@ -14,6 +14,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_SERVICE, DOMAIN
 from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
+from .media_source import MediaView, async_clear_cache
 from .providers import PROVIDERS
 from .providers.model import Service
 from .services import async_setup_services
@@ -24,8 +25,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions, also while no account is loaded."""
+    """Register the actions and the view of cached files."""
     async_setup_services(hass)
+    hass.http.register_view(MediaView(hass))
     return True
 
 
@@ -33,6 +35,8 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: OuderportalenConfigEntry
 ) -> bool:
     """Read the account and set up its entities."""
+    # Files cached before a restart belong to an earlier update.
+    await async_clear_cache(hass, entry.entry_id)
     # A session per account: the portals set cookies of the signed-in user.
     session = async_create_clientsession(hass)
     provider = PROVIDERS[Service(entry.data[CONF_SERVICE])](session, entry.data)
@@ -46,5 +50,8 @@ async def async_setup_entry(
 async def async_unload_entry(
     hass: HomeAssistant, entry: OuderportalenConfigEntry
 ) -> bool:
-    """Unload the entities of the account."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Unload the entities of the account and remove its cached files."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await async_clear_cache(hass, entry.entry_id)
+    return unloaded

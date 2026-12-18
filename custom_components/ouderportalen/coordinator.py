@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -36,6 +37,8 @@ class OuderportalenCoordinator(DataUpdateCoordinator[Snapshot]):
             update_interval=UPDATE_INTERVAL,
         )
         self.provider = provider
+        # The cached files of the account and their type, by file ID.
+        self.media_cache: dict[str, tuple[Path, str]] = {}
 
     async def _async_update_data(self) -> Snapshot:
         """Read the portal; store a renewed token, also when the read fails."""

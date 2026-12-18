@@ -29,6 +29,7 @@ import probatio
 from .clients.errors import PortalAuthError, PortalError
 from .const import DOMAIN
 from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
+from .media_source import media_content_id
 from .providers.model import (
     BookingOption,
     Message,
@@ -289,12 +290,20 @@ async def _book(
 
 def _message(coordinator: OuderportalenCoordinator, message: Message) -> JsonObjectType:
     names = {child.id: child.name for child in coordinator.data.children}
+    entry_id = coordinator.config_entry.entry_id
     return cast(
         JsonObjectType,
         _jsonable(
             {
                 **asdict(message),
                 "children": [names.get(child_id) for child_id in message.child_ids],
+                "attachments": [
+                    {
+                        **asdict(attachment),
+                        "media_content_id": media_content_id(entry_id, attachment.id),
+                    }
+                    for attachment in message.attachments
+                ],
             }
         ),
     )

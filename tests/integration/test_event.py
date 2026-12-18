@@ -101,7 +101,12 @@ async def test_new_messages(
     assert last["sender"] == "Juf"
     assert last["sent_at"] == now.isoformat()
     assert last["attachments"] == [
-        {"id": "a1", "name": "brief.pdf", "content_type": None}
+        {
+            "id": "a1",
+            "name": "brief.pdf",
+            "content_type": None,
+            "media_content_id": f"media-source://ouderportalen/{entry.entry_id}/a1",
+        }
     ]
 
     assert await _fired(hass, freezer, portal, _with(old, answered, newsletter)) == []

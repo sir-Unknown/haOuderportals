@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
 from .entity import OuderportalenEntity
+from .media_source import media_content_id
 from .providers.model import Message, MessageKind
 
 # Read-only entities: the coordinator updates them all at once.
@@ -90,6 +91,7 @@ class MessageEvent(OuderportalenEntity, EventEntity):
 
     def _attributes(self, message: Message) -> dict[str, Any]:
         names = {child.id: child.name for child in self.coordinator.data.children}
+        entry_id = self.coordinator.config_entry.entry_id
         text = message.text or ""
         return {
             "uid": message.uid,
@@ -102,7 +104,12 @@ class MessageEvent(OuderportalenEntity, EventEntity):
             "text": text[:TEXT_LENGTH] or None,
             "text_truncated": len(text) > TEXT_LENGTH,
             "attachments": [
-                {"id": a.id, "name": a.name, "content_type": a.content_type}
+                {
+                    "id": a.id,
+                    "name": a.name,
+                    "content_type": a.content_type,
+                    "media_content_id": media_content_id(entry_id, a.id),
+                }
                 for a in message.attachments
             ],
         }
