@@ -28,9 +28,21 @@ async with ClientSession() as session:
 
 `POST auth2/login` with the e-mail address and password returns an
 `accessToken` (`{token, expiration}`, valid for less than a day), sent as
-`Authorization: Bearer`. With the credentials, a token that is about to expire
-is replaced before a request, and one Spond rejects (401) after it. Pass
-`token=` to resume a session; store `auth.token` after requests.
+`Authorization: Bearer`, and a `refreshToken`. `auth.token` is the refresh
+token: store it after requests and pass it as `token=` to resume a session.
+
+- An access token that is about to expire is renewed before a request, one
+  Spond rejects (401) after it: `POST auth2/login/refresh` with
+  `{"value": <refresh token>}`. When Spond refuses the refresh token, the
+  client signs in again with the credentials.
+- With two-factor authentication, the sign-in returns a challenge (`token`,
+  and `phoneNumber` or `channel`) instead of tokens, and `async_login()`
+  raises `PortalVerificationRequiredError`. `async_login(code=...)` on the same
+  `SpondAuth` sends `POST auth2/2fa/verify` with `{token, code}`. Renewing
+  with the refresh token needs no code, so the code is asked only once.
+
+Inferred: the refresh and two-factor requests come from the Android app
+(4.68.1, static analysis), not from a live account.
 
 ## Calls
 

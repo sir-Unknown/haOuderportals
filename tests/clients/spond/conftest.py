@@ -21,6 +21,7 @@ EMAIL = "parent@example.com"
 PASSWORD = "test-password"  # noqa: S105
 TOKEN = "token-1"  # noqa: S105
 NEW_TOKEN = "token-2"  # noqa: S105
+REFRESH = "refresh-1"
 
 type Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 type Calls = list[dict[str, Any]]
@@ -44,15 +45,31 @@ def text_handler(text: str, status: int = 200) -> Handler:
     return handler
 
 
-def login_handler(token: Any = TOKEN, status: int = 200) -> Handler:
+def login_handler(
+    token: Any = TOKEN, status: int = 200, refresh: Any = REFRESH
+) -> Handler:
     """Return a handler for the sign-in, shaped like the captured answer."""
-    return json_handler(
-        {
-            "accessToken": token,
-            "refreshToken": {"token": "refresh", "expiration": "2027-01-01T00:00:00Z"},
-            "passwordToken": {"token": "pw", "expiration": "2027-01-01T00:00:00Z"},
-        },
-        status,
+    payload = {
+        "accessToken": token,
+        "passwordToken": {"token": "pw", "expiration": "2027-01-01T00:00:00Z"},
+    }
+    if refresh is not None:
+        payload["refreshToken"] = {
+            "token": refresh,
+            "expiration": "2027-01-01T00:00:00Z",
+        }
+    return json_handler(payload, status)
+
+
+def add_refresh(
+    aresponses: ResponsesMockServer, token: Any = TOKEN, refresh: Any = REFRESH
+) -> Calls:
+    """Mock renewing the access token with the refresh token."""
+    return add(
+        aresponses,
+        "auth2/login/refresh",
+        login_handler(token, refresh=refresh),
+        method="POST",
     )
 
 
@@ -96,9 +113,12 @@ async def session() -> AsyncIterator[ClientSession]:
 
 
 @pytest.fixture
-def auth(session: ClientSession) -> SpondAuth:
-    """Return the authentication of a test account with a stored token."""
-    return SpondAuth(session, username=EMAIL, password=PASSWORD, token=TOKEN)
+async def auth(aresponses: ResponsesMockServer, session: ClientSession) -> SpondAuth:
+    """Return the authentication of a test account, resumed with its token."""
+    add_refresh(aresponses)
+    auth = SpondAuth(session, username=EMAIL, password=PASSWORD, token=REFRESH)
+    await auth.async_login()
+    return auth
 
 
 @pytest.fixture

@@ -111,7 +111,15 @@ def test_spond_keeps_only_its_own_fields() -> None:
     text = json.dumps(spond.raw_data)
     for private in ("example.com", "+316", "Andere", "Ander", "Wij komen", OTHER):
         assert private not in text
-    assert spond.raw_data["recipients"] == {"group": {"id": "G-TEAM", "name": "JO9-1"}}
+    assert spond.raw_data["recipients"] == {
+        "group": {
+            "id": "G-TEAM",
+            "name": "JO9-1",
+            "members": [{"id": CHILD, "firstName": "Kind"}],
+        }
+    }
+    [member] = spond.members
+    assert (member.id, member.first_name) == (CHILD, "Kind")
     assert spond.raw_data["responses"] == {
         "acceptedIds": [],
         "declinedIds": [],

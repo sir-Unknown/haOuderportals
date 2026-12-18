@@ -2,9 +2,15 @@
 
 `POST auth2/login` with the e-mail address and password returns an
 `accessToken` (`{token, expiration}`, valid for less than a day), sent as a
-bearer token. A token that expired or that Spond rejects (401) is replaced by
-signing in again, when the credentials are known; renewing it with the
-`refreshToken` is not used, because its request is not known.
+bearer token, and a `refreshToken`. An expired or rejected access token is
+renewed with `POST auth2/login/refresh` (`{"value": refreshToken}`); when that
+is refused too, the client signs in again with the credentials.
+
+With two-factor authentication, the sign-in returns a challenge (`token`, and
+`phoneNumber` or `channel`) instead of tokens; `POST auth2/2fa/verify` with
+that token and the code Spond sent returns the tokens. Inferred: the refresh
+and verify requests and their answers come from the Android app (4.68.1), not
+from a live account.
 """
 
 from __future__ import annotations
@@ -21,13 +27,14 @@ from ..errors import (
     PortalApiError,
     PortalAuthError,
     PortalConnectionError,
+    PortalVerificationRequiredError,
 )
-from .const import API_BASE, LOGIN_PATH, REQUEST_TIMEOUT
+from .const import API_BASE, LOGIN_PATH, REFRESH_PATH, REQUEST_TIMEOUT, VERIFY_PATH
 
 _LOGGER = logging.getLogger(__name__)
 
 _TRANSPORT_ERRORS = (ClientError, TimeoutError)
-# Sign in again this long before the access token expires.
+# Renew the access token this long before it expires.
 _EXPIRY_MARGIN = timedelta(minutes=1)
 # Bounds of the HTTP status classes.
 _SUCCESS = 200
@@ -59,8 +66,9 @@ def _parse_token(value: Any) -> tuple[str, datetime | None] | None:
 class SpondAuth:
     """Sign in to Spond and make authenticated requests.
 
-    Pass `email` and `password`, and optionally a stored `access_token` to
-    resume a session. Store `auth.access_token` after requests.
+    Pass `username` (the e-mail address) and `password`, and optionally a
+    stored `token` to resume a session. Store `auth.token` after requests: it
+    is the refresh token, which outlives the access token.
     """
 
     def __init__(
@@ -75,25 +83,40 @@ class SpondAuth:
         self._session = session
         self._username = username
         self._password = password
-        self._token = token
+        self._access_token: str | None = None
         self._expires_at: datetime | None = None
+        self._refresh_token = token
+        # The token of a two-factor challenge, until it is answered.
+        self._challenge: str | None = None
         self._lock = asyncio.Lock()
         self._timeout = ClientTimeout(total=REQUEST_TIMEOUT)
 
     @property
     def token(self) -> str | None:
-        """Return the access token, to store and pass as `token=` next time."""
-        return self._token
+        """Return the token to store and pass as `token=` next time.
+
+        The refresh token; like the app, the access token when Spond sent none.
+        """
+        return self._refresh_token or self._access_token
 
     @property
     def token_expires_at(self) -> datetime | None:
         """Return when the access token expires, if Spond said so."""
         return self._expires_at
 
-    async def async_login(self) -> None:
-        """Sign in with the e-mail address and password."""
+    async def async_login(self, code: str | None = None) -> None:
+        """Sign in, with the stored token or else the e-mail address and password.
+
+        Raises `PortalVerificationRequiredError` when Spond sent a code for
+        two-factor authentication: call again with `code=`, on the same
+        instance. Without a pending challenge a code is not sent: signing in
+        again makes Spond send a new code.
+        """
         async with self._lock:
-            await self._async_login()
+            if code is not None and self._challenge is not None:
+                await self._async_verify(self._challenge, code)
+            else:
+                await self._async_renew()
 
     async def request(
         self,
@@ -106,15 +129,15 @@ class SpondAuth:
     ) -> Any:
         """Make an authenticated request and return the decoded JSON.
 
-        A token Spond rejects (401) is replaced once by signing in again, when
-        the credentials are known; nothing else is retried: after a network
-        error, a timeout or a server error, a `write` may have been carried
-        out. A 403, or a 4xx answer to a `write`, raises `PortalApiError`.
+        A token Spond rejects (401) is renewed once; nothing else is retried:
+        after a network error, a timeout or a server error, a `write` may have
+        been carried out. A 403, or a 4xx answer to a `write`, raises
+        `PortalApiError`.
         """
         token = await self._async_token()
         status, data = await self._async_send(method, path, params, json_body, token)
-        if status == 401 and self._has_credentials:
-            _LOGGER.debug("Token rejected, signing in again")
+        if status == 401:
+            _LOGGER.debug("Token rejected, renewing it")
             token = await self._async_replace_token(token)
             status, data = await self._async_send(
                 method, path, params, json_body, token
@@ -147,57 +170,105 @@ class SpondAuth:
         return self._username is not None and self._password is not None
 
     async def _async_token(self) -> str:
-        """Return the token, signing in first when there is none or it expired.
-
-        The access token lives for less than a day; with credentials, an
-        expired one is replaced before the request instead of after a 401.
-        """
+        """Return the access token, renewed first when missing or expiring."""
         async with self._lock:
-            if self._token is None or (self._has_credentials and self._expired):
-                await self._async_login()
-            assert self._token is not None
-            return self._token
+            if self._access_token is None or self._expired:
+                await self._async_renew()
+            assert self._access_token is not None
+            return self._access_token
 
     async def _async_replace_token(self, rejected: str) -> str:
-        """Sign in again, unless another request already did."""
+        """Renew the access token, unless another request already did."""
         async with self._lock:
-            if self._token == rejected:
-                await self._async_login()
-            assert self._token is not None
-            return self._token
+            if self._access_token == rejected:
+                await self._async_renew()
+            assert self._access_token is not None
+            return self._access_token
 
-    async def _async_login(self) -> None:
+    async def _async_renew(self) -> None:
+        """Renew with the refresh token; sign in again when it is refused."""
+        if self._refresh_token is not None:
+            status, data = await self._async_post(
+                REFRESH_PATH, {"value": self._refresh_token}
+            )
+            if status == _SUCCESS:
+                self._store_tokens(data)
+                return
+            if not _CLIENT_ERROR <= status < _SERVER_ERROR:
+                msg = f"Spond token refresh returned {status}"
+                raise PortalConnectionError(msg)
+            _LOGGER.debug("Refresh token refused (%s), signing in again", status)
+            self._refresh_token = None
         if not self._has_credentials:
-            msg = "No credentials to sign in with"
+            msg = "Spond rejected the token and there are no credentials"
             raise PortalAuthError(msg)
-        body = {"email": self._username, "password": self._password}
-        try:
-            async with self._session.post(
-                API_BASE + LOGIN_PATH, json=body, timeout=self._timeout
-            ) as resp:
-                status = resp.status
-                content = await resp.read()
-        except _TRANSPORT_ERRORS as err:
-            msg = f"Error communicating with Spond: {err!r}"
-            raise PortalConnectionError(msg) from err
+        await self._async_password_login()
+
+    async def _async_password_login(self) -> None:
+        self._challenge = None
+        status, data = await self._async_post(
+            LOGIN_PATH, {"email": self._username, "password": self._password}
+        )
         if _CLIENT_ERROR <= status < _SERVER_ERROR:
             msg = f"Spond refused the sign-in ({status})"
             raise PortalAuthError(msg)
         if status != _SUCCESS:
             msg = f"Spond sign-in returned {status}"
             raise PortalConnectionError(msg)
-        try:
-            data = json.loads(content)
-        except ValueError as err:
-            msg = "Spond returned an invalid sign-in response"
-            raise PortalConnectionError(msg) from err
-        parsed = (
-            _parse_token(data.get("accessToken")) if isinstance(data, dict) else None
+        if (
+            isinstance(data, dict)
+            and "accessToken" not in data
+            and isinstance(challenge := data.get("token"), str)
+            and challenge
+        ):
+            self._challenge = challenge
+            msg = "Spond sent a code for two-factor authentication"
+            raise PortalVerificationRequiredError(msg)
+        self._store_tokens(data)
+
+    async def _async_verify(self, challenge: str, code: str) -> None:
+        status, data = await self._async_post(
+            VERIFY_PATH, {"token": challenge, "code": code}
         )
+        if _CLIENT_ERROR <= status < _SERVER_ERROR:
+            msg = f"Spond refused the code ({status})"
+            raise PortalVerificationRequiredError(msg)
+        if status != _SUCCESS:
+            msg = f"Spond code verification returned {status}"
+            raise PortalConnectionError(msg)
+        self._challenge = None
+        self._store_tokens(data)
+
+    def _store_tokens(self, data: Any) -> None:
+        """Take the tokens of a sign-in, verification or refresh answer."""
+        if not isinstance(data, dict):
+            data = {}
+        parsed = _parse_token(data.get("accessToken"))
         if parsed is None:
             msg = "Spond returned no access token"
             raise PortalAuthError(msg)
-        self._token, self._expires_at = parsed
+        self._access_token, self._expires_at = parsed
+        if (refresh := _parse_token(data.get("refreshToken"))) is not None:
+            self._refresh_token = refresh[0]
+
+    async def _async_post(self, path: str, body: dict[str, Any]) -> tuple[int, Any]:
+        """POST to an unauthenticated path; return the status and the JSON."""
+        try:
+            async with self._session.post(
+                API_BASE + path, json=body, timeout=self._timeout
+            ) as resp:
+                status = resp.status
+                content = await resp.read()
+        except _TRANSPORT_ERRORS as err:
+            msg = f"Error communicating with Spond: {err!r}"
+            raise PortalConnectionError(msg) from err
+        if status != _SUCCESS:
+            return status, None
+        try:
+            return status, json.loads(content)
+        except ValueError as err:
+            msg = "Spond returned an invalid sign-in response"
+            raise PortalConnectionError(msg) from err
 
     async def _async_send(
         self,

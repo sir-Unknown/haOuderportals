@@ -93,6 +93,23 @@ def status_of(responses: dict[str, Any], member_id: str) -> ResponseStatus | Non
 
 
 @dataclass(frozen=True, slots=True)
+class SpondMember(ApiModel):
+    """A member the user answers for, like a child."""
+
+    FIELDS: ClassVar[Fields] = {"id": None, "firstName": None}
+
+    @property
+    def id(self) -> str | None:
+        """Return the member ID."""
+        return _str(self.raw_data, "id")
+
+    @property
+    def first_name(self) -> str | None:
+        """Return the first name."""
+        return _str(self.raw_data, "firstName")
+
+
+@dataclass(frozen=True, slots=True)
 class SpondTask(ApiModel):
     """A task of an event, like driving or bringing fruit."""
 
@@ -170,7 +187,7 @@ class Spond(ApiModel):
         "matchInfo": {"type": None, "teamName": None, "opponentName": None},
         "seriesId": None,
         "behalfOfIds": None,
-        "recipients": {"group": {"id": None, "name": None}},
+        "recipients": {"group": {"id": None, "name": None, "members": SpondMember}},
         "tasks": {"assignedTasks": SpondTask},
     }
 
@@ -180,6 +197,13 @@ class Spond(ApiModel):
         trimmed = trim(data, cls.FIELDS)
         own = set(_strs(data, "behalfOfIds"))
         trimmed["responses"] = _own_responses(data.get("responses"), own)
+        group = _object(_object(trimmed, "recipients"), "group")
+        if "members" in group:
+            group["members"] = [
+                member
+                for member in _objects(group, "members")
+                if member.get("id") in own
+            ]
         for task in _objects(_object(trimmed, "tasks"), "assignedTasks"):
             for key in ("accepted", "declined", "unanswered"):
                 if key in task:
@@ -313,6 +337,12 @@ class Spond(ApiModel):
         """Return the name of the group the event is for."""
         group = _object(_object(self.raw_data, "recipients"), "group")
         return _str(group, "name")
+
+    @property
+    def members(self) -> list[SpondMember]:
+        """Return the members of the group the user answers for."""
+        group = _object(_object(self.raw_data, "recipients"), "group")
+        return [SpondMember(item) for item in _objects(group, "members")]
 
     @property
     def behalf_of_ids(self) -> list[str]:
