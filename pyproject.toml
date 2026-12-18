@@ -1,7 +1,7 @@
 [project]
 name = "ouderportalen"
 version = "0.1.0"
-description = "Home Assistant integration for Dutch parent portals: WeScore, KOVnet, Konnect ouderportaal and Social Schools"
+description = "Home Assistant integration for Dutch parent portals: WeScore, KOVnet, Konnect ouderportaal, Social Schools and Spond"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.13"

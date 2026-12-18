@@ -9,6 +9,7 @@ interactively, so they stay out of the shell history.
     uv run python -m scripts.live_check kovnet
     uv run python -m scripts.live_check ouderportaal --validate
     uv run python -m scripts.live_check socialschools
+    uv run python -m scripts.live_check spond
 
 The output is also written to a file, `live-<service>-<time>.out` in the
 current directory, or the file given with `--output`.
@@ -47,6 +48,7 @@ from custom_components.ouderportalen.clients.ouderportaal import (
     OuderportaalAuth,
     OuderportaalClient,
 )
+from custom_components.ouderportalen.clients.spond import SpondAuth, SpondClient
 from custom_components.ouderportalen.clients.wescore import (
     WeScoreAuth,
     WeScoreClient,
@@ -431,6 +433,47 @@ async def check_ouderportaal_writes(client: Any, today: date) -> None:
                 )
 
 
+# ----------------------------------------------------------------------- Spond
+
+
+async def check_spond(session: ClientSession) -> None:
+    """Sign in to Spond and call every reading method of the Spond client."""
+    _, email, password = credentials()
+    auth = SpondAuth(session, email=email, password=password)
+    if await check("login", auth.async_login(), show=False) is FAILED:
+        return
+    expires = auth.token_expires_at
+    print(f"token expiry known: {expires is not None}")
+    if expires is not None:
+        print(f"token valid for {(expires - datetime.now(expires.tzinfo)).days} days")
+    client = SpondClient(auth)
+    sponds = await check(
+        "events (next 30 days)",
+        client.async_get_sponds(max_start=datetime.now() + timedelta(days=30)),
+    )
+    if not isinstance(sponds, Failed):
+        own = {member for spond in sponds for member in spond.behalf_of_ids}
+        statuses = sorted(
+            str(spond.response_of(member))
+            for spond in sponds
+            for member in spond.behalf_of_ids
+        )
+        tasks = [task for spond in sponds for task in spond.tasks]
+        print(
+            f"\nevents: {len(sponds)}, members answered for: {len(own)}, "
+            f"responses: {statuses}, cancelled: {sum(bool(s.cancelled) for s in sponds)}, "
+            f"matches: {sum(bool(s.is_match) for s in sponds)}, "
+            f"tasks: {len(tasks)}, assigned to own members: "
+            f"{sum(task.assigned_to(own) for task in tasks)}, "
+            f"location keys: {sorted({k for s in sponds for k in s.location})}"
+        )
+        if sponds and sponds[0].id:
+            await check("one event", client.async_get_spond(sponds[0].id))
+    updates = await check("updates", client.async_get_updates())
+    if not isinstance(updates, Failed):
+        print(f"update types: {sorted({u.type or '-' for u in updates})}")
+
+
 # ------------------------------------------------------------------------ main
 
 
@@ -444,6 +487,7 @@ CHECKS = {
     "kovnet": check_kovnet,
     "ouderportaal": check_ouderportaal,
     "socialschools": check_socialschools,
+    "spond": check_spond,
 }
 PROBE = False
 VALIDATE = False

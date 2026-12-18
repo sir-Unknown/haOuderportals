@@ -1,0 +1,216 @@
+"""Authentication against the Spond API.
+
+`POST auth2/login` with the e-mail address and password returns an
+`accessToken`, sent as a bearer token. A token Spond rejects (401) is replaced
+by signing in again, when the credentials are known; renewing it with the
+`refreshToken` is not used, because its request is not known.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime
+import json
+import logging
+from typing import Any
+
+from aiohttp import ClientError, ClientSession, ClientTimeout
+
+from .const import API_BASE, LOGIN_PATH, REQUEST_TIMEOUT
+from .exceptions import (
+    SpondApiError,
+    SpondAuthError,
+    SpondConnectionError,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+_TRANSPORT_ERRORS = (ClientError, TimeoutError)
+# Bounds of the HTTP status classes.
+_SUCCESS = 200
+_REDIRECT = 300
+_CLIENT_ERROR = 400
+_SERVER_ERROR = 500
+
+
+def _parse_token(value: Any) -> tuple[str, datetime | None] | None:
+    """Return the token and its expiry from an `accessToken` value.
+
+    Like `passwordToken`, it may be `{token, expiration}`; a plain string is
+    accepted too.
+    """
+    if isinstance(value, str) and value:
+        return value, None
+    if isinstance(value, dict) and isinstance(token := value.get("token"), str):
+        expiration = value.get("expiration")
+        expires = None
+        if isinstance(expiration, str):
+            try:
+                expires = datetime.fromisoformat(expiration)
+            except ValueError:
+                expires = None
+        return (token, expires) if token else None
+    return None
+
+
+class SpondAuth:
+    """Sign in to Spond and make authenticated requests.
+
+    Pass `email` and `password`, and optionally a stored `access_token` to
+    resume a session. Store `auth.access_token` after requests.
+    """
+
+    def __init__(
+        self,
+        session: ClientSession,
+        *,
+        email: str | None = None,
+        password: str | None = None,
+        access_token: str | None = None,
+    ) -> None:
+        """Initialize the authentication."""
+        self._session = session
+        self._email = email
+        self._password = password
+        self._token = access_token
+        self._expires_at: datetime | None = None
+        self._lock = asyncio.Lock()
+        self._timeout = ClientTimeout(total=REQUEST_TIMEOUT)
+
+    @property
+    def access_token(self) -> str | None:
+        """Return the current access token, if any."""
+        return self._token
+
+    @property
+    def token_expires_at(self) -> datetime | None:
+        """Return when the access token expires, if Spond said so."""
+        return self._expires_at
+
+    async def async_login(self) -> None:
+        """Sign in with the e-mail address and password."""
+        async with self._lock:
+            await self._async_login()
+
+    async def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+        json_body: Any = None,
+        write: bool = False,
+    ) -> Any:
+        """Make an authenticated request and return the decoded JSON.
+
+        A token Spond rejects (401) is replaced once by signing in again, when
+        the credentials are known; nothing else is retried: after a network
+        error, a timeout or a server error, a `write` may have been carried
+        out. A 403, or a 4xx answer to a `write`, raises `SpondApiError`.
+        """
+        token = await self._async_token()
+        status, data = await self._async_send(method, path, params, json_body, token)
+        if status == 401 and self._has_credentials:
+            _LOGGER.debug("Token rejected, signing in again")
+            token = await self._async_replace_token(token)
+            status, data = await self._async_send(
+                method, path, params, json_body, token
+            )
+        if status == 401:
+            msg = "Spond rejected the token"
+            raise SpondAuthError(msg)
+        if status == 403:
+            msg = f"{path} is not available to this account ({status})"
+            raise SpondApiError(msg, status)
+        if write and _CLIENT_ERROR <= status < _SERVER_ERROR:
+            msg = f"Spond refused the request with {status}"
+            raise SpondApiError(msg, status)
+        if not _SUCCESS <= status < _REDIRECT:
+            msg = f"Spond returned {status}"
+            raise SpondConnectionError(msg)
+        return data
+
+    @property
+    def _has_credentials(self) -> bool:
+        return self._email is not None and self._password is not None
+
+    async def _async_token(self) -> str:
+        """Return the token, signing in first when there is none."""
+        async with self._lock:
+            if self._token is None:
+                await self._async_login()
+            assert self._token is not None
+            return self._token
+
+    async def _async_replace_token(self, rejected: str) -> str:
+        """Sign in again, unless another request already did."""
+        async with self._lock:
+            if self._token == rejected:
+                await self._async_login()
+            assert self._token is not None
+            return self._token
+
+    async def _async_login(self) -> None:
+        if not self._has_credentials:
+            msg = "No credentials to sign in with"
+            raise SpondAuthError(msg)
+        body = {"email": self._email, "password": self._password}
+        try:
+            async with self._session.post(
+                API_BASE + LOGIN_PATH, json=body, timeout=self._timeout
+            ) as resp:
+                status = resp.status
+                content = await resp.read()
+        except _TRANSPORT_ERRORS as err:
+            msg = f"Error communicating with Spond: {err!r}"
+            raise SpondConnectionError(msg) from err
+        if _CLIENT_ERROR <= status < _SERVER_ERROR:
+            msg = f"Spond refused the sign-in ({status})"
+            raise SpondAuthError(msg)
+        if status != _SUCCESS:
+            msg = f"Spond sign-in returned {status}"
+            raise SpondConnectionError(msg)
+        try:
+            data = json.loads(content)
+        except ValueError as err:
+            msg = "Spond returned an invalid sign-in response"
+            raise SpondConnectionError(msg) from err
+        parsed = (
+            _parse_token(data.get("accessToken")) if isinstance(data, dict) else None
+        )
+        if parsed is None:
+            msg = "Spond returned no access token"
+            raise SpondAuthError(msg)
+        self._token, self._expires_at = parsed
+
+    async def _async_send(
+        self,
+        method: str,
+        path: str,
+        params: dict[str, str] | None,
+        json_body: Any,
+        token: str,
+    ) -> tuple[int, Any]:
+        """Send a request; return the status and, on success, the JSON."""
+        headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
+        try:
+            async with self._session.request(
+                method,
+                API_BASE + path,
+                params=params,
+                json=json_body,
+                headers=headers,
+                timeout=self._timeout,
+            ) as resp:
+                status = resp.status
+                content = await resp.read()
+        except _TRANSPORT_ERRORS as err:
+            msg = f"Error communicating with Spond: {err!r}"
+            raise SpondConnectionError(msg) from err
+        if not _SUCCESS <= status < _REDIRECT or not content:
+            return status, None
+        try:
+            return status, json.loads(content)
+        except ValueError as err:
+            msg = "Spond returned an invalid JSON response"
+            raise SpondConnectionError(msg) from err
