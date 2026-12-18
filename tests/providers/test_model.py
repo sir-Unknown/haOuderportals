@@ -10,8 +10,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.ouderportalen.clients.times import TIME_ZONE
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.clients.times import TIME_ZONE
+from custom_components.ouderportals.providers.model import (
     Account,
     AgendaItem,
     ItemKind,

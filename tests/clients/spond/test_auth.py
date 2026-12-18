@@ -9,13 +9,13 @@ from aiohttp import ClientError, ClientSession
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalApiError,
     PortalAuthError,
     PortalConnectionError,
     PortalVerificationRequiredError,
 )
-from custom_components.ouderportalen.clients.spond import SpondAuth
+from custom_components.ouderportals.clients.spond import SpondAuth
 
 from .conftest import (
     EMAIL,

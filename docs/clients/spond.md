@@ -13,7 +13,7 @@ Built from a capture of the Spond web app only.
 ```python
 from aiohttp import ClientSession
 
-from custom_components.ouderportalen.clients.spond import SpondAuth, SpondClient
+from custom_components.ouderportals.clients.spond import SpondAuth, SpondClient
 
 
 async with ClientSession() as session:

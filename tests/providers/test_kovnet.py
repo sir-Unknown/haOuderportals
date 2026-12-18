@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.ouderportalen.clients.kovnet import (
+from custom_components.ouderportals.clients.kovnet import (
     Account,
     Chat,
     ChatMessage,
@@ -17,9 +17,9 @@ from custom_components.ouderportalen.clients.kovnet import (
     Profile,
     Schedule,
 )
-from custom_components.ouderportalen.clients.times import TIME_ZONE
-from custom_components.ouderportalen.providers.kovnet import KOVnetProvider
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.clients.times import TIME_ZONE
+from custom_components.ouderportals.providers.kovnet import KOVnetProvider
+from custom_components.ouderportals.providers.model import (
     ItemKind,
     MessageKind,
     NotSupportedError,

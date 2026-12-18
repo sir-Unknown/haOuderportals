@@ -9,8 +9,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
-from .entity import OuderportalenEntity
+from .coordinator import OuderportalsConfigEntry, OuderportalsCoordinator
+from .entity import OuderportalsEntity
 from .providers.model import AgendaItem, local_moment
 
 # Read-only entities: the coordinator updates them all at once.
@@ -22,14 +22,14 @@ _MOMENT = timedelta(minutes=1)
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: OuderportalenConfigEntry,
+    entry: OuderportalsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the calendar of the account."""
-    async_add_entities([OuderportalenCalendar(entry.runtime_data)])
+    async_add_entities([OuderportalsCalendar(entry.runtime_data)])
 
 
-class OuderportalenCalendar(OuderportalenEntity, CalendarEntity):
+class OuderportalsCalendar(OuderportalsEntity, CalendarEntity):
     """The lessons, care days, events, activities and absences of an account.
 
     It covers the period the portal is read for: a week back, two months ahead.
@@ -37,7 +37,7 @@ class OuderportalenCalendar(OuderportalenEntity, CalendarEntity):
 
     _attr_translation_key = "agenda"
 
-    def __init__(self, coordinator: OuderportalenCoordinator) -> None:
+    def __init__(self, coordinator: OuderportalsCoordinator) -> None:
         """Initialize the calendar."""
         super().__init__(coordinator, "agenda")
 

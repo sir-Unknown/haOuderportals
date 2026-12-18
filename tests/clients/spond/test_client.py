@@ -9,11 +9,11 @@ from typing import Any
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalApiError,
     PortalConnectionError,
 )
-from custom_components.ouderportalen.clients.spond import (
+from custom_components.ouderportals.clients.spond import (
     ResponseStatus,
     Spond,
     SpondClient,

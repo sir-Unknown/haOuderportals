@@ -28,7 +28,7 @@ from homeassistant.helpers.http import HomeAssistantView
 
 from .clients.errors import PortalError
 from .const import DOMAIN
-from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
+from .coordinator import OuderportalsConfigEntry, OuderportalsCoordinator
 from .providers.model import UnknownItemError
 
 URI_PREFIX = f"media-source://{DOMAIN}"
@@ -62,13 +62,13 @@ async def async_clear_cache(hass: HomeAssistant, entry_id: str) -> None:
 
 async def async_get_media_source(hass: HomeAssistant) -> MediaSource:
     """Return the media source of the integration."""
-    return OuderportalenMediaSource(hass)
+    return OuderportalsMediaSource(hass)
 
 
-class OuderportalenMediaSource(MediaSource):
+class OuderportalsMediaSource(MediaSource):
     """The photos, videos and attachments of the last update of each account."""
 
-    name = "Ouderportalen"
+    name = "Ouderportals"
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the media source."""
@@ -106,8 +106,8 @@ class OuderportalenMediaSource(MediaSource):
         msg = f"Unknown folder: {identifier}"
         raise Unresolvable(msg)
 
-    def _coordinator(self, entry_id: str) -> OuderportalenCoordinator:
-        entry: OuderportalenConfigEntry | None = (
+    def _coordinator(self, entry_id: str) -> OuderportalsCoordinator:
+        entry: OuderportalsConfigEntry | None = (
             self.hass.config_entries.async_get_entry(entry_id)
         )
         if (
@@ -120,7 +120,7 @@ class OuderportalenMediaSource(MediaSource):
         return entry.runtime_data
 
     async def _async_download(
-        self, coordinator: OuderportalenCoordinator, entry_id: str, file_id: str
+        self, coordinator: OuderportalsCoordinator, entry_id: str, file_id: str
     ) -> tuple[Path, str]:
         try:
             download = await coordinator.provider.async_download(file_id)
@@ -155,7 +155,7 @@ class OuderportalenMediaSource(MediaSource):
             "", self.name or DOMAIN, [_folder(e.entry_id, e.title) for e in entries]
         )
 
-    def _account(self, coordinator: OuderportalenCoordinator) -> BrowseMediaSource:
+    def _account(self, coordinator: OuderportalsCoordinator) -> BrowseMediaSource:
         entry = coordinator.config_entry
         sub = entry.entry_id + _FOLDER_SEPARATOR
         return _folder(
@@ -164,7 +164,7 @@ class OuderportalenMediaSource(MediaSource):
             [_folder(sub + _PHOTOS, "Foto's"), _folder(sub + _FILES, "Bijlagen")],
         )
 
-    def _photos(self, coordinator: OuderportalenCoordinator) -> BrowseMediaSource:
+    def _photos(self, coordinator: OuderportalsCoordinator) -> BrowseMediaSource:
         entry_id = coordinator.config_entry.entry_id
         photos = [
             _file(
@@ -182,7 +182,7 @@ class OuderportalenMediaSource(MediaSource):
         ]
         return _folder(entry_id + _FOLDER_SEPARATOR + _PHOTOS, "Foto's", photos)
 
-    def _files(self, coordinator: OuderportalenCoordinator) -> BrowseMediaSource:
+    def _files(self, coordinator: OuderportalsCoordinator) -> BrowseMediaSource:
         entry_id = coordinator.config_entry.entry_id
         files = [
             _file(

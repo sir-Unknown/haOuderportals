@@ -14,8 +14,8 @@ from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
-from .entity import OuderportalenEntity, message_attributes
+from .coordinator import OuderportalsConfigEntry, OuderportalsCoordinator
+from .entity import OuderportalsEntity, message_attributes
 from .providers.model import Message, SwimProgress
 
 # Read-only entities: the coordinator updates them all at once.
@@ -24,7 +24,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: OuderportalenConfigEntry,
+    entry: OuderportalsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the latest message, a sensor per unread count, and per swimmer."""
@@ -40,7 +40,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class LatestMessageSensor(OuderportalenEntity, SensorEntity):
+class LatestMessageSensor(OuderportalsEntity, SensorEntity):
     """When the newest message was sent, with the message as attributes."""
 
     _attr_translation_key = "latest_message"
@@ -50,7 +50,7 @@ class LatestMessageSensor(OuderportalenEntity, SensorEntity):
         {"text", "text_truncated", "attachments", "sender", "children"}
     )
 
-    def __init__(self, coordinator: OuderportalenCoordinator) -> None:
+    def __init__(self, coordinator: OuderportalsCoordinator) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator, "latest_message")
 
@@ -77,12 +77,12 @@ class LatestMessageSensor(OuderportalenEntity, SensorEntity):
         }
 
 
-class CounterSensor(OuderportalenEntity, SensorEntity):
+class CounterSensor(OuderportalsEntity, SensorEntity):
     """An unread count the portal keeps, like new newsletters."""
 
     _attr_state_class = SensorStateClass.MEASUREMENT
 
-    def __init__(self, coordinator: OuderportalenCoordinator, key: str) -> None:
+    def __init__(self, coordinator: OuderportalsCoordinator, key: str) -> None:
         """Initialize the sensor of a counter."""
         super().__init__(coordinator, key)
         self._key = key
@@ -94,7 +94,7 @@ class CounterSensor(OuderportalenEntity, SensorEntity):
         return self.coordinator.data.counters.get(self._key)
 
 
-class ProgressSensor(OuderportalenEntity, SensorEntity):
+class ProgressSensor(OuderportalsEntity, SensorEntity):
     """The progress of a child in the current swimming course, in percent.
 
     The child is an attribute: names stay out of entity names and IDs.
@@ -105,7 +105,7 @@ class ProgressSensor(OuderportalenEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     def __init__(
-        self, coordinator: OuderportalenCoordinator, child_id: str, name: str | None
+        self, coordinator: OuderportalsCoordinator, child_id: str, name: str | None
     ) -> None:
         """Initialize the sensor of a child."""
         super().__init__(coordinator, f"progress_{child_id}")

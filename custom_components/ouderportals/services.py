@@ -28,7 +28,7 @@ import probatio
 
 from .clients.errors import PortalAuthError, PortalError
 from .const import DOMAIN
-from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
+from .coordinator import OuderportalsConfigEntry, OuderportalsCoordinator
 from .media_source import media_content_id
 from .providers.model import (
     BookingOption,
@@ -124,7 +124,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
 
 def _wrap(
-    handler: Callable[[ServiceCall, OuderportalenCoordinator], Awaitable[Any]],
+    handler: Callable[[ServiceCall, OuderportalsCoordinator], Awaitable[Any]],
 ) -> Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
     """Run an action for its entry and turn errors into Home Assistant's."""
 
@@ -170,10 +170,10 @@ def _wrap(
     return run
 
 
-def _coordinator(call: ServiceCall) -> OuderportalenCoordinator:
+def _coordinator(call: ServiceCall) -> OuderportalsCoordinator:
     """Return the coordinator of the loaded entry the action is for."""
     entry_id = call.data[ATTR_CONFIG_ENTRY_ID]
-    entry: OuderportalenConfigEntry | None = call.hass.config_entries.async_get_entry(
+    entry: OuderportalsConfigEntry | None = call.hass.config_entries.async_get_entry(
         entry_id
     )
     if entry is None or entry.domain != DOMAIN:
@@ -191,7 +191,7 @@ def _coordinator(call: ServiceCall) -> OuderportalenCoordinator:
     return entry.runtime_data
 
 
-def _child_id(coordinator: OuderportalenCoordinator, value: str) -> str:
+def _child_id(coordinator: OuderportalsCoordinator, value: str) -> str:
     """Return the ID of a child given by ID or by (first) name."""
     children = coordinator.data.children
     if any(child.id == value for child in children):
@@ -221,7 +221,7 @@ def _period(call: ServiceCall) -> tuple[date, date]:
 
 
 async def _get_messages(
-    call: ServiceCall, coordinator: OuderportalenCoordinator
+    call: ServiceCall, coordinator: OuderportalsCoordinator
 ) -> ServiceResponse:
     """Return the messages of the last update, newest first, as previews."""
     kinds = call.data.get(ATTR_KIND)
@@ -235,7 +235,7 @@ async def _get_messages(
 
 
 async def _get_message(
-    call: ServiceCall, coordinator: OuderportalenCoordinator
+    call: ServiceCall, coordinator: OuderportalsCoordinator
 ) -> ServiceResponse:
     """Return a message with its whole text."""
     message = await coordinator.provider.async_get_message(call.data[ATTR_UID])
@@ -243,7 +243,7 @@ async def _get_message(
 
 
 async def _report_absence(
-    call: ServiceCall, coordinator: OuderportalenCoordinator
+    call: ServiceCall, coordinator: OuderportalsCoordinator
 ) -> ServiceResponse:
     """Report a child absent; return the agenda items it applies to."""
     child_id = _child_id(coordinator, call.data[ATTR_CHILD])
@@ -256,7 +256,7 @@ async def _report_absence(
 
 
 async def _respond(
-    call: ServiceCall, coordinator: OuderportalenCoordinator
+    call: ServiceCall, coordinator: OuderportalsCoordinator
 ) -> ServiceResponse:
     """Accept or decline an agenda item for a child."""
     child_id = _child_id(coordinator, call.data[ATTR_CHILD])
@@ -268,7 +268,7 @@ async def _respond(
 
 
 async def _get_booking_options(
-    call: ServiceCall, coordinator: OuderportalenCoordinator
+    call: ServiceCall, coordinator: OuderportalsCoordinator
 ) -> ServiceResponse:
     """Return what a child can be booked into."""
     child_id = _child_id(coordinator, call.data[ATTR_CHILD])
@@ -278,7 +278,7 @@ async def _get_booking_options(
 
 
 async def _book(
-    call: ServiceCall, coordinator: OuderportalenCoordinator
+    call: ServiceCall, coordinator: OuderportalsCoordinator
 ) -> ServiceResponse:
     """Book an option of the last `get_booking_options`."""
     uids = await coordinator.provider.async_book(
@@ -288,7 +288,7 @@ async def _book(
     return {"items": cast(list[JsonValueType], uids)}
 
 
-def _message(coordinator: OuderportalenCoordinator, message: Message) -> JsonObjectType:
+def _message(coordinator: OuderportalsCoordinator, message: Message) -> JsonObjectType:
     names = {child.id: child.name for child in coordinator.data.children}
     entry_id = coordinator.config_entry.entry_id
     return cast(

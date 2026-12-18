@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 from aiohttp import ClientSession
 
-from custom_components.ouderportalen.clients.times import TIME_ZONE
-from custom_components.ouderportalen.providers.model import Provider
+from custom_components.ouderportals.clients.times import TIME_ZONE
+from custom_components.ouderportals.providers.model import Provider
 
 # The moment of the tests: a Friday afternoon in Amsterdam.
 NOW = datetime(2026, 12, 18, 15, 0, tzinfo=TIME_ZONE)

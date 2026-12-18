@@ -9,7 +9,7 @@ from aiohttp import ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.spond import (
+from custom_components.ouderportals.clients.spond import (
     SpondAuth,
     SpondClient,
 )

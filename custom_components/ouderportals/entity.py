@@ -8,7 +8,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_SERVICE, DOMAIN, SERVICE_NAMES
-from .coordinator import OuderportalenCoordinator
+from .coordinator import OuderportalsCoordinator
 from .media_source import media_content_id
 from .providers.model import Message, Service
 
@@ -16,12 +16,12 @@ from .providers.model import Message, Service
 TEXT_LENGTH = 1000
 
 
-class OuderportalenEntity(CoordinatorEntity[OuderportalenCoordinator]):
+class OuderportalsEntity(CoordinatorEntity[OuderportalsCoordinator]):
     """An entity of a portal account; the account is a service device."""
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: OuderportalenCoordinator, key: str) -> None:
+    def __init__(self, coordinator: OuderportalsCoordinator, key: str) -> None:
         """Initialize the entity with a key unique within the account."""
         super().__init__(coordinator)
         entry = coordinator.config_entry
@@ -36,7 +36,7 @@ class OuderportalenEntity(CoordinatorEntity[OuderportalenCoordinator]):
 
 
 def message_attributes(
-    coordinator: OuderportalenCoordinator, message: Message
+    coordinator: OuderportalsCoordinator, message: Message
 ) -> dict[str, Any]:
     """Return a message as attributes: its start of text, children and files."""
     names = {child.id: child.name for child in coordinator.data.children}

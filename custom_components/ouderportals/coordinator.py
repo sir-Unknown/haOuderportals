@@ -17,16 +17,16 @@ from .providers.model import Provider, Snapshot
 
 _LOGGER = logging.getLogger(__name__)
 
-type OuderportalenConfigEntry = ConfigEntry[OuderportalenCoordinator]
+type OuderportalsConfigEntry = ConfigEntry[OuderportalsCoordinator]
 
 
-class OuderportalenCoordinator(DataUpdateCoordinator[Snapshot]):
+class OuderportalsCoordinator(DataUpdateCoordinator[Snapshot]):
     """Read the data of one portal account."""
 
-    config_entry: OuderportalenConfigEntry
+    config_entry: OuderportalsConfigEntry
 
     def __init__(
-        self, hass: HomeAssistant, entry: OuderportalenConfigEntry, provider: Provider
+        self, hass: HomeAssistant, entry: OuderportalsConfigEntry, provider: Provider
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(

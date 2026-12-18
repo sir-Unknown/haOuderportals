@@ -9,14 +9,14 @@ from homeassistant.data_entry_flow import FlowResultType
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalApiError,
     PortalAuthError,
     PortalConnectionError,
     PortalVerificationRequiredError,
 )
-from custom_components.ouderportalen.const import DOMAIN
-from custom_components.ouderportalen.providers.model import Account
+from custom_components.ouderportals.const import DOMAIN
+from custom_components.ouderportals.providers.model import Account
 
 from .conftest import ACCOUNT, CONFIG, Portal
 

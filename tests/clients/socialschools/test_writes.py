@@ -9,11 +9,11 @@ from aiohttp import ClientSession
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalApiError,
     PortalConnectionError,
 )
-from custom_components.ouderportalen.clients.socialschools import (
+from custom_components.ouderportals.clients.socialschools import (
     AbsenceReport,
     AbsenceReportType,
     Meeting,

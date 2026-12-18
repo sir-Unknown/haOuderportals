@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-TRANSLATIONS = Path("custom_components/ouderportalen/translations")
+TRANSLATIONS = Path("custom_components/ouderportals/translations")
 # A placeholder the frontend fills in, like `{service}`.
 PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
 

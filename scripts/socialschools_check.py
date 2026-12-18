@@ -16,15 +16,15 @@ from pathlib import PurePosixPath
 
 from aiohttp import ClientSession
 
-from custom_components.ouderportalen.clients.errors import PortalError
-from custom_components.ouderportalen.clients.socialschools import (
+from custom_components.ouderportals.clients.errors import PortalError
+from custom_components.ouderportals.clients.socialschools import (
     Media,
     MeetingSet,
     SocialSchoolsAuth,
     SocialSchoolsClient,
     Topic,
 )
-from custom_components.ouderportalen.clients.socialschools.const import (
+from custom_components.ouderportals.clients.socialschools.const import (
     EVENTS_PATH,
     NOTIFICATION_STATS_PATH,
 )

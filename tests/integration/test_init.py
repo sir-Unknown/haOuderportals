@@ -22,13 +22,13 @@ from pytest_homeassistant.components.diagnostics import (
 )
 from pytest_homeassistant.typing import ClientSessionGenerator
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalApiError,
     PortalAuthError,
     PortalConnectionError,
 )
-from custom_components.ouderportalen.const import DOMAIN, UPDATE_INTERVAL
-from custom_components.ouderportalen.providers.model import Message, MessageKind
+from custom_components.ouderportals.const import DOMAIN, UPDATE_INTERVAL
+from custom_components.ouderportals.providers.model import Message, MessageKind
 
 from .conftest import Portal, snapshot
 

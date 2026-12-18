@@ -16,9 +16,9 @@ from pytest_homeassistant.common import (
     mock_restore_cache_with_extra_data,
 )
 
-from custom_components.ouderportalen.const import UPDATE_INTERVAL
-from custom_components.ouderportalen.entity import TEXT_LENGTH
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.const import UPDATE_INTERVAL
+from custom_components.ouderportals.entity import TEXT_LENGTH
+from custom_components.ouderportals.providers.model import (
     Attachment,
     Message,
     MessageKind,
@@ -105,7 +105,7 @@ async def test_new_messages(
             "id": "a1",
             "name": "brief.pdf",
             "content_type": None,
-            "media_content_id": f"media-source://ouderportalen/{entry.entry_id}/a1",
+            "media_content_id": f"media-source://ouderportals/{entry.entry_id}/a1",
         }
     ]
 

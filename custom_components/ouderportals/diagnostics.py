@@ -9,7 +9,7 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
-from .coordinator import OuderportalenConfigEntry
+from .coordinator import OuderportalsConfigEntry
 from .providers.model import CONF_TOKEN
 
 # The children, messages and agenda are personal: only their shape is shown.
@@ -17,7 +17,7 @@ TO_REDACT = {CONF_USERNAME, CONF_PASSWORD, CONF_TOKEN}
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: OuderportalenConfigEntry
+    hass: HomeAssistant, entry: OuderportalsConfigEntry
 ) -> dict[str, Any]:
     """Return the config and the shape of the last update."""
     coordinator = entry.runtime_data

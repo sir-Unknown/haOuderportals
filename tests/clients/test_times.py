@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.ouderportalen.clients.times import (
+from custom_components.ouderportals.clients.times import (
     TIME_ZONE,
     date_from_millis,
     from_millis,

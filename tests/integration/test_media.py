@@ -13,10 +13,10 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.typing import ClientSessionGenerator
 
-from custom_components.ouderportalen.clients.errors import PortalConnectionError
-from custom_components.ouderportalen.clients.times import TIME_ZONE
-from custom_components.ouderportalen.media_source import cache_dir
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.clients.errors import PortalConnectionError
+from custom_components.ouderportals.clients.times import TIME_ZONE
+from custom_components.ouderportals.media_source import cache_dir
+from custom_components.ouderportals.providers.model import (
     Attachment,
     Download,
     Message,
@@ -26,7 +26,7 @@ from custom_components.ouderportalen.providers.model import (
 
 from .conftest import Portal, snapshot
 
-PREFIX = "media-source://ouderportalen"
+PREFIX = "media-source://ouderportals"
 PDF = Download(content=b"%PDF", content_type="application/pdf", name="brief.pdf")
 
 
@@ -69,18 +69,18 @@ async def loaded(
 
 async def test_browse(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     """Accounts, then photos and attachments."""
-    root = await media_source.async_browse_media(hass, "media-source://ouderportalen")
+    root = await media_source.async_browse_media(hass, "media-source://ouderportals")
     assert [(c.media_content_id, c.title) for c in root.children or []] == [
         (f"{PREFIX}/{loaded.entry_id}", "Spond")
     ]
 
     account = await media_source.async_browse_media(
-        hass, f"media-source://ouderportalen/{loaded.entry_id}"
+        hass, f"media-source://ouderportals/{loaded.entry_id}"
     )
     assert [c.title for c in account.children or []] == ["Foto's", "Bijlagen"]
 
     photos = await media_source.async_browse_media(
-        hass, f"media-source://ouderportalen/{loaded.entry_id}~photos"
+        hass, f"media-source://ouderportals/{loaded.entry_id}~photos"
     )
     assert [
         (c.media_content_id, c.title, c.media_class, c.media_content_type)
@@ -96,7 +96,7 @@ async def test_browse(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     ]
 
     files = await media_source.async_browse_media(
-        hass, f"media-source://ouderportalen/{loaded.entry_id}~files"
+        hass, f"media-source://ouderportals/{loaded.entry_id}~files"
     )
     [file] = files.children or []
     assert (file.title, file.media_class, file.media_content_type) == (
@@ -114,7 +114,7 @@ async def test_browse_unknown(
     with pytest.raises(media_source.Unresolvable):
         await media_source.async_browse_media(
             hass,
-            "media-source://ouderportalen/"
+            "media-source://ouderportals/"
             + identifier.format(entry_id=loaded.entry_id),
         )
 
@@ -126,7 +126,7 @@ async def test_resolve_and_serve(
     loaded: MockConfigEntry,
 ) -> None:
     """A file is downloaded once into the cache and served to signed-in users."""
-    content_id = f"media-source://ouderportalen/{loaded.entry_id}/post-1/0"
+    content_id = f"media-source://ouderportals/{loaded.entry_id}/post-1/0"
 
     media = await media_source.async_resolve_media(hass, content_id, None)
     again = await media_source.async_resolve_media(hass, content_id, None)
@@ -143,9 +143,9 @@ async def test_resolve_and_serve(
     assert response.status == HTTPStatus.OK
     assert await response.read() == b"%PDF"
     for url in (
-        f"/api/ouderportalen/media/{loaded.entry_id}/..%2Fsecret",
-        f"/api/ouderportalen/media/{loaded.entry_id}/{'0' * 32}.pdf",
-        f"/api/ouderportalen/media/nope/{media.path.name}",
+        f"/api/ouderportals/media/{loaded.entry_id}/..%2Fsecret",
+        f"/api/ouderportals/media/{loaded.entry_id}/{'0' * 32}.pdf",
+        f"/api/ouderportals/media/nope/{media.path.name}",
     ):
         status = (await client.get(url)).status
         assert status in {HTTPStatus.BAD_REQUEST, HTTPStatus.NOT_FOUND}
@@ -170,5 +170,5 @@ async def test_resolve_errors(
 
     with pytest.raises(media_source.Unresolvable):
         await media_source.async_resolve_media(
-            hass, f"media-source://ouderportalen/{loaded.entry_id}/{file_id}", None
+            hass, f"media-source://ouderportals/{loaded.entry_id}/{file_id}", None
         )

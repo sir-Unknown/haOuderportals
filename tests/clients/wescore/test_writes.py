@@ -8,12 +8,12 @@ from typing import Any
 from aiohttp import ClientSession
 import pytest
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalApiError,
     PortalConnectionError,
 )
-from custom_components.ouderportalen.clients.times import TIME_ZONE
-from custom_components.ouderportalen.clients.wescore import (
+from custom_components.ouderportals.clients.times import TIME_ZONE
+from custom_components.ouderportals.clients.wescore import (
     LessonSlot,
     ParentAppConfig,
     PlannedLesson,

@@ -1,4 +1,4 @@
-# Ouderportalen
+# Ouderportals
 
 Home Assistant integration for the Dutch parent portals of a family: the swim
 school (WeScore), childcare (KOVnet and the Konnect ouderportaal), school
@@ -11,13 +11,13 @@ own automations.
 Requires Home Assistant 2026.12.2 or later; the tests run against that version.
 
 Add this repository as a custom repository of type *Integration* in HACS and
-install **Ouderportalen**, or copy `custom_components/ouderportalen/` into the
+install **Ouderportals**, or copy `custom_components/ouderportals/` into the
 `custom_components` folder of your configuration. Restart Home Assistant.
 
 ## Setup
 
 Add the integration once per account: **Settings → Devices & services → Add
-integration → Ouderportalen**, then choose the portal. WeScore asks for the
+integration → Ouderportals**, then choose the portal. WeScore asks for the
 swim school (`<school>` in `<school>.we-score.nl`), the ouderportaal for the
 organization (`<name>` in `<name>.ouderportaal.nl`). When the portal sends a
 code (KOVnet by e-mail, Spond with two-factor authentication), the flow asks
@@ -51,12 +51,12 @@ name or by the portal's ID.
 
 | Action | What |
 | --- | --- |
-| `ouderportalen.get_messages` | The messages of the last update, newest first (optionally of some kinds) |
-| `ouderportalen.get_message` | One message with its whole text and attachments, like a conversation with all its messages |
-| `ouderportalen.report_absence` | Reports a child absent from `start_date` to `end_date`, with a `reason` |
-| `ouderportalen.respond` | Accepts or declines an agenda item (`uid` from the calendar) for a child: a Spond activity, a swimming lesson, or a booked parent-teacher meeting (decline cancels it) |
-| `ouderportalen.get_booking_options` | What a child can be booked into: makeup lessons (WeScore), extra days (ouderportaal), time slots of parent-teacher meetings (Social Schools) |
-| `ouderportalen.book` | Books an option of the last `get_booking_options`, with optional `remarks` |
+| `ouderportals.get_messages` | The messages of the last update, newest first (optionally of some kinds) |
+| `ouderportals.get_message` | One message with its whole text and attachments, like a conversation with all its messages |
+| `ouderportals.report_absence` | Reports a child absent from `start_date` to `end_date`, with a `reason` |
+| `ouderportals.respond` | Accepts or declines an agenda item (`uid` from the calendar) for a child: a Spond activity, a swimming lesson, or a booked parent-teacher meeting (decline cancels it) |
+| `ouderportals.get_booking_options` | What a child can be booked into: makeup lessons (WeScore), extra days (ouderportaal), time slots of parent-teacher meetings (Social Schools) |
+| `ouderportals.book` | Books an option of the last `get_booking_options`, with optional `remarks` |
 
 To have an AI read new messages, trigger on the Message event and fetch the
 whole text:
@@ -67,7 +67,7 @@ triggers:
     entity_id: event.hofspetters_message
     not_from: unavailable
 actions:
-  - action: ouderportalen.get_message
+  - action: ouderportals.get_message
     data:
       config_entry_id: "<the account's entry ID>"
       uid: "{{ trigger.to_state.attributes.uid }}"
@@ -91,12 +91,12 @@ actions:
 
 ### Photos, videos and attachments
 
-The **Media** panel has an Ouderportalen folder per account, with the photos
+The **Media** panel has an Ouderportals folder per account, with the photos
 and videos (ouderportaal) and the attachments of the messages of the last
 update. Each attachment in an event or `get_message` has a
 `media_content_id`, which an AI Task takes as an attachment. A file is
 downloaded when it is opened or attached, into a cache folder of the account
-(`.cache/ouderportalen/`) that is emptied when the account is set up again or
+(`.cache/ouderportals/`) that is emptied when the account is set up again or
 unloaded.
 
 The integration reads every portal each 15 minutes and stores a renewed token.
@@ -136,21 +136,21 @@ When a portal refuses the session, Home Assistant asks to sign in again;
 
 ## Removal
 
-Remove an account under **Settings → Devices & services → Ouderportalen** (⋮ →
+Remove an account under **Settings → Devices & services → Ouderportals** (⋮ →
 *Delete*); its cached files are removed with it. Remove the integration in
-HACS, or delete `custom_components/ouderportalen/`, and restart Home Assistant.
+HACS, or delete `custom_components/ouderportals/`, and restart Home Assistant.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `custom_components/ouderportalen/` | The integration, for HACS or a manual install |
-| `custom_components/ouderportalen/providers/` | One shape of children, agenda, messages and actions for all portals |
-| `custom_components/ouderportalen/clients/wescore/` | WeScore parent app (GraphQL): lessons, progress, sign-off, rescheduling |
-| `custom_components/ouderportalen/clients/kovnet/` | KOVnet Ouderapp API: schedule, messages, chats, newsletters |
-| `custom_components/ouderportalen/clients/ouderportaal/` | Konnect ouderportaal: calendar, timeline, logbook, photos, newsletters, absence, extra days |
-| `custom_components/ouderportalen/clients/socialschools/` | Social Schools: posts, events, messages, absence reports, parent-teacher meetings |
-| `custom_components/ouderportalen/clients/spond/` | Spond: trainings and matches, responses, tasks, cancellations; accept or decline |
+| `custom_components/ouderportals/` | The integration, for HACS or a manual install |
+| `custom_components/ouderportals/providers/` | One shape of children, agenda, messages and actions for all portals |
+| `custom_components/ouderportals/clients/wescore/` | WeScore parent app (GraphQL): lessons, progress, sign-off, rescheduling |
+| `custom_components/ouderportals/clients/kovnet/` | KOVnet Ouderapp API: schedule, messages, chats, newsletters |
+| `custom_components/ouderportals/clients/ouderportaal/` | Konnect ouderportaal: calendar, timeline, logbook, photos, newsletters, absence, extra days |
+| `custom_components/ouderportals/clients/socialschools/` | Social Schools: posts, events, messages, absence reports, parent-teacher meetings |
+| `custom_components/ouderportals/clients/spond/` | Spond: trainings and matches, responses, tasks, cancellations; accept or decline |
 | `docs/clients/` | The documentation of each client |
 | `tests/clients/` | The tests of each client, with synthetic data |
 | `tests/providers/`, `tests/integration/` | The tests of the providers and of the integration |

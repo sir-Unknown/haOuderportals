@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from custom_components.ouderportalen.clients.socialschools import (
+from custom_components.ouderportals.clients.socialschools import (
     AbsenceReports,
     Communities,
     CommunityPost,

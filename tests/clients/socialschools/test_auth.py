@@ -11,12 +11,12 @@ from aiohttp import ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalApiError,
     PortalAuthError,
     PortalConnectionError,
 )
-from custom_components.ouderportalen.clients.socialschools import (
+from custom_components.ouderportals.clients.socialschools import (
     SocialSchoolsAuth,
     auth as auth_module,
 )

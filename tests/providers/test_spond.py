@@ -7,18 +7,18 @@ from typing import Any
 
 import pytest
 
-from custom_components.ouderportalen.clients.spond import (
+from custom_components.ouderportals.clients.spond import (
     ResponseStatus,
     Spond,
     SpondClient,
     SpondUpdate,
 )
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.providers.model import (
     ItemKind,
     MessageKind,
     UnknownItemError,
 )
-from custom_components.ouderportalen.providers.spond import SpondProvider
+from custom_components.ouderportals.providers.spond import SpondProvider
 
 from .conftest import NOW, session, stub_client
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from custom_components.ouderportalen.clients.ouderportaal import (
+from custom_components.ouderportals.clients.ouderportaal import (
     AlbumDetails,
     Child,
     LogbookDetails,

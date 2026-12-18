@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.ouderportalen.clients.ouderportaal import (
+from custom_components.ouderportals.clients.ouderportaal import (
     AbsenceDay,
     AbsenceReason,
     BookingResult,
@@ -23,13 +23,13 @@ from custom_components.ouderportalen.clients.ouderportaal import (
     Parent,
     TimelineCard,
 )
-from custom_components.ouderportalen.clients.times import TIME_ZONE
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.clients.times import TIME_ZONE
+from custom_components.ouderportals.providers.model import (
     BookingKind,
     ItemKind,
     MessageKind,
 )
-from custom_components.ouderportalen.providers.ouderportaal import (
+from custom_components.ouderportals.providers.ouderportaal import (
     OuderportaalProvider,
 )
 

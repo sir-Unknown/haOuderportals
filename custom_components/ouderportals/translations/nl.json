@@ -210,7 +210,7 @@
       "message": "Het portaal gaf een fout: {error}"
     },
     "unknown_entry": {
-      "message": "Geen Ouderportalen-account met ID {entry_id}."
+      "message": "Geen Ouderportals-account met ID {entry_id}."
     },
     "entry_not_loaded": {
       "message": "{title} is niet geladen."

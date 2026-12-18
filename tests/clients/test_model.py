@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-from custom_components.ouderportalen.clients.model import ApiModel, Fields
+from custom_components.ouderportals.clients.model import ApiModel, Fields
 
 
 @dataclass(frozen=True, slots=True)

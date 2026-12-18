@@ -8,7 +8,7 @@ from typing import Any
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 
-from custom_components.ouderportalen.clients.socialschools import (
+from custom_components.ouderportals.clients.socialschools import (
     AbsenceReport,
     AbsenceReports,
     AbsenceReportType,
@@ -23,13 +23,13 @@ from custom_components.ouderportalen.clients.socialschools import (
     Topics,
     User,
 )
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.providers.model import (
     BookingKind,
     ItemKind,
     MessageKind,
     UnknownItemError,
 )
-from custom_components.ouderportalen.providers.socialschools import (
+from custom_components.ouderportals.providers.socialschools import (
     SocialSchoolsProvider,
 )
 

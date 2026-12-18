@@ -15,9 +15,9 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ouderportalen.const import CONF_SERVICE, DOMAIN
-from custom_components.ouderportalen.providers import PROVIDERS
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.const import CONF_SERVICE, DOMAIN
+from custom_components.ouderportals.providers import PROVIDERS
+from custom_components.ouderportals.providers.model import (
     CONF_TOKEN,
     Account,
     AgendaItem,
@@ -39,6 +39,12 @@ CONFIG = {
     CONF_USERNAME: "ouder@example.com",
     CONF_PASSWORD: "secret",
 }
+
+
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Give each test its own config folder: the media cache writes to it."""
+    return hass_tmp_config_dir
 
 
 @dataclass

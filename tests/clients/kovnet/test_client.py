@@ -9,8 +9,8 @@ from aiohttp import web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.errors import PortalConnectionError
-from custom_components.ouderportalen.clients.kovnet import (
+from custom_components.ouderportals.clients.errors import PortalConnectionError
+from custom_components.ouderportals.clients.kovnet import (
     KOVnetAuth,
     KOVnetClient,
 )

@@ -1,4 +1,4 @@
-"""Config flow of the Ouderportalen integration: one entry per portal account."""
+"""Config flow of the Ouderportals integration: one entry per portal account."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def _error_key(err: Exception) -> str:
     return "unknown"
 
 
-class OuderportalenConfigFlow(ConfigFlow, domain=DOMAIN):
+class OuderportalsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Add a portal account, sign in again, or change its credentials."""
 
     VERSION = 1

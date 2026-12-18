@@ -13,12 +13,12 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalAuthError,
     PortalConnectionError,
 )
-from custom_components.ouderportalen.const import DOMAIN
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.const import DOMAIN
+from custom_components.ouderportals.providers.model import (
     Attachment,
     Message,
     MessageKind,
@@ -89,7 +89,7 @@ async def test_get_messages(hass: HomeAssistant, loaded: MockConfigEntry) -> Non
                 "id": "a1",
                 "name": "brief.pdf",
                 "content_type": None,
-                "media_content_id": f"media-source://ouderportalen/{loaded.entry_id}/a1",
+                "media_content_id": f"media-source://ouderportals/{loaded.entry_id}/a1",
             }
         ],
         "extra": {},

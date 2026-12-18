@@ -1,4 +1,4 @@
-"""Constants of the Ouderportalen integration."""
+"""Constants of the Ouderportals integration."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Final
 
 from .providers.model import Service
 
-DOMAIN: Final = "ouderportalen"
+DOMAIN: Final = "ouderportals"
 
 # The portal of a config entry.
 CONF_SERVICE: Final = "service"

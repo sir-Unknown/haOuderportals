@@ -9,11 +9,11 @@ from aiohttp import ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.ouderportaal import (
+from custom_components.ouderportals.clients.ouderportaal import (
     OuderportaalAuth,
     OuderportaalClient,
 )
-from custom_components.ouderportalen.clients.ouderportaal.auth import REFRESH_COOKIE
+from custom_components.ouderportals.clients.ouderportaal.auth import REFRESH_COOKIE
 
 TENANT = "example"
 HOST = "example.ouderportaal.nl"

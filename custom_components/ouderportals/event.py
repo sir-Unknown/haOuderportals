@@ -9,8 +9,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .coordinator import OuderportalenConfigEntry, OuderportalenCoordinator
-from .entity import OuderportalenEntity, message_attributes
+from .coordinator import OuderportalsConfigEntry, OuderportalsCoordinator
+from .entity import OuderportalsEntity, message_attributes
 from .providers.model import MessageKind
 
 # Read-only entities: the coordinator updates them all at once.
@@ -19,14 +19,14 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: OuderportalenConfigEntry,
+    entry: OuderportalsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the message event of the account."""
     async_add_entities([MessageEvent(entry.runtime_data)])
 
 
-class MessageEvent(OuderportalenEntity, EventEntity):
+class MessageEvent(OuderportalsEntity, EventEntity):
     """Fires for a new message, newsletter, post or update, oldest first.
 
     A conversation that gets a new message fires again. Messages that came in
@@ -36,7 +36,7 @@ class MessageEvent(OuderportalenEntity, EventEntity):
 
     _attr_translation_key = "message"
 
-    def __init__(self, coordinator: OuderportalenCoordinator) -> None:
+    def __init__(self, coordinator: OuderportalsCoordinator) -> None:
         """Initialize the event."""
         super().__init__(coordinator, "message")
         self._attr_event_types = [str(kind) for kind in MessageKind]

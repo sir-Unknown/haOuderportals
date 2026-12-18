@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from custom_components.ouderportalen.providers.text import conversation, html_to_text
+from custom_components.ouderportals.providers.text import conversation, html_to_text
 
 
 @pytest.mark.parametrize(

@@ -39,22 +39,22 @@ from typing import Any, TextIO
 
 from aiohttp import ClientSession
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalVerificationRequiredError,
 )
-from custom_components.ouderportalen.clients.kovnet import (
+from custom_components.ouderportals.clients.kovnet import (
     KOVnetAuth,
     KOVnetClient,
 )
-from custom_components.ouderportalen.clients.ouderportaal import (
+from custom_components.ouderportals.clients.ouderportaal import (
     OuderportaalAuth,
     OuderportaalClient,
 )
-from custom_components.ouderportalen.clients.spond import (
+from custom_components.ouderportals.clients.spond import (
     SpondAuth,
     SpondClient,
 )
-from custom_components.ouderportalen.clients.wescore import (
+from custom_components.ouderportals.clients.wescore import (
     WeScoreAuth,
     WeScoreClient,
 )
@@ -160,7 +160,7 @@ async def check[T](label: str, call: Awaitable[T], *, show: bool = True) -> T | 
 def error_text(err: Exception) -> str:
     """Return the message of a library error; other errors by type only."""
     module = type(err).__module__
-    if module.startswith("custom_components.ouderportalen.clients"):
+    if module.startswith("custom_components.ouderportals.clients"):
         return str(err)
     return "-"
 

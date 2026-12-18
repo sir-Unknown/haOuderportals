@@ -9,9 +9,9 @@ from aiohttp import web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.errors import PortalConnectionError
-from custom_components.ouderportalen.clients.ouderportaal import OuderportaalClient
-from custom_components.ouderportalen.clients.times import from_millis
+from custom_components.ouderportals.clients.errors import PortalConnectionError
+from custom_components.ouderportals.clients.ouderportaal import OuderportaalClient
+from custom_components.ouderportals.clients.times import from_millis
 
 from .conftest import add_api, add_auth, envelope, json_handler, token_handler
 

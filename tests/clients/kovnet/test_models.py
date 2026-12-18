@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import time
 
-from custom_components.ouderportalen.clients.kovnet import (
+from custom_components.ouderportals.clients.kovnet import (
     Chat,
     Child,
     Location,

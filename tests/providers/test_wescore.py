@@ -8,8 +8,8 @@ from typing import Any
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 
-from custom_components.ouderportalen.clients.times import TIME_ZONE
-from custom_components.ouderportalen.clients.wescore import (
+from custom_components.ouderportals.clients.times import TIME_ZONE
+from custom_components.ouderportals.clients.wescore import (
     LessonReassignInfo,
     LessonSlot,
     ParentAppConfig,
@@ -20,13 +20,13 @@ from custom_components.ouderportalen.clients.wescore import (
     User,
     WeScoreClient,
 )
-from custom_components.ouderportalen.providers.model import (
+from custom_components.ouderportals.providers.model import (
     BookingKind,
     ItemKind,
     SwimProgress,
     UnknownItemError,
 )
-from custom_components.ouderportalen.providers.wescore import WeScoreProvider
+from custom_components.ouderportals.providers.wescore import WeScoreProvider
 
 from .conftest import NOW, session, stub_client
 

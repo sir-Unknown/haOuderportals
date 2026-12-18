@@ -1859,7 +1859,7 @@ wheels = [
 ]
 
 [[package]]
-name = "ouderportalen"
+name = "ouderportals"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

@@ -6,13 +6,13 @@ from aiohttp import ClientError, ClientSession, web
 from aresponses import ResponsesMockServer
 import pytest
 
-from custom_components.ouderportalen.clients.errors import (
+from custom_components.ouderportals.clients.errors import (
     PortalApiError,
     PortalAuthError,
     PortalConnectionError,
     PortalVerificationRequiredError,
 )
-from custom_components.ouderportalen.clients.ouderportaal import OuderportaalAuth
+from custom_components.ouderportals.clients.ouderportaal import OuderportaalAuth
 
 from .conftest import (
     HOST,
