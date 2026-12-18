@@ -175,6 +175,30 @@ async def test_request_errors(
         await auth.request("GET", "/parent")
 
 
+@pytest.mark.parametrize("with_codes", [True, False])
+async def test_bad_request_keeps_status_and_portal_codes(
+    aresponses: ResponsesMockServer, auth: OuderportaalAuth, with_codes: bool
+) -> None:
+    code = "booking.test.not_allowed"
+
+    async def refusal(_request: web.Request) -> web.StreamResponse:
+        if with_codes:
+            return web.json_response(error_body(code), status=400)
+        return web.Response(status=400, text="<p>Bad request</p>")
+
+    add_auth(aresponses, "login", token_handler())
+    path = "/booking/parent/extra/children/c1/planning/availableslots/20270104/20270108"
+    add_api(aresponses, path, refusal)
+
+    with pytest.raises(PortalApiError, match="400") as err:
+        await auth.request("GET", path)
+
+    assert err.value.status == 400
+    assert err.value.codes == ([code] if with_codes else [])
+    assert (code in str(err.value)) is with_codes
+    assert "<p>" not in str(err.value)
+
+
 async def test_envelope_with_failed_result(
     aresponses: ResponsesMockServer, auth: OuderportaalAuth
 ) -> None:

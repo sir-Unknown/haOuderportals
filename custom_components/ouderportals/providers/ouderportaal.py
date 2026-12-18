@@ -41,6 +41,7 @@ from .model import (
     ItemKind,
     Message,
     MessageKind,
+    NotSupportedError,
     Photo,
     Provider,
     Service,
@@ -50,7 +51,10 @@ from .model import (
 )
 from .text import conversation, html_to_text
 
-# The modules of the portal that the reads need, as the OuderApp checks them.
+# The modules of the portal that reads and requests need, as the OuderApp
+# checks them.
+_ABSENCE = "WEB_PARENT_BOOKING_ABSENCE"
+_EXTRA_DAYS = "WEB_PARENT_BOOKING_EXTRA"
 _LOGBOOK = "WEB_PARENT_LOGBOOK"
 _NEWSLETTERS = "WEB_ONLY_HTML_NEWSLETTER_ARCHIVE"
 _TIMELINE = frozenset({"WEB_PHOTOS_RECENT", "WEB_JOURNAL_PARENT_VIEW"})
@@ -104,9 +108,7 @@ class OuderportaalProvider(Provider):
 
         Like the OuderApp, a module the organization turned off is not read.
         """
-        if self._functions is None:
-            self._functions = await self._client.async_get_system_functions()
-        functions = self._functions
+        functions = await self._async_functions()
         today = now.astimezone(TIME_ZONE).date()
         children = [c for c in await self._client.async_get_children() if c.id]
         days = await self._client.async_get_calendar(
@@ -170,7 +172,11 @@ class OuderportaalProvider(Provider):
     async def async_report_absence(
         self, child_id: str, start: date, end: date, reason: str | None
     ) -> list[str]:
-        """Report a child absent for its planned slots from `start` to `end`."""
+        """Report a child absent for its planned slots from `start` to `end`.
+
+        Not supported when the organization did not turn absence reports on.
+        """
+        await self._async_require(_ABSENCE)
         days = await self._client.async_get_absence_planning([child_id], start, end)
         slots = [
             slot
@@ -195,8 +201,10 @@ class OuderportaalProvider(Provider):
     ) -> list[tuple[BookingOption, Any]]:
         """Return the slots a child can get an extra day in.
 
-        Without their cost: the portal calculates it per selection.
+        Without their cost: the portal calculates it per selection. Not
+        supported when the organization did not turn extra days on.
         """
+        await self._async_require(_EXTRA_DAYS)
         options: list[tuple[BookingOption, Any]] = []
         for day in await self._client.async_get_extra_day_slots([child_id], start, end):
             for slot in day.slots:
@@ -238,6 +246,17 @@ class OuderportaalProvider(Provider):
 
     def _open_media(self, url: str) -> AbstractAsyncContextManager[MediaStream]:
         return self._client.async_open_media(url)
+
+    async def _async_functions(self) -> frozenset[str]:
+        """Return the modules the organization turned on, read once."""
+        if self._functions is None:
+            self._functions = await self._client.async_get_system_functions()
+        return self._functions
+
+    async def _async_require(self, function: str) -> None:
+        """Raise `NotSupportedError` when a module is not turned on."""
+        if function not in await self._async_functions():
+            raise NotSupportedError
 
     def _photos(self, card: TimelineCard) -> list[Photo]:
         child_ids = tuple(c.id for c in card.children if c.id)

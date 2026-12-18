@@ -197,11 +197,15 @@ class OuderportaalAuth:
         if status == 401:
             msg = f"{path} returned {status}"
             raise PortalAuthError(msg)
-        if status == 403:
-            # A part of the portal the organisation did not enable for the
-            # account; signing in again does not help.
-            msg = f"{path} is not available to this account ({status})"
-            raise PortalApiError(msg, status=status)
+        if 400 <= status < 500:
+            codes = _message_codes(data)
+            reason = (
+                "is not available to this account" if status == 403 else "was refused"
+            )
+            msg = f"{path} {reason} ({status})"
+            if codes:
+                msg += f": {', '.join(codes)}"
+            raise PortalApiError(msg, status=status, codes=codes)
         if status != 200:
             msg = f"{path} returned {status}"
             raise PortalConnectionError(msg)
@@ -222,7 +226,10 @@ class OuderportaalAuth:
     async def _async_send(
         self, method: str, path: str, params: dict[str, str] | None, json: Any
     ) -> tuple[int, Any]:
-        """Send an API request; return the status and, on success, the JSON."""
+        """Send an API request; return the status and the JSON, if any.
+
+        The JSON of a refusal (4xx) can hold the portal's message codes.
+        """
         token = await self.async_get_access_token()
         headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
         try:
@@ -234,9 +241,14 @@ class OuderportaalAuth:
                 json=json,
                 timeout=self._timeout,
             ) as resp:
-                if resp.status != 200:
+                if resp.status == 200:
+                    return resp.status, await resp.json(content_type=None)
+                if resp.status == 401 or not 400 <= resp.status < 500:
                     return resp.status, None
-                return resp.status, await resp.json(content_type=None)
+                try:
+                    return resp.status, await resp.json(content_type=None)
+                except ValueError:
+                    return resp.status, None
         except _TRANSPORT_ERRORS as err:
             msg = f"Error communicating with the portal: {err!r}"
             raise PortalConnectionError(msg) from err

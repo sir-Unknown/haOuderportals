@@ -59,9 +59,13 @@ name or by the portal's ID.
 | `ouderportals.get_messages` | The messages of the last update, newest first (optionally of some kinds) |
 | `ouderportals.get_message` | One message with its whole text and attachments, like a conversation with all its messages |
 | `ouderportals.report_absence` | Reports a child absent from `start_date` to `end_date`, with a `reason` |
-| `ouderportals.respond` | Accepts or declines an agenda item (`uid` from the calendar) for a child: a Spond activity, a swimming lesson, or a booked parent-teacher meeting (decline cancels it) |
+| `ouderportals.respond` | Accepts or declines an agenda item identified by its `uid`: a Spond activity, a swimming lesson, or a booked parent-teacher meeting (decline cancels it) |
 | `ouderportals.get_booking_options` | What a child can be booked into: makeup lessons (WeScore), extra days (ouderportaal), time slots of parent-teacher meetings (Social Schools) |
 | `ouderportals.book` | Books an option of the last `get_booking_options`, with optional `remarks` |
+
+Home Assistant's `calendar.get_events` does not return the `uid` required by
+`respond`. Booking another time for the same Social Schools meeting moves
+the existing appointment instead of adding a second one.
 
 To have an AI read new messages, trigger on the Message event and fetch the
 whole text:
@@ -122,8 +126,9 @@ When a portal refuses the session, Home Assistant asks to sign in again;
 - KOVnet signs a child off for its care (`report_absence`) like its app, but
   not yet confirmed with a live account; it offers no bookings yet. Spond has
   no bookings and no reason for declining.
-- The ouderportaal reads only the modules the organization turned on (logbook,
-  newsletters, timeline); a module turned on later is read after a reload.
+- The ouderportaal checks the account's modules before reading logbook,
+  newsletters and timeline or offering absence and extra care. Reload the
+  account after its permissions change.
 - Extra-day options show no cost (the ouderportaal calculates it per
   selection); requests are billed on the invoice, credit is not used.
 - Spond renews its session with the refresh token, and asks for a code with

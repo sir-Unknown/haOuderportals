@@ -28,6 +28,7 @@ from custom_components.ouderportals.providers.model import (
     BookingKind,
     ItemKind,
     MessageKind,
+    NotSupportedError,
 )
 from custom_components.ouderportals.providers.ouderportaal import (
     OuderportaalProvider,
@@ -140,6 +141,8 @@ def _provider(**results: Any) -> tuple[OuderportaalProvider, Any]:
                 "WEB_PARENT_LOGBOOK",
                 "WEB_ONLY_HTML_NEWSLETTER_ARCHIVE",
                 "WEB_PHOTOS_RECENT",
+                "WEB_PARENT_BOOKING_ABSENCE",
+                "WEB_PARENT_BOOKING_EXTRA",
             }
         ),
     }
@@ -226,6 +229,34 @@ async def test_modules_turned_off() -> None:
     client.async_get_logbook.assert_not_awaited()
     client.async_get_timeline.assert_not_awaited()
     assert client.async_get_system_functions.await_count == 1
+
+
+async def test_extra_days_disabled_but_absence_enabled() -> None:
+    """An account can report absence without being able to book extra care."""
+    provider, client = _provider(
+        async_get_system_functions=frozenset({"WEB_PARENT_BOOKING_ABSENCE"}),
+        async_get_absence_planning=[],
+    )
+    day = date(2027, 1, 4)
+
+    with pytest.raises(NotSupportedError):
+        await provider.async_get_booking_options("c1", day, day)
+    client.async_get_extra_day_slots.assert_not_awaited()
+
+    with pytest.raises(ValueError, match="No planned care"):
+        await provider.async_report_absence("c1", day, day, None)
+
+
+async def test_absence_disabled() -> None:
+    """Without the absence module, do not request planning or report absence."""
+    provider, client = _provider(async_get_system_functions=frozenset())
+    day = date(2027, 1, 4)
+
+    with pytest.raises(NotSupportedError):
+        await provider.async_report_absence("c1", day, day, None)
+
+    client.async_get_absence_planning.assert_not_awaited()
+    client.async_report_absence.assert_not_awaited()
 
 
 async def test_whole_messages() -> None:

@@ -54,7 +54,9 @@ the API sends stay in `raw_data`.
 - A second factor (code by email), a captcha after failed logins, or a forced
   password reset raise `PortalVerificationRequiredError`; complete that
   step on the website. Rejected credentials raise `PortalAuthError`
-  with the portal's message code; network and server errors raise
+  with the portal's message code. Parent API requests refused with a 4xx
+  response other than 401 raise `PortalApiError` with the HTTP status and
+  any message codes the portal sent. Network and server errors raise
   `PortalConnectionError`. All derive from `PortalError`.
 
 ## Calls
