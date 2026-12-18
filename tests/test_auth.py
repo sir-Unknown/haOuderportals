@@ -12,6 +12,7 @@ from aresponses import ResponsesMockServer
 import pytest
 
 from pysocialschoolsconnect import (
+    SocialSchoolsApiError,
     SocialSchoolsAuth,
     SocialSchoolsAuthError,
     SocialSchoolsConnectionError,
@@ -438,7 +439,7 @@ async def test_api_rejected_token_is_renewed_once(
     ("statuses", "error"),
     [
         ([401, 401], SocialSchoolsAuthError),
-        ([403], SocialSchoolsAuthError),
+        ([403], SocialSchoolsApiError),
         ([500], SocialSchoolsConnectionError),
     ],
 )
@@ -448,7 +449,7 @@ async def test_api_errors(
     statuses: list[int],
     error: type[Exception],
 ) -> None:
-    """API failures map to auth errors for 401/403 and connection errors else."""
+    """401 is an auth error, 403 an API error, and other failures connection errors."""
     add_token(aresponses, json_handler(token_payload()), repeat=len(statuses))
     for status in statuses:
         add_api(aresponses, USER_PATH, status_handler(status))

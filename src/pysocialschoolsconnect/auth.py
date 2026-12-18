@@ -318,16 +318,21 @@ class SocialSchoolsAuth:
         A rejected access token is renewed once before giving up. Nothing else
         is retried: after a network error, a timeout or a server error, a
         `write` may have been carried out. A response without content returns
-        `None`. A `write` that Social Schools refuses with a 4xx status raises
-        `SocialSchoolsApiError`.
+        `None`. A 403 (not allowed for the role), or a `write` that Social
+        Schools refuses with a 4xx status, raises `SocialSchoolsApiError`.
         """
         status, data = await self._async_send(method, path, headers, params, json)
         if status == 401:
             self._access_token = None
             status, data = await self._async_send(method, path, headers, params, json)
-        if status in (401, 403):
+        if status == 401:
             msg = f"API returned {status}"
             raise SocialSchoolsAuthError(msg)
+        if status == 403:
+            # Not allowed for this role, like a part the school did not
+            # enable; signing in again does not help.
+            msg = f"{path} is not available to this role ({status})"
+            raise SocialSchoolsApiError(msg, status)
         if write and _CLIENT_ERROR <= status < _SERVER_ERROR:
             msg = f"API refused the request with {status}"
             raise SocialSchoolsApiError(msg, status)

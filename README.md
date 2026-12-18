@@ -99,7 +99,7 @@ Not supported: starting a new topic (it needs the recipients the web app looks u
 | --- | --- | --- |
 | `SocialSchoolsAuthError` | Credentials or refresh token rejected, or the sign-in failed | Ask for the credentials again |
 | `SocialSchoolsConnectionError` | Network error, timeout, server error or unexpected response | Retry later. After a write: check first, it may have been carried out |
-| `SocialSchoolsApiError` | A write was refused with a 4xx status (`status`), like 409 or 410 for a time slot another family took | Do not retry; read again and choose again |
+| `SocialSchoolsApiError` | Not allowed for the role (`status` 403), or a write refused with a 4xx status, like 409 or 410 for a time slot another family took | Do not retry or sign in again; skip that data, or read again and choose again |
 
 All derive from `SocialSchoolsError`.
 

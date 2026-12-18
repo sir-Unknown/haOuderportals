@@ -21,10 +21,11 @@ class SocialSchoolsConnectionError(SocialSchoolsError):
 
 
 class SocialSchoolsApiError(SocialSchoolsError):
-    """Social Schools refused a write request; retrying does not help.
+    """Social Schools refused a request; retrying or signing in again does not help.
 
-    For example, a time slot that another family took (`status` 409 or 410),
-    or input it does not accept (400, 422). `status` is the HTTP status.
+    For example, data the role may not see (`status` 403), a time slot that
+    another family took (409 or 410), or input it does not accept (400, 422).
+    `status` is the HTTP status.
     """
 
     def __init__(self, message: str, status: int) -> None:
