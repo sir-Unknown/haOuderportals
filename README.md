@@ -25,6 +25,42 @@ Each account is a device with:
 - for WeScore, the **swimming progress** of each child, with the course,
   lessons, diplomas, credits and scores as attributes.
 
+- a **Message** event that fires for each new message, newsletter, post or
+  update (also those that came in while Home Assistant was stopped), with its
+  UID, title, sender, children, the first 1000 characters of its text and its
+  attachments.
+
+### Actions
+
+Each action takes the account as `config_entry_id`; a child is given by first
+name or by the portal's ID.
+
+| Action | What |
+| --- | --- |
+| `ouderportalen.get_messages` | The messages of the last update, newest first (optionally of some kinds) |
+| `ouderportalen.get_message` | One message with its whole text and attachments, like a conversation with all its messages |
+| `ouderportalen.report_absence` | Reports a child absent from `start_date` to `end_date`, with a `reason` |
+| `ouderportalen.respond` | Accepts or declines an agenda item (`uid` from the calendar) for a child: a Spond activity, a swimming lesson, or a booked parent-teacher meeting (decline cancels it) |
+| `ouderportalen.get_booking_options` | What a child can be booked into: makeup lessons (WeScore), extra days (ouderportaal), time slots of parent-teacher meetings (Social Schools) |
+| `ouderportalen.book` | Books an option of the last `get_booking_options`, with optional `remarks` |
+
+To have an AI read new messages, trigger on the Message event and fetch the
+whole text:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.spond_ouder_een_message
+    not_from: unavailable
+actions:
+  - action: ouderportalen.get_message
+    data:
+      config_entry_id: "<the account's entry ID>"
+      uid: "{{ trigger.to_state.attributes.uid }}"
+    response_variable: message
+  # Pass message.text (and message.attachments) to an AI Task.
+```
+
 The integration reads every portal each 15 minutes and stores a renewed token.
 When a portal refuses the session, Home Assistant asks to sign in again;
 **Reconfigure** changes the credentials of an account.
