@@ -27,8 +27,9 @@ async with ClientSession() as session:
 ## Authentication
 
 `POST auth2/login` with the e-mail address and password returns an
-`accessToken`, sent as `Authorization: Bearer`. A token Spond rejects (401) is
-replaced by signing in again, when the credentials are known. Pass
+`accessToken` (`{token, expiration}`, valid for less than a day), sent as
+`Authorization: Bearer`. With the credentials, a token that is about to expire
+is replaced before a request, and one Spond rejects (401) after it. Pass
 `access_token=` to resume a session; store `auth.access_token` after requests.
 
 ## Calls
@@ -71,8 +72,8 @@ are not supported. Not yet sent by this library to a live account.
 
 ## What is inferred
 
-From the capture: the sign-in request, the bearer token, the events, the
-notifications and the response request with its answer. Not known yet: the
-shape of `accessToken` (masked in the capture; a string and
-`{token, expiration}` are both accepted), the format of the time filters
-(sent as ISO 8601 in UTC), and the keys of `location`.
+Checked against a live account: the sign-in, the shape and lifetime of
+`accessToken`, and the notifications. From the capture: the events and the
+response request with its answer. Not known yet: whether the time filters
+(sent as ISO 8601 in UTC) are read right, and the keys of `location`; the
+checked account had no events in the next 30 days.
