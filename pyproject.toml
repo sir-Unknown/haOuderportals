@@ -24,6 +24,14 @@ dev = [
 
 [tool.uv]
 package = false
+# orjson has unpatched CVEs (CVE-2026-120505/-120506, CVE-2026-111182/-6/-9).
+# Home Assistant already depends on meteorjson and meteorjson-orjson, which
+# provide the `orjson` module; keep the vulnerable package itself out.
+# meteorjson is a temporary fork, maintained by Trail of Bits until 2027-05-31
+# with no guaranteed successor. Before that date, check whether the pinned
+# Home Assistant still depends on orjson/meteorjson; if it no longer does,
+# remove this setting.
+exclude-dependencies = ["orjson"]
 
 [tool.mypy]
 strict = true
