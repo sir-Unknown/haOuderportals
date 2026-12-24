@@ -232,8 +232,9 @@ async def test_pages_of_lessons() -> None:
     ] == [1, 2]
 
 
-async def test_report_absence(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_report_absence(freezer: FrozenDateTimeFactory) -> None:
     """A child is signed off for its lessons in the period, with the reason."""
+    freezer.move_to(NOW)
     provider, client = _provider()
 
     done = await provider.async_report_absence(
@@ -245,8 +246,9 @@ async def test_report_absence(monkeypatch: pytest.MonkeyPatch) -> None:
     client.async_report_absence.assert_awaited_once_with("l1", "u1", "Ziek")
 
 
-async def test_report_absence_default_reason() -> None:
+async def test_report_absence_default_reason(freezer: FrozenDateTimeFactory) -> None:
     """Without a reason, the child is signed off as absent."""
+    freezer.move_to(NOW)
     provider, client = _provider()
 
     await provider.async_report_absence(
@@ -256,8 +258,9 @@ async def test_report_absence_default_reason() -> None:
     client.async_report_absence.assert_awaited_once_with("l1", "u1", "Afwezig")
 
 
-async def test_report_absence_errors() -> None:
+async def test_report_absence_errors(freezer: FrozenDateTimeFactory) -> None:
     """No lessons in the period, or a lesson too close to sign off, is refused."""
+    freezer.move_to(NOW)
     provider, client = _provider()
     with pytest.raises(ValueError, match="No lessons"):
         await provider.async_report_absence(
