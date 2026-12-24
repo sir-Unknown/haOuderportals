@@ -1,6 +1,9 @@
 {
   "domain": "ouderportals",
   "name": "Ouderportals",
+  "after_dependencies": [
+    "frontend"
+  ],
   "categories": [
     "productivity_information",
     "messaging_notifications"

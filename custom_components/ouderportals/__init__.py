@@ -6,6 +6,11 @@ The clients of the portals live in `clients`, their shared shape in
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from aiohttp import hdrs, web
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, add_extra_js_url
+from homeassistant.components.http import HomeAssistantView
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
@@ -23,11 +28,36 @@ PLATFORMS = [Platform.CALENDAR, Platform.EVENT, Platform.SENSOR]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
+# The planner card for dashboards, served from the integration.
+CARD_URL = f"/{DOMAIN}/planner-card.js"
+CARD_PATH = Path(__file__).parent / "frontend" / "ouderportals-planner-card.js"
+
+
+class CardView(HomeAssistantView):
+    """Serve the planner card.
+
+    Not as a static path: without a cache header a browser may keep using an
+    old card after an update, so this makes it ask for a newer one every time.
+    """
+
+    url = CARD_URL
+    name = f"{DOMAIN}:planner_card"
+    # The browser loads modules without the token of the user.
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        """Return the card, or that the one the browser has is current."""
+        return web.FileResponse(CARD_PATH, headers={hdrs.CACHE_CONTROL: "no-cache"})
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions and the view of cached files."""
+    """Register the actions, the view of cached files and the planner card."""
     async_setup_services(hass)
     hass.http.register_view(MediaView(hass))
+    hass.http.register_view(CardView())
+    # Without the frontend (a headless install) there is no dashboard to load it.
+    if DATA_EXTRA_MODULE_URL in hass.data:
+        add_extra_js_url(hass, CARD_URL)
     return True
 
 

@@ -8,6 +8,7 @@ from http import HTTPStatus
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, UrlManager
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
@@ -24,6 +25,7 @@ from pytest_homeassistant.components.diagnostics import (
 )
 from pytest_homeassistant.typing import ClientSessionGenerator
 
+from custom_components.ouderportals import CARD_URL
 from custom_components.ouderportals.clients.errors import (
     PortalApiError,
     PortalAuthError,
@@ -400,3 +402,26 @@ async def test_brand_icon(
         response = await client.get(f"/api/brands/integration/ouderportals/{image}")
         assert response.status == HTTPStatus.OK, image
         assert (await response.read()).startswith(b"\x89PNG"), image
+
+
+async def test_planner_card_is_served_and_loaded(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator
+) -> None:
+    """The planner card is served by the integration and loaded by dashboards."""
+    urls = UrlManager(lambda *_: None, [])
+    hass.data[DATA_EXTRA_MODULE_URL] = urls
+
+    assert await async_setup_component(hass, DOMAIN, {})
+    client = await hass_client()
+
+    response = await client.get(CARD_URL)
+    assert response.status == HTTPStatus.OK
+    assert response.content_type == "text/javascript"
+    assert CARD_URL in urls.urls
+
+    # A browser asks again on every load, and only downloads a changed card.
+    assert response.headers["Cache-Control"] == "no-cache"
+    current = await client.get(
+        CARD_URL, headers={"If-None-Match": response.headers["ETag"]}
+    )
+    assert current.status == HTTPStatus.NOT_MODIFIED
