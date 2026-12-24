@@ -111,38 +111,28 @@ actions:
 
 ### Planner card
 
-The integration ships a dashboard card that puts the **Agenda** of every
-account together: lessons, care days, closing days, school events and
-activities, by **day**, **week** or **month**. Items are coloured per account
-(tap an account in the legend to hide it), cancelled ones are struck through,
-and all text can be selected and copied. The card is loaded by Home Assistant
-itself; add it to a dashboard as *Ouderportals planner* or in YAML:
+The integration ships a dashboard card: the calendar card of Home Assistant,
+with the **Agenda** of every account, from which you can also sign off, sign up
+and book. Home Assistant loads the card itself; add it to a dashboard as
+*Ouderportals planner* or in YAML, with the options of the calendar card:
 
 ```yaml
 type: custom:ouderportals-planner-card
-title: Planner          # optional
-initial_view: week      # day, week (default) or month
-entities:               # optional; default: every Ouderportals agenda
+title: Planner            # optional
+initial_view: listWeek    # optional: dayGridMonth, dayGridDay or listWeek
+entities:                 # optional; default: every Ouderportals agenda
   - calendar.kovnet_agenda
   - entity: calendar.school_agenda
-    children: [Sam]     # optional; see below
+    children: [Sam]       # optional; see below
 ```
 
 Click an upcoming item to change it: sign a child off for care, sign off or up
 for a swimming lesson or a Spond activity, or cancel a parent-teacher meeting.
-The **+** of a day shows what a child can be booked into on that day, like an
+The **Sign up** button shows what a child can be booked into on a day, like an
 extra day of care, a makeup lesson or a time slot of a parent-teacher meeting.
 The card finds the children of an account in its agenda; give their names as
 `children` for an account whose agenda does not name them, like a school before
 the first meeting is booked.
-
-The card follows Home Assistant: the font size and colours of the theme, the
-colour set for a calendar entity, and the language, time format and first day of
-the week of your profile.
-
-The card uses the width it gets, and shows a row per day where seven columns do
-not fit. For the whole page, use a view of the type *Panel*: a *Sections* view
-is at most 500 pixels wide per column.
 
 Reload the browser after installing or updating the integration.
 
