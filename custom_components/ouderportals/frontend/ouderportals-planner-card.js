@@ -3,8 +3,9 @@
  *
  * The calendar card of Home Assistant, with two additions: a click on an item
  * that can be changed offers to sign a child off or up, and a button books
- * something on a day. The text of the items also follows the font size of the
- * theme. Everything else is left to Home Assistant.
+ * something on a day. It also has the week view of the calendar panel, and the
+ * text of the items follows the font size of the theme. Everything else is left
+ * to Home Assistant.
  *
  * It takes the options of the calendar card, and:
  *
@@ -176,14 +177,27 @@ const STYLE = `
   .option input { flex: none; width: 1.2em; height: 1.2em; margin: 0.2em 0 0; accent-color: var(--primary-color); }
 `;
 
-// The calendar draws the text of its items in a small, fixed size. When a new
-// Home Assistant names its parts differently, this only stops having effect.
+// Two changes to the calendar inside the calendar card. When a new Home Assistant
+// names its parts differently, they only stop having effect.
+//
+// The calendar card leaves out the week, which the calendar panel does offer.
+const CALENDAR_VIEWS = ["dayGridMonth", "dayGridWeek", "dayGridDay", "listWeek"];
+// The calendar draws the text of its items in a small, fixed size.
 const CALENDAR_STYLE = new CSSStyleSheet();
 CALENDAR_STYLE.replaceSync(`
   .ha-fc-event, .ha-fc-event *, .ha-fc-more-link, .ha-fc-more-link *, .ha-fc-day-number {
     font-size: var(--ha-font-size-m); line-height: var(--ha-line-height-normal);
   }
 `);
+
+const adjustCalendar = (calendar) => {
+  const root = calendar.shadowRoot;
+  if (root.adoptedStyleSheets.includes(CALENDAR_STYLE)) return;
+  root.adoptedStyleSheets.push(CALENDAR_STYLE);
+  // The calendar card sets its own views again whenever it draws: ignore that.
+  Object.defineProperty(calendar, "views", { get: () => CALENDAR_VIEWS, set: () => {} });
+  calendar.requestUpdate();
+};
 
 class OuderportalsPlannerCard extends HTMLElement {
   constructor() {
@@ -192,8 +206,7 @@ class OuderportalsPlannerCard extends HTMLElement {
       "onshow-dialog": (event) => this._onDialog(event),
       "onview-changed": (event) => {
         const { detail } = event;
-        const { shadowRoot: root } = event.composedPath()[0];
-        if (!root.adoptedStyleSheets.includes(CALENDAR_STYLE)) root.adoptedStyleSheets.push(CALENDAR_STYLE);
+        adjustCalendar(event.composedPath()[0]);
         // Noon, as the start is midnight in the time zone of the calendar.
         const noon = new Date(detail.start.getTime() + DAY_MS / 2);
         this._shownDay = detail.view === "dayGridDay" ? this._dayOf(noon) : null;
@@ -234,7 +247,7 @@ class OuderportalsPlannerCard extends HTMLElement {
   }
 
   static getStubConfig(hass) {
-    return { initial_view: "listWeek", entities: ownAgendas(hass) };
+    return { initial_view: "dayGridWeek", entities: ownAgendas(hass) };
   }
 
   setConfig(config) {

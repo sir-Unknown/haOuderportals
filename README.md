@@ -119,7 +119,7 @@ and book. Home Assistant loads the card itself; add it to a dashboard as
 ```yaml
 type: custom:ouderportals-planner-card
 title: Planner            # optional
-initial_view: listWeek    # optional: dayGridMonth, dayGridDay or listWeek
+initial_view: dayGridWeek # optional: dayGridMonth, dayGridWeek, dayGridDay or listWeek
 entities:                 # optional; default: every Ouderportals agenda
   - calendar.kovnet_agenda
   - entity: calendar.school_agenda
