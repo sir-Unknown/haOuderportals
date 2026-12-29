@@ -245,6 +245,7 @@ async def _get_agenda(
                 "description": item.description,
                 "location": item.location,
                 "cancelled": item.cancelled,
+                "extra": _jsonable(dict(item.extra)),
             }
             for item in coordinator.data.agenda
             if _agenda_overlaps(item, first, last)

@@ -61,7 +61,7 @@ name or by the portal's ID.
 
 | Action | What |
 | --- | --- |
-| `ouderportals.get_agenda` | Agenda items and their UIDs from the last update, from `start_date` through `end_date` (defaults to the start date) |
+| `ouderportals.get_agenda` | Agenda items and their UIDs from the last update, from `start_date` through `end_date` (defaults to the start date), with the details of the portal in `extra` (such as `match` of a Spond activity, or `signed_off` and `cancelled_by_swim_school` of a swimming lesson) |
 | `ouderportals.get_messages` | The messages of the last update, newest first (optionally of some kinds) |
 | `ouderportals.get_message` | One message with its whole text and attachments, like a conversation with all its messages |
 | `ouderportals.report_absence` | Reports a child absent from `start_date` to `end_date`, with a `reason` |

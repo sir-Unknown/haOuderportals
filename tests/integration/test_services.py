@@ -93,6 +93,7 @@ async def test_get_agenda_without_calendar(
         end=midnight + timedelta(minutes=30),
         child_ids=("c1",),
         location="Sportpark",
+        extra={"match": {"type": "home", "team": "U8", "opponent": "HRC"}},
     )
     portal.updates = [
         replace(
@@ -141,6 +142,7 @@ async def test_get_agenda_without_calendar(
         "description": None,
         "location": "Sportpark",
         "cancelled": False,
+        "extra": {"match": {"type": "home", "team": "U8", "opponent": "HRC"}},
     }
     assert moment["uid"] == "spond-moment"
     assert moment["start"] == moment["end"]
