@@ -486,11 +486,6 @@ async def check_ouderportaal_writes(client: Any, today: date) -> None:
         await check(
             "extra day costs", client.async_get_extra_day_costs(extra_slots[:1])
         )
-        await check(
-            "expiry options",
-            client.async_get_extra_day_expiry_options(span[0]),
-            show=False,
-        )
         if VALIDATE:
             # Only validates: the web app sends the same body to /extra/process.
             result = await check(

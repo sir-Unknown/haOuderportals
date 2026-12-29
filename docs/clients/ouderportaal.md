@@ -163,8 +163,10 @@ to request extra days for. Not verified yet:
 - The meaning of the timeline `offset` (card number) and the booking `index`
   (page number), the `video` media type, and whether opening a newsletter
   marks it as read.
-- Extra day costs, expiry options and validation: the account had no bookable
-  slots to try them with.
+- Expiry options and validation. With one child, the portal answered every day
+  with slots with 400 `Unexpected error` for the expiry options; the web app
+  offers an atomic request, which needs them, only for more than one child.
+  Validation was not tried. The extra day costs were checked.
 - Every write action (see above).
 
 ## License

@@ -333,7 +333,10 @@ class OuderportaalClient:
     async def async_get_extra_day_expiry_options(self, start: date) -> list[datetime]:
         """Return until when a request can stay on hold.
 
-        For `on_hold_until` of an atomic request for the day `start`.
+        For `on_hold_until` of an atomic request; `start` is its earliest
+        day, as the web app sends it. The web app offers an atomic request
+        only for more than one child. A tenant checked with one child
+        answers every day with 400, `Unexpected error`.
         """
         data = await self._async_get(
             f"/booking/parent/extra/expiryoptions/{_api_date(start)}"
