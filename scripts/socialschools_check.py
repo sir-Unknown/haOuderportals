@@ -174,6 +174,10 @@ async def main() -> None:
         rt, sid = role.type, role.school.id
         students = [child.id for child in role.connections if child.id is not None]
         info(f"children: {len(students)}")
+        info(
+            "children with a first name: "
+            f"{sum(bool(child.first_name) for child in role.connections)}"
+        )
 
         # Are the role headers needed?
         for path, params in (

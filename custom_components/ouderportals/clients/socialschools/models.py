@@ -86,7 +86,12 @@ class _Page(ApiModel):
 class Person(ApiModel):
     """A user, like a post author, message sender, participant or child."""
 
-    FIELDS: ClassVar[Fields] = {"id": None, "roleType": None, "displayName": None}
+    FIELDS: ClassVar[Fields] = {
+        "id": None,
+        "roleType": None,
+        "displayName": None,
+        "firstName": None,
+    }
 
     @property
     def id(self) -> int | None:
@@ -102,6 +107,11 @@ class Person(ApiModel):
     def display_name(self) -> str | None:
         """Return the display name."""
         return _str(self.raw_data, "displayName")
+
+    @property
+    def first_name(self) -> str | None:
+        """Return the first name; sent for the connections of a role."""
+        return _str(self.raw_data, "firstName")
 
 
 @dataclass(frozen=True, slots=True)

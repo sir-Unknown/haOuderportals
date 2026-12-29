@@ -114,13 +114,14 @@ def test_missing_and_invalid_fields() -> None:
 
 def test_role_connections() -> None:
     """The children of a parent role are exposed as people."""
-    role = User({"roles": [{"id": 15, "type": 1, "connections": [STUDENT]}]}).roles[0]
+    student = {**STUDENT, "displayName": "Child One", "firstName": "Child"}
+    role = User({"roles": [{"id": 15, "type": 1, "connections": [student]}]}).roles[0]
 
     assert role.id == 15
     (child,) = role.connections
     assert child.id == 13
     assert child.role_type == 3
-    assert child.display_name == "Child"
+    assert (child.display_name, child.first_name) == ("Child One", "Child")
 
 
 def test_post_details() -> None:
