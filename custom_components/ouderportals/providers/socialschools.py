@@ -124,7 +124,7 @@ class SocialSchoolsProvider(Provider):
                 counters[key] = counters.get(key, 0) + (value or 0)
         return Snapshot(
             children=tuple(
-                Child(id=str(person.id), name=person.display_name)
+                Child(id=str(person.id), name=_first_name(person.display_name))
                 for role in self._roles
                 for person in role.children
             ),
@@ -376,6 +376,16 @@ def _parent_roles(user: User) -> list[_Role]:
         and role.school is not None
         and role.school.id is not None
     ]
+
+
+def _first_name(display_name: str | None) -> str | None:
+    """Return the first name of a child, like `Sam` of `Sam de Vries`.
+
+    The other portals name a child by first name; Social Schools only sends
+    the display name, first name first.
+    """
+    words = (display_name or "").split()
+    return words[0] if words else None
 
 
 def _span(

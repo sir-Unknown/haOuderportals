@@ -35,7 +35,7 @@ from custom_components.ouderportals.providers.socialschools import (
 
 from .conftest import NOW, session, stub_client
 
-CHILD = {"id": 13, "roleType": 3, "displayName": "Sam"}
+CHILD = {"id": 13, "roleType": 3, "displayName": "Sam de Vries"}
 USER = {
     "userProfileId": 5,
     "displayName": "Ouder Een",
