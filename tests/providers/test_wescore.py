@@ -389,6 +389,27 @@ async def test_makeup_lessons() -> None:
         await provider.async_book(option.id)
 
 
+async def test_makeup_lessons_use_the_children_of_the_update() -> None:
+    """Options reuse the credits of the update, until the provider changes them."""
+    provider, client = _provider(
+        async_get_available_lesson_slots=SLOTS,
+        async_reschedule_lesson=PlannedLesson.from_api({"id": "l9"}),
+    )
+    await provider.async_update(NOW)
+    client.async_get_pupils.reset_mock()
+
+    [option] = await provider.async_get_booking_options(
+        "p1", date(2026, 12, 20), date(2026, 12, 31)
+    )
+    client.async_get_pupils.assert_not_awaited()
+
+    await provider.async_book(option.id)
+    await provider.async_get_booking_options(
+        "p1", date(2026, 12, 20), date(2026, 12, 31)
+    )
+    client.async_get_pupils.assert_awaited_once()
+
+
 async def test_makeup_lessons_without_credit() -> None:
     """Without credit there is nothing to offer; an unknown child is refused."""
     provider, client = _provider()

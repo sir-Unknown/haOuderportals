@@ -60,6 +60,9 @@ class WeScoreProvider(Provider):
             token=config.get(CONF_TOKEN),
         )
         self._client = WeScoreClient(self._auth)
+        # The children of the last update with their credits, by ID; None
+        # after a change that can use or give a credit.
+        self._pupils: dict[str, Pupil] | None = None
 
     @property
     def token(self) -> str | None:
@@ -76,6 +79,7 @@ class WeScoreProvider(Provider):
     async def _async_update(self, now: datetime) -> Snapshot:
         """Read the children, their lessons and their progress."""
         pupils = [p for p in await self._client.async_get_pupils() if p.id]
+        self._pupils = {p.id: p for p in pupils if p.id}
         lessons = await self._async_lessons([p.id for p in pupils if p.id])
         return Snapshot(
             children=tuple(Child(id=p.id, name=p.first_name) for p in pupils if p.id),
@@ -92,6 +96,7 @@ class WeScoreProvider(Provider):
         self, child_id: str, start: date, end: date, reason: str | None
     ) -> list[str]:
         """Sign a child off for its lessons from `start` to `end`."""
+        self._pupils = None
         config = await self._client.async_get_parent_app_config()
         reason = reason or DEFAULT_REASON
         now = datetime.now().astimezone()
@@ -123,6 +128,7 @@ class WeScoreProvider(Provider):
 
     async def async_respond(self, uid: str, child_id: str, *, accepted: bool) -> None:
         """Sign a child off for one lesson, or up again after signing off."""
+        self._pupils = None
         lesson_id = uid.removeprefix("lesson-")
         lesson = next(
             (
@@ -167,11 +173,13 @@ class WeScoreProvider(Provider):
         """Return the lessons a child can make up a missed one in.
 
         With the first credit that allows it, as the web app offers first.
+        The credits are those of the last update, unless the provider
+        changed them since; booking checks them with the swim school.
         """
-        pupil = next(
-            (p for p in await self._client.async_get_pupils() if p.id == child_id),
-            None,
-        )
+        if self._pupils is None:
+            pupils = await self._client.async_get_pupils()
+            self._pupils = {p.id: p for p in pupils if p.id}
+        pupil = self._pupils.get(child_id)
         if pupil is None or pupil.uuid is None:
             msg = f"Unknown child: {child_id}"
             raise ValueError(msg)
@@ -207,6 +215,7 @@ class WeScoreProvider(Provider):
         self, option: BookingOption, payload: Any, remarks: str | None
     ) -> list[str]:
         """Book the lesson with the credit; it takes one credit."""
+        self._pupils = None
         uuid, selector, slot = payload
         lesson = await self._client.async_reschedule_lesson(uuid, selector, slot)
         return [_uid(lesson)] if lesson.id is not None else []
