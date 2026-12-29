@@ -295,6 +295,7 @@ def _lesson(lesson: PlannedLesson) -> AgendaItem | None:
             "signed_off": [
                 r.pupil.id for r in registrations if r.is_cancelled and r.pupil
             ],
+            "cancelled_by_swim_school": lesson.is_cancelled,
             "cancellation_reason": lesson.cancellation_reason,
         },
     )

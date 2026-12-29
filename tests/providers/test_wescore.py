@@ -183,11 +183,15 @@ async def test_lessons() -> None:
     assert first.extra["instructors"] == ["Meester Bas"]
     assert first.extra["signed_off"] == ["p2"]
     # Every registered child signed off, or the swim school cancelled it.
-    assert signed_off.cancelled is True
-    assert (cancelled.cancelled, cancelled.extra["cancellation_reason"]) == (
+    assert (signed_off.cancelled, signed_off.extra["cancelled_by_swim_school"]) == (
         True,
-        "Bad dicht",
+        False,
     )
+    assert (
+        cancelled.cancelled,
+        cancelled.extra["cancelled_by_swim_school"],
+        cancelled.extra["cancellation_reason"],
+    ) == (True, True, "Bad dicht")
 
 
 async def test_progress() -> None:
