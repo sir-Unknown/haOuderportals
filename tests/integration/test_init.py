@@ -80,6 +80,50 @@ async def test_setup_and_unload(
     assert entry.state is ConfigEntryState.NOT_LOADED  # type: ignore[comparison-overlap]
 
 
+async def test_read_ahead_is_stored(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    portal: Portal,
+    entry: MockConfigEntry,
+) -> None:
+    """What the provider read ahead survives a restart, until the account goes."""
+    key = f"{DOMAIN}.{entry.entry_id}"
+    hass_storage[key] = {"version": 1, "key": key, "data": {"days": ["old"]}}
+    portal.state = {"days": ["new"]}
+
+    await _setup(hass, entry)
+
+    assert portal.restored == [{"days": ["old"]}]
+    assert hass_storage[key]["data"] == {"days": ["new"]}
+
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage
+
+
+async def test_read_ahead_in_the_background(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    hass_storage: dict[str, Any],
+    portal: Portal,
+    entry: MockConfigEntry,
+) -> None:
+    """After an update the provider reads ahead; it is stored, an error only shown."""
+    portal.read_ahead = {"ahead": [1]}
+    await _setup(hass, entry)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"] == {"ahead": [1]}
+
+    portal.read_ahead = PortalConnectionError("down")
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert entry.runtime_data.last_update_success
+    result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    assert result["read_ahead"] == {"error": "PortalConnectionError"}
+
+
 async def test_sensors(
     hass: HomeAssistant, portal: Portal, entry: MockConfigEntry
 ) -> None:
@@ -388,6 +432,7 @@ async def test_diagnostics(
             "progress": 1,
             "counters": {"unread_updates": 2},
         },
+        "read_ahead": {"error": None},
     }
 
 

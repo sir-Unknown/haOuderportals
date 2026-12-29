@@ -14,6 +14,12 @@ interactively, so they stay out of the shell history.
 The output is also written to a file, `live-<service>-<time>.out` in the
 current directory, or the file given with `--output`.
 
+`--timing` prints the duration of each HTTP request, split into connecting,
+waiting for the portal and reading the body, and per call how much time went
+to the portal and how much to our own processing. `ouderportaal --timing`
+also times the extra day slots that `get_booking_options` reads, for a day
+and for a week.
+
 Opening the chat messages of KOVnet may mark them as read. `kovnet --probe`
 also checks whether the chat messages take a day. `ouderportaal --validate`
 lets the portal check one extra day request; it books nothing.
@@ -27,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections import Counter
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
@@ -59,7 +66,7 @@ from custom_components.ouderportals.clients.wescore import (
     WeScoreAuth,
     WeScoreClient,
 )
-from scripts import socialschools_check
+from scripts import socialschools_check, timing
 
 MAX_DEPTH = 8
 # A time block of extra care, like `07:00-13:00`: shown, as opening hours.
@@ -148,13 +155,16 @@ FAILED = Failed()
 
 async def check[T](label: str, call: Awaitable[T], *, show: bool = True) -> T | Failed:
     """Run one call; print its outcome and the structure of its data."""
+    mark = timing.TIMER.mark()
     try:
         result = await call
     except Exception as err:
         print(f"\n### {label}: FAILED {type(err).__name__}: {error_text(err)}")
+        timing.TIMER.report(mark)
         return FAILED
     count = f" ({len(result)} items)" if isinstance(result, list) else ""
     print(f"\n### {label}: OK{count}")
+    timing.TIMER.report(mark)
     if show:
         print(json.dumps(shape(raw(result)), indent=2, ensure_ascii=False))
     return result
@@ -444,6 +454,11 @@ async def check_ouderportaal_writes(client: Any, today: date) -> None:
         return
     ids = [child.id for child in children if child.id]
     span = (today + timedelta(days=1), today + timedelta(days=14))
+    weekdays = [
+        day
+        for offset in range(1, 15)
+        if (day := today + timedelta(days=offset)).weekday() < 5
+    ]
     absence = await check(
         "absence planning", client.async_get_absence_planning(ids, *span)
     )
@@ -452,11 +467,21 @@ async def check_ouderportaal_writes(client: Any, today: date) -> None:
         print(
             f"\nabsence slots: {len(slots)}, reportable: {sum(s.can_report for s in slots)}"
         )
-    extra = await check("extra day slots", client.async_get_extra_day_slots(ids, *span))
+    await compare_absence_days(client, ids, absence, weekdays)
+
+    async def extra_days() -> list[Any]:
+        found = await asyncio.gather(
+            *(client.async_get_extra_day_slots(ids, day) for day in weekdays)
+        )
+        return [extra_day for part in found for extra_day in part]
+
+    extra = await check("extra day slots (weekdays, a request per day)", extra_days())
     extra_slots = (
         [] if isinstance(extra, Failed) else [s for d in extra for s in d.slots]
     )
     print(f"\nextra day slots: {len(extra_slots)}")
+    if timing.TIMER.enabled:
+        await time_ouderportaal_booking(client, ids[0], today)
     if extra_slots:
         await check(
             "extra day costs", client.async_get_extra_day_costs(extra_slots[:1])
@@ -476,6 +501,83 @@ async def check_ouderportaal_writes(client: Any, today: date) -> None:
                     f"validation messages: {result.has_validation_messages}, "
                     f"{len(result.child_validation_messages)}"
                 )
+
+
+async def compare_absence_days(
+    client: Any, ids: list[str], period: Any, weekdays: list[date]
+) -> None:
+    """Compare the absence planning of a period with that of its days one by one.
+
+    For extra days, the portal answers a period with the slots of one day
+    only; this shows whether the absence planning does the same.
+    """
+
+    async def per_day() -> list[Any]:
+        found = await asyncio.gather(
+            *(client.async_get_absence_planning(ids, day, day) for day in weekdays)
+        )
+        return [absence_day for part in found for absence_day in part]
+
+    days = await check(
+        "absence planning (a request per weekday)", per_day(), show=False
+    )
+    if isinstance(period, Failed) or isinstance(days, Failed):
+        return
+
+    def per_day_counts(found: list[Any]) -> dict[str, int]:
+        counts = Counter(
+            f"{day.date:%m-%d}" if day.date else "-"
+            for day in found
+            for _slot in day.slots
+        )
+        return dict(sorted(counts.items()))
+
+    whole, apart = per_day_counts(period), per_day_counts(days)
+    print(f"absence slots per day, one request for the period: {whole}")
+    print(f"absence slots per day, a request per weekday: {apart}")
+    print(f"the same: {whole == apart}")
+
+
+async def time_ouderportaal_booking(client: Any, child_id: str, today: date) -> None:
+    """Time the requests of `get_booking_options` for one child; only reads.
+
+    The provider reads the modules once, then each weekday of the period, at
+    the same time. A day and a week are read twice, to see whether the
+    portal caches them; a week after the token expired shows what a renewal
+    costs. Prints the number of slots of the child per day.
+    """
+    print("\n## timing of get_booking_options")
+    await check("modules", client.async_get_system_functions(), show=False)
+    monday = today + timedelta(days=7 - today.weekday())
+
+    async def week(days: int) -> list[date | None]:
+        """Return the day of each slot of the child, as the provider reads it."""
+        found = await asyncio.gather(
+            *(
+                client.async_get_extra_day_slots([child_id], monday + timedelta(n))
+                for n in range(days)
+            )
+        )
+        return [
+            slot.day or day.date
+            for part in found
+            for day in part
+            for slot in day.slots
+            if slot.child_id == child_id
+        ]
+
+    async def timed(label: str, call: Awaitable[list[date | None]]) -> None:
+        result = await check(label, call, show=False)
+        if not isinstance(result, Failed):
+            counts = Counter(f"{day:%m-%d}" if day else "-" for day in result)
+            print(f"  slots per day: {dict(sorted(counts.items()))}")
+
+    for days in (1, 5):
+        for attempt in ("first", "again"):
+            await timed(f"extra day slots, {days} weekdays, {attempt}", week(days))
+    # The provider renews the token when it is older than its lifetime.
+    client.auth._expires_at = 0.0
+    await timed("extra day slots, 5 weekdays, after the token expired", week(5))
 
 
 # ----------------------------------------------------------------------- Spond
@@ -597,6 +699,11 @@ async def main() -> None:
         help="ouderportaal: validate one extra day request (books nothing)",
     )
     parser.add_argument(
+        "--timing",
+        action="store_true",
+        help="print the duration of each request, and of our own processing",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         help="file to save the output to (default: live-<service>-<time>.out)",
@@ -604,9 +711,10 @@ async def main() -> None:
     args = parser.parse_args()
     PROBE = args.probe
     VALIDATE = args.validate
+    timing.TIMER.enabled = args.timing
     with tee_output(args.output or default_output(args.service)):
         try:
-            async with ClientSession() as session:
+            async with timing.TIMER.session() as session:
                 await CHECKS[args.service](session)
         except Exception:
             traceback.print_exc()

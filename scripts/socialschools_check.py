@@ -14,8 +14,6 @@ from datetime import UTC, datetime, timedelta
 import getpass
 from pathlib import PurePosixPath
 
-from aiohttp import ClientSession
-
 from custom_components.ouderportals.clients.errors import PortalError
 from custom_components.ouderportals.clients.socialschools import (
     Media,
@@ -28,6 +26,7 @@ from custom_components.ouderportals.clients.socialschools.const import (
     EVENTS_PATH,
     NOTIFICATION_STATS_PATH,
 )
+from scripts import timing
 
 failures: list[str] = []
 media_kinds: defaultdict[int | None, set[str]] = defaultdict(set)
@@ -36,13 +35,16 @@ media_found: list[Media] = []
 
 async def check[T](name: str, awaitable: Awaitable[T]) -> T | None:
     """Run one call and print whether it worked."""
+    mark = timing.TIMER.mark()
     try:
         value = await awaitable
     except PortalError as err:
         print(f"FAIL {name}: {err}")
+        timing.TIMER.report(mark)
         failures.append(name)
         return None
     print(f"OK   {name}")
+    timing.TIMER.report(mark)
     return value
 
 
@@ -156,12 +158,14 @@ async def main() -> None:
     password = getpass.getpass("Wachtwoord (onzichtbaar): ")
     now = datetime.now(UTC)
 
-    async with ClientSession() as session:
+    async with timing.TIMER.session() as session:
         auth = SocialSchoolsAuth(session, username=username, password=password)
         client = SocialSchoolsClient(auth)
 
+        mark = timing.TIMER.mark()
         user = await client.async_get_current_user()
         print("OK   sign in + current user")
+        timing.TIMER.report(mark)
         info(f"roles: {[role.type for role in user.roles]}")
         role = user.roles[0]
         assert role.type is not None

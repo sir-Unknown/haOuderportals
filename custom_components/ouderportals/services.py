@@ -170,6 +170,7 @@ def _wrap(
             ) from err
         finally:
             coordinator.async_store_session()
+            await coordinator.async_store_state()
         return response
 
     return run

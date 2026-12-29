@@ -349,9 +349,7 @@ async def test_extra_day_slots(
         json_handler(envelope([_extra_day([_extra_slot()])])),
     )
 
-    (day,) = await client.async_get_extra_day_slots(
-        ["c1"], date(2026, 12, 21), date(2026, 12, 21)
-    )
+    (day,) = await client.async_get_extra_day_slots(["c1"], date(2026, 12, 21))
 
     assert len(calls) == 1
     assert day.date == date(2026, 12, 21)

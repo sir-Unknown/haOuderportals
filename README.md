@@ -66,7 +66,7 @@ name or by the portal's ID.
 | `ouderportals.get_message` | One message with its whole text and attachments, like a conversation with all its messages |
 | `ouderportals.report_absence` | Reports a child absent from `start_date` to `end_date`, with a `reason` |
 | `ouderportals.respond` | Accepts or declines an agenda item identified by its `uid`: a Spond activity, a swimming lesson, or a booked parent-teacher meeting (decline cancels it) |
-| `ouderportals.get_booking_options` | What a child can be booked into: makeup lessons (WeScore), extra days (ouderportaal), time slots of parent-teacher meetings (Social Schools) |
+| `ouderportals.get_booking_options` | What a child can be booked into: makeup lessons (WeScore), extra days (ouderportaal), time slots of parent-teacher meetings (Social Schools). Extra days are weekdays only; those more than a week ahead are read once a day, at an update, so they may be up to a day old (booking checks them with the portal first) |
 | `ouderportals.book` | Books an option of the last `get_booking_options`, with optional `remarks` |
 
 Home Assistant's `calendar.get_events` does not return a `uid`. In a dashboard

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+import json
 from typing import Any
 
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 
+from custom_components.ouderportals.clients.errors import PortalConnectionError
 from custom_components.ouderportals.clients.ouderportaal import (
     AbsenceDay,
     AbsenceReason,
@@ -414,11 +417,11 @@ async def test_extra_day() -> None:
     )
 
     [option] = await provider.async_get_booking_options(
-        "c1", date(2026, 12, 21), date(2026, 12, 23)
+        "c1", date(2026, 12, 21), date(2026, 12, 21)
     )
 
     client.async_get_extra_day_slots.assert_awaited_once_with(
-        ["c1"], date(2026, 12, 21), date(2026, 12, 23)
+        ["c1"], date(2026, 12, 21)
     )
     assert (option.kind, option.summary, option.child_id) == (
         BookingKind.EXTRA_DAY,
@@ -456,3 +459,165 @@ async def test_extra_day_refused() -> None:
     with pytest.raises(ValueError, match="Groep vol"):
         await provider.async_book(option.id)
     client.async_request_extra_days.assert_not_awaited()
+
+
+def _slots_on(day: date) -> list[ExtraDay]:
+    """Return what the portal answers for a day: one afternoon slot of c1."""
+    start = ms(day.year, day.month, day.day, 13)
+    return [
+        ExtraDay.from_api(
+            {
+                "date": ms(day.year, day.month, day.day),
+                "localDateString": day.isoformat(),
+                "childPlanningAndAvailableSlots": [
+                    {
+                        "child": {"childId": "c1"},
+                        "childGroupPlanningAndAvailableSlots": [
+                            {
+                                "dayType": "normal",
+                                "availableSlotsInfo": {
+                                    "bookableSlots": [
+                                        {
+                                            "startTime": start,
+                                            "endTime": start + 5 * 3600 * 1000,
+                                            "label": "Middag",
+                                        }
+                                    ]
+                                },
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+    ]
+
+
+def _read_days(client: Any) -> list[date]:
+    """Return the days the portal was asked for, in order."""
+    return sorted(call.args[1] for call in client.async_get_extra_day_slots.mock_calls)
+
+
+def _per_day_provider(**results: Any) -> tuple[OuderportaalProvider, Any]:
+    provider, client = _provider(**results)
+    client.async_get_extra_day_slots.side_effect = lambda _ids, day: _slots_on(day)
+    return provider, client
+
+
+async def test_extra_days_per_weekday(freezer: FrozenDateTimeFactory) -> None:
+    """Each weekday is asked for on its own; weekends are never asked for."""
+    freezer.move_to(NOW)
+    provider, client = _per_day_provider()
+
+    options = await provider.async_get_booking_options(
+        "c1", date(2026, 12, 18), date(2026, 12, 22)
+    )
+
+    days = [date(2026, 12, 18), date(2026, 12, 21), date(2026, 12, 22)]
+    assert _read_days(client) == days
+    assert [option.start for option in options] == [
+        datetime(day.year, day.month, day.day, 13, tzinfo=TIME_ZONE) for day in days
+    ]
+    assert [option.id for option in options] == [
+        "extra-c1-20261218-0",
+        "extra-c1-20261221-1",
+        "extra-c1-20261222-2",
+    ]
+
+
+async def test_days_after_a_week_are_read_ahead(
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Reading ahead reads the weekdays after the first week once a day.
+
+    Options for those days come from what was read that day; days within a
+    week are always asked for. The update itself reads no extra days.
+    """
+    freezer.move_to(NOW)
+    provider, client = _per_day_provider()
+
+    await provider.async_update(NOW)
+    assert _read_days(client) == []
+    await provider.async_read_ahead(NOW)
+
+    ahead = _read_days(client)
+    assert (ahead[0], ahead[-1]) == (date(2026, 12, 28), date(2027, 2, 16))
+    assert all(day.weekday() < 5 for day in ahead)
+    assert len(ahead) == len(set(ahead))
+    assert provider.diagnostics == {"extra_days_read_on": {"2026-12-18": len(ahead)}}
+
+    client.async_get_extra_day_slots.reset_mock()
+    later = await provider.async_get_booking_options(
+        "c1", date(2027, 1, 4), date(2027, 1, 8)
+    )
+    await provider.async_read_ahead(NOW + timedelta(hours=1))
+    assert len(later) == 5
+    assert _read_days(client) == []
+
+    soon = await provider.async_get_booking_options(
+        "c1", date(2026, 12, 21), date(2026, 12, 21)
+    )
+    assert len(soon) == 1
+    assert _read_days(client) == [date(2026, 12, 21)]
+
+    client.async_get_extra_day_slots.reset_mock()
+    freezer.tick(timedelta(days=1))
+    await provider.async_read_ahead(NOW + timedelta(days=1))
+    assert _read_days(client)[0] == date(2026, 12, 28)
+
+
+async def test_read_ahead_failure_reads_the_rest_later(
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A day the portal fails stops reading ahead; the next time reads the rest."""
+    freezer.move_to(NOW)
+    failing = date(2027, 1, 4)
+
+    def answer(_ids: list[str], day: date) -> list[ExtraDay]:
+        if day == failing:
+            raise PortalConnectionError("timeout")
+        return _slots_on(day)
+
+    provider, client = _provider()
+    client.async_get_extra_day_slots.side_effect = answer
+    await provider.async_update(NOW)
+
+    with pytest.raises(PortalConnectionError):
+        await provider.async_read_ahead(NOW)
+    client.async_get_extra_day_slots.reset_mock()
+    client.async_get_extra_day_slots.side_effect = lambda _ids, day: _slots_on(day)
+    await provider.async_read_ahead(NOW + timedelta(hours=1))
+
+    again = _read_days(client)
+    assert failing in again
+    assert date(2026, 12, 28) not in again
+
+
+async def test_update_raises_the_error_of_a_read() -> None:
+    """Reads at the same time: an error is raised as is, for the coordinator."""
+    provider, _ = _provider(async_get_timeline=PortalConnectionError("down"))
+
+    with pytest.raises(PortalConnectionError, match="down"):
+        await provider.async_update(NOW)
+
+
+async def test_read_ahead_is_kept_over_a_restart(
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The days read ahead come back from the stored state, as JSON."""
+    freezer.move_to(NOW)
+    first, _ = _per_day_provider()
+    await first.async_update(NOW)
+    await first.async_read_ahead(NOW)
+    state = json.loads(json.dumps(first.stored_state))
+
+    provider, client = _per_day_provider()
+    provider.restore_state(state)
+    options = await provider.async_get_booking_options(
+        "c1", date(2027, 1, 4), date(2027, 1, 4)
+    )
+
+    assert [option.start for option in options] == [
+        datetime(2027, 1, 4, 13, tzinfo=TIME_ZONE)
+    ]
+    assert _read_days(client) == []

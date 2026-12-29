@@ -290,16 +290,18 @@ class OuderportaalClient:
         return await self._async_process("/booking/parent/absent/multiple", body)
 
     async def async_get_extra_day_slots(
-        self, child_ids: Sequence[str], start: date, end: date
+        self, child_ids: Sequence[str], day: date
     ) -> list[ExtraDay]:
-        """Return the slots children can get an extra day in, from start to end.
+        """Return the slots children can get an extra day in, on one day.
 
         `child_ids` are `Child.id`s. Pass `ExtraDay.slots` to
-        `async_request_extra_days()`.
+        `async_request_extra_days()`. One day, as the web app asks: for a
+        longer period the portal leaves out the slots of all days but one,
+        and takes about 0.25 s longer per day.
         """
         path = (
             f"/booking/parent/extra/children/{','.join(child_ids)}"
-            f"/planning/availableslots/{_api_date(start)}/{_api_date(end)}"
+            f"/planning/availableslots/{_api_date(day)}/{_api_date(day)}"
         )
         return [
             ExtraDay.from_api(item)

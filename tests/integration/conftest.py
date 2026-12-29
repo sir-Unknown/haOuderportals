@@ -64,6 +64,11 @@ class Portal:
     error: Exception | None = None
     # The files that can be downloaded, by file ID.
     files: dict[str, Download] = field(default_factory=dict)
+    # What the provider read ahead, and what it got back after a restart.
+    state: dict[str, Any] = field(default_factory=dict)
+    restored: list[Mapping[str, Any]] = field(default_factory=list)
+    # What reading ahead after an update stores, or the error it raises.
+    read_ahead: dict[str, Any] | Exception = field(default_factory=dict)
 
 
 class FakeProvider(Provider):
@@ -85,6 +90,21 @@ class FakeProvider(Provider):
     def token(self) -> str | None:
         """Return the token of the portal."""
         return self.portal.token
+
+    @property
+    def stored_state(self) -> dict[str, Any]:
+        """Return what the portal has as read ahead."""
+        return dict(self.portal.state)
+
+    def restore_state(self, state: Mapping[str, Any]) -> None:
+        """Record what was given back."""
+        self.portal.restored.append(state)
+
+    async def async_read_ahead(self, now: datetime) -> None:
+        """Add what the portal reads ahead to the state, or raise its error."""
+        if isinstance(self.portal.read_ahead, Exception):
+            raise self.portal.read_ahead
+        self.portal.state |= self.portal.read_ahead
 
     async def async_login(self, code: str | None = None) -> Account:
         """Return or raise the next login result."""

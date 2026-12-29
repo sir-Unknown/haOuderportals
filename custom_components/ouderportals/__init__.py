@@ -18,7 +18,7 @@ from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_SERVICE, DOMAIN
-from .coordinator import OuderportalsConfigEntry, OuderportalsCoordinator
+from .coordinator import OuderportalsConfigEntry, OuderportalsCoordinator, state_store
 from .media_source import MediaView, async_clear_cache
 from .providers import PROVIDERS
 from .providers.model import Service
@@ -71,6 +71,7 @@ async def async_setup_entry(
     session = async_create_clientsession(hass)
     provider = PROVIDERS[Service(entry.data[CONF_SERVICE])](session, entry.data)
     coordinator = OuderportalsCoordinator(hass, entry, provider)
+    await coordinator.async_load_state()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -85,3 +86,10 @@ async def async_unload_entry(
     if unloaded:
         await async_clear_cache(hass, entry.entry_id)
     return unloaded
+
+
+async def async_remove_entry(
+    hass: HomeAssistant, entry: OuderportalsConfigEntry
+) -> None:
+    """Remove what the provider of the account read ahead."""
+    await state_store(hass, entry.entry_id).async_remove()

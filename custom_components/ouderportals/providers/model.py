@@ -267,6 +267,24 @@ class Provider(ABC):
         """Return what to store besides the credentials, to resume a session."""
         return {CONF_TOKEN: self.token}
 
+    @property
+    def stored_state(self) -> dict[str, Any]:
+        """Return the data read ahead to keep over a restart, as JSON."""
+        return {}
+
+    def restore_state(self, state: Mapping[str, Any]) -> None:
+        """Take back what `stored_state` returned before a restart."""
+        return
+
+    async def async_read_ahead(self, now: datetime) -> None:
+        """Read ahead, after an update, what later requests need."""
+        return
+
+    @property
+    def diagnostics(self) -> dict[str, Any]:
+        """Return what the provider read ahead, without personal data."""
+        return {}
+
     @abstractmethod
     async def async_login(self, code: str | None = None) -> Account:
         """Sign in and return the account.

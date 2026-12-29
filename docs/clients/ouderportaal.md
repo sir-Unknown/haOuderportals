@@ -129,7 +129,7 @@ booking, the problems per child and day in `details["validation"]`.
 | --- | --- | --- |
 | `async_get_absence_planning(child_ids, start, end)` | `GET /booking/parent/absent/children/{ids}/planning/{start}/{end}` | `list[AbsenceDay]`; `AbsenceDay.slots` are `AbsenceSlot`s, each with `can_report` |
 | `async_report_absence(slots, reason, *, remarks)` | `POST /booking/parent/absent/multiple` | `reason` is an `AbsenceReason` (`illness`, `vacation`, `unknown`); returns `BookingResult` |
-| `async_get_extra_day_slots(child_ids, start, end)` | `GET /booking/parent/extra/children/{ids}/planning/availableslots/{start}/{end}` | `list[ExtraDay]`; `ExtraDay.slots` are `ExtraDaySlot`s |
+| `async_get_extra_day_slots(child_ids, day)` | `GET /booking/parent/extra/children/{ids}/planning/availableslots/{day}/{day}` | `list[ExtraDay]`; `ExtraDay.slots` are `ExtraDaySlot`s. One day per request: for a longer period the portal leaves out the slots of all days but one |
 | `async_get_extra_day_costs(slots)` | `POST /booking/parent/calculate/costs` | Only calculates; one `ExtraDayCosts` per child and day |
 | `async_get_extra_day_expiry_options(start)` | `GET /booking/parent/extra/expiryoptions/{start}` | Hold dates (`datetime`s), for `on_hold_until` of an atomic request |
 | `async_validate_extra_days(slots, ...)` | `POST /booking/parent/extra/validate` | Checks a request without making it; returns the problems in `BookingResult` |

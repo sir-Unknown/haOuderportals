@@ -33,4 +33,8 @@ async def async_get_config_entry_diagnostics(
             "progress": len(snapshot.progress),
             "counters": dict(snapshot.counters),
         },
+        "read_ahead": {
+            "error": coordinator.read_ahead_error,
+            **coordinator.provider.diagnostics,
+        },
     }

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from contextlib import AbstractAsyncContextManager
+import asyncio
+from collections import Counter
+from collections.abc import AsyncIterator, Mapping
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -15,6 +17,7 @@ from ..clients.ouderportaal import (
     AbsenceReason,
     BookingResult,
     CalendarDay,
+    ExtraDay,
     ExtraDaySlot,
     Journal,
     LogbookConversation,
@@ -62,6 +65,13 @@ _TIMELINE = frozenset({"WEB_PHOTOS_RECENT", "WEB_JOURNAL_PARENT_VIEW"})
 # The subdomain of the portal: `<tenant>.ouderportaal.nl`.
 CONF_TENANT = "tenant"
 
+# Extra days are read per day: the portal takes about 0.6 s for each. Days
+# up to a week ahead are read when asked; later days, up to the end of the
+# agenda, once a day after an update, and kept.
+_LIVE_DAYS = timedelta(days=7)
+# The days the portal is asked for at once.
+_PARALLEL = 7
+
 # Reasons as people write them, to the reasons of the portal.
 _REASONS = {
     "ziek": AbsenceReason.ILLNESS,
@@ -90,6 +100,43 @@ class OuderportaalProvider(Provider):
         self._client = OuderportaalClient(self._auth)
         # The modules the organization turned on, read at the first update.
         self._functions: frozenset[str] | None = None
+        # The extra days read ahead, by child ID and day: the day they were
+        # read on, and what the portal answered for the day.
+        self._extra_days: dict[tuple[str, date], tuple[date, list[ExtraDay]]] = {}
+        self._parallel = asyncio.Semaphore(_PARALLEL)
+        # The children of the last update, to read extra days ahead for.
+        self._child_ids: list[str] = []
+
+    @property
+    def stored_state(self) -> dict[str, Any]:
+        """Return the extra days read ahead."""
+        return {
+            "extra_days": [
+                {
+                    "child_id": child_id,
+                    "day": day.isoformat(),
+                    "read_on": read_on.isoformat(),
+                    "days": [extra_day.raw_data for extra_day in found],
+                }
+                for (child_id, day), (read_on, found) in self._extra_days.items()
+            ]
+        }
+
+    def restore_state(self, state: Mapping[str, Any]) -> None:
+        """Take back the extra days read ahead."""
+        self._extra_days = {
+            (item["child_id"], date.fromisoformat(item["day"])): (
+                date.fromisoformat(item["read_on"]),
+                [ExtraDay(raw) for raw in item["days"]],
+            )
+            for item in state.get("extra_days", [])
+        }
+
+    @property
+    def diagnostics(self) -> dict[str, Any]:
+        """Return how many extra days are kept, by the day they were read on."""
+        read_on = Counter(kept[0].isoformat() for kept in self._extra_days.values())
+        return {"extra_days_read_on": dict(sorted(read_on.items()))}
 
     @property
     def token(self) -> str | None:
@@ -107,26 +154,41 @@ class OuderportaalProvider(Provider):
         """Read the children, the calendar, the timeline, logbook and newsletters.
 
         Like the OuderApp, a module the organization turned off is not read.
+        The modules are read first, which also renews the token; the rest
+        at the same time.
         """
         functions = await self._async_functions()
         today = now.astimezone(TIME_ZONE).date()
-        children = [c for c in await self._client.async_get_children() if c.id]
-        days = await self._client.async_get_calendar(
-            today - AGENDA_PAST, today + AGENDA_AHEAD
-        )
         since = today - MESSAGE_DAYS
-        newsletters = (
-            (await self._client.async_get_newsletters(since, today)).items
-            if _NEWSLETTERS in functions
-            else []
-        )
-        logbook = (
-            await self._client.async_get_logbook(since, today)
-            if _LOGBOOK in functions
-            else []
-        )
-        cards = await self._client.async_get_timeline() if _TIMELINE & functions else []
-        notifications = await self._client.async_get_notifications()
+        client = self._client
+        async with _together() as group:
+            read_children = group.create_task(client.async_get_children())
+            read_calendar = group.create_task(
+                client.async_get_calendar(today - AGENDA_PAST, today + AGENDA_AHEAD)
+            )
+            read_newsletters = (
+                group.create_task(client.async_get_newsletters(since, today))
+                if _NEWSLETTERS in functions
+                else None
+            )
+            read_logbook = (
+                group.create_task(client.async_get_logbook(since, today))
+                if _LOGBOOK in functions
+                else None
+            )
+            read_timeline = (
+                group.create_task(client.async_get_timeline())
+                if _TIMELINE & functions
+                else None
+            )
+            read_notifications = group.create_task(client.async_get_notifications())
+        children = [c for c in read_children.result() if c.id]
+        self._child_ids = [c.id for c in children if c.id]
+        days = read_calendar.result()
+        newsletters = read_newsletters.result().items if read_newsletters else []
+        logbook = read_logbook.result() if read_logbook else []
+        cards = read_timeline.result() if read_timeline else []
+        notifications = read_notifications.result()
         messages = [
             *(_newsletter(n) for n in newsletters),
             *(_conversation(c) for c in logbook),
@@ -202,11 +264,16 @@ class OuderportaalProvider(Provider):
         """Return the slots a child can get an extra day in.
 
         Without their cost: the portal calculates it per selection. Not
-        supported when the organization did not turn extra days on.
+        supported when the organization did not turn extra days on. Weekends
+        are left out: there is no after-school care then.
         """
         await self._async_require(_EXTRA_DAYS)
+        days = _weekdays(start, end)
+        found = await self._async_extra_days(
+            child_id, days, datetime.now(TIME_ZONE).date()
+        )
         options: list[tuple[BookingOption, Any]] = []
-        for day in await self._client.async_get_extra_day_slots([child_id], start, end):
+        for day in (extra_day for each in days for extra_day in found[each]):
             for slot in day.slots:
                 slot_day = slot.day or day.date
                 if slot.child_id != child_id or slot_day is None:
@@ -258,6 +325,55 @@ class OuderportaalProvider(Provider):
         if function not in await self._async_functions():
             raise NotSupportedError
 
+    async def _async_extra_days(
+        self, child_id: str, days: list[date], today: date
+    ) -> dict[date, list[ExtraDay]]:
+        """Return the extra days of a child by day.
+
+        Days read ahead today are taken as read; the others are read now,
+        at the same time, and kept when they are more than a week ahead.
+        """
+        found: dict[date, list[ExtraDay]] = {}
+        missing: list[date] = []
+        for day in days:
+            kept = self._extra_days.get((child_id, day))
+            if kept is not None and kept[0] == today:
+                found[day] = kept[1]
+            else:
+                missing.append(day)
+
+        async def read(day: date) -> None:
+            async with self._parallel:
+                found[day] = await self._client.async_get_extra_day_slots(
+                    [child_id], day
+                )
+            if day > today + _LIVE_DAYS:
+                self._extra_days[child_id, day] = (today, found[day])
+
+        async with _together() as group:
+            for day in missing:
+                group.create_task(read(day))
+        return found
+
+    async def async_read_ahead(self, now: datetime) -> None:
+        """Read the extra days after the first week once a day, and keep them.
+
+        For the children of the last update. Only days not read today are
+        read, so after an error the next call reads the rest.
+        """
+        if _EXTRA_DAYS not in await self._async_functions():
+            return
+        today = now.astimezone(TIME_ZONE).date()
+        days = _weekdays(today + _LIVE_DAYS + timedelta(days=1), today + AGENDA_AHEAD)
+        wanted = set(days)
+        self._extra_days = {
+            key: kept
+            for key, kept in self._extra_days.items()
+            if key[0] in self._child_ids and key[1] in wanted
+        }
+        for child_id in self._child_ids:
+            await self._async_extra_days(child_id, days, today)
+
     def _photos(self, card: TimelineCard) -> list[Photo]:
         child_ids = tuple(c.id for c in card.children if c.id)
         photos = []
@@ -302,6 +418,26 @@ class OuderportaalProvider(Provider):
             for photo in message.photos
         ]
         return tuple(file for file in files if file is not None)
+
+
+@asynccontextmanager
+async def _together() -> AsyncIterator[asyncio.TaskGroup]:
+    """Run tasks at the same time; the first error stops the others.
+
+    The error is raised as is, not in a group. Stopping the others keeps a
+    failing sign-in from being tried again by each waiting request.
+    """
+    try:
+        async with asyncio.TaskGroup() as group:
+            yield group
+    except ExceptionGroup as err:
+        raise err.exceptions[0] from None
+
+
+def _weekdays(start: date, end: date) -> list[date]:
+    """Return the days from `start` to `end`, without Saturdays and Sundays."""
+    days = (start + timedelta(days=n) for n in range((end - start).days + 1))
+    return [day for day in days if day.weekday() < 5]
 
 
 def _day_items(day: CalendarDay) -> list[AgendaItem]:
